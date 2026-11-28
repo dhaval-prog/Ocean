@@ -116,6 +116,7 @@ chats = new Chats({
   },
 });
 if (params.get('invite')) chats.receiveInvite(params.get('invite'));   // opened from a friend's invite link
+else if (params.get('chats') !== '0') setTimeout(() => { if (!chats.isOpen && seq.mode === 'idle') chats._popOpen(); }, 450);   // the app starts on the chat bubbles
 boat.load().catch(err => console.warn('Boat failed to load', err));
 
 const post = new Post(renderer, scene, camera);
