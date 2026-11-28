@@ -88,7 +88,7 @@ const funnelPos = new THREE.Vector3();
 
 // click the boat: it sinks, a paper flies up and onto the screen; flick it back to get the boat back
 const seqHint = document.getElementById('seq-hint');
-let chats = null;   // the chats screen (created below)
+let chats = null, letterNav = null;   // the chats screen and the letter's boat / chat buttons (created below)
 const seq = new SinkSequence({
   scene, camera, dom: renderer.domElement, boat, ocean,
   getWind: () => ({ dir: weather.windDir, strength: weather.cur.wind }),   // the paper drifts with the wind
@@ -98,6 +98,7 @@ const seq = new SinkSequence({
     if (mode !== 'idle') marker.hide();
     letter?.onMode(mode);                              // writing overlay, people row, guide text
     if (chats) chats.btn.hidden = mode !== 'idle' || chats.isOpen;   // the chat button only on the calm ocean
+    if (letterNav) letterNav.hidden = mode !== 'card';                // boat + chat buttons while writing
   },
 });
 // the letter on the paper + who it's for (people row at the top)
@@ -105,6 +106,9 @@ const letter = new Letter({ root: app, seq, hint: seqHint });
 // chats (round button, bottom right): people, groups, add a friend; "Letter" writes to them on the ocean
 chats = new Chats({
   root: app, friends: FRIENDS,
+  onOpenChange: open => { if (!open) chats.btn.hidden = seq.mode !== 'idle'; },   // the chat button only on the calm ocean
+  onBoat: () => { if (seq.putAway()) letter.keepDraft = true; },                 // back to the boat (a letter in progress waits as a draft)
+  onLetter: () => { if (seq.mode === 'idle') seq.start(); },                      // write a letter (or back to the one being written)
   onRead: id => {                                                  // read in a chat: the count leaves their circle too
     const i = letter.recipients.findIndex(p => p.id === id);
     letter.people[i]?.querySelector('.badge.unread')?.remove();
@@ -116,7 +120,25 @@ chats = new Chats({
   },
 });
 if (params.get('invite')) chats.receiveInvite(params.get('invite'));   // opened from a friend's invite link
-else if (params.get('chats') !== '0') setTimeout(() => { if (!chats.isOpen && seq.mode === 'idle') chats._popOpen(); }, 450);   // the app starts on the chat bubbles
+else if (params.get('chats') !== '0') chats.openAtStart();   // the app starts on the chat bubbles, from the very first frame
+
+// on the letter: a boat button (bottom left: put the letter away, back to the boat) and a chat button
+// (bottom right: the bubbles, over the letter), both like the chat button on the ocean
+letterNav = document.createElement('div');
+letterNav.className = 'letter-nav'; letterNav.hidden = true;
+letterNav.innerHTML = `<button type="button" class="ln-btn" data-nav="boat" aria-label="Back to the boat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5h18l-2.6 4.5H5.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 14.5V10h7v4.5M9.5 10V7.5h2.5V10M16.5 14.5V8.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/><path d="M2.5 21.5c2-.9 3.5-.9 5.5 0s3.5.9 5.5 0 3.5-.9 5.5 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <button type="button" class="ln-btn" data-nav="chats" aria-label="Chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5a7.5 7 0 0 1 15 0 7.5 7 0 0 1-10.6 6.4L4 19.5l1.4-3.7A6.8 6.8 0 0 1 4 11.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.6 11.5h.01M11.5 11.5h.01M14.4 11.5h.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>`;
+app.appendChild(letterNav);
+for (const t of ['pointerdown', 'pointerup']) letterNav.addEventListener(t, e => e.stopPropagation());
+letterNav.addEventListener('click', e => {
+  const b = e.target.closest('[data-nav]'); if (!b) return;
+  e.stopPropagation(); letter.text.blur();
+  if (b.dataset.nav === 'boat') { if (seq.putAway()) letter.keepDraft = true; }
+  else { const r = b.getBoundingClientRect(); chats.openFrom(r.left + r.width / 2, r.top + r.height / 2); }
+});
+
+// the iPhone keyboard tries to scroll the page to the text: keep it put (the letter and chats handle the keyboard)
+addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); }, { passive: true });
 boat.load().catch(err => console.warn('Boat failed to load', err));
 
 const post = new Post(renderer, scene, camera);

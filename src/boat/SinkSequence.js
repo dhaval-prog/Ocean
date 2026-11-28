@@ -150,6 +150,17 @@ export class SinkSequence {
     this.setMode('sink');
   }
 
+  /** Put the letter away (the boat button): the paper slips back into the sea and the boat comes back up. */
+  putAway() {
+    if (!['card', 'held', 'shaping'].includes(this.mode)) return false;
+    const P = this.paper;
+    P.visible = false; this._flatten(); this.bottle.visible = false;
+    this.boat.group.visible = true;
+    this.ocean.addRipple(this.spot.x, this.spot.z, 1);
+    this.setMode('reform');
+    return true;
+  }
+
   /** Throw the paper back (button), with a default toss away from the camera. */
   throwBack() { this.send('plane'); }
 

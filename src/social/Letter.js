@@ -215,7 +215,10 @@ export class Letter {
   }
 
   /** A light haptic tick: vibrate where supported (Android), the switch-control trick on iPhone (iOS 18+). */
-  _tick() { try { if (navigator.vibrate) navigator.vibrate(8); else this._haptic?.click(); } catch {} }
+  _tick() {
+    const typing = /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName || '');   // the iPhone switch trick would close the keyboard
+    try { if (navigator.vibrate) navigator.vibrate(8); else if (!typing) this._haptic?.click(); } catch {}
+  }
 
   _syncHint() {
     const m = this.seq.mode, v = this.seq.shapeS || 0;
@@ -622,7 +625,7 @@ export class Letter {
         return;
       }
       if (p.mode === 'pen') return;
-      if (!p.mode) { this.text.focus(); const n = this.text.value.length; this.text.setSelectionRange(n, n); }
+      if (!p.mode) { this.text.focus({ preventScroll: true }); const n = this.text.value.length; this.text.setSelectionRange(n, n); }
       else if (p.mode === 'swipe') {
         const dx = e.clientX - p.x;
         if (Math.abs(dx) > 40) { this.select(this.index + (dx < 0 ? 1 : -1)); this._swipedAt = performance.now(); }
@@ -712,7 +715,7 @@ export class Letter {
       done();
       const dx = ev.clientX - g.x0, now = performance.now();
       if (!g.axis) {                                                      // a tap: write (on the flat letter)
-        if (g.onPaper && this.seq.mode === 'card') { this.text.focus(); const n = this.text.value.length; this.text.setSelectionRange(n, n); }
+        if (g.onPaper && this.seq.mode === 'card') { this.text.focus({ preventScroll: true }); const n = this.text.value.length; this.text.setSelectionRange(n, n); }
         return;
       }
       if (g.axis === 'x') {                                               // sideways: choose who it's for
@@ -897,7 +900,7 @@ export class Letter {
       document.body.classList.remove('writing');
       this.circles.close();
     }
-    if (mode === 'idle') { this._clear(); this.select(0); }
+    if (mode === 'idle') { if (this.keepDraft) this.keepDraft = false; else { this._clear(); this.select(0); } }   // put away: the words wait for next time
     this._syncHint();
   }
 
@@ -919,6 +922,8 @@ export class Letter {
     this.circles.update(dt);
     if (this.el.hidden) return;
     const r = this.seq.screenRect(), s = this.el.style;
+    const o = this.el.offsetParent?.getBoundingClientRect();                       // page coordinates → the app's own (the page may be scrolled by the keyboard)
+    if (o) { r.x -= o.left; r.y -= o.top; }
     s.left = r.x + 'px'; s.top = r.y + 'px'; s.width = r.w + 'px'; s.height = r.h + 'px';
     s.setProperty('--u', (r.w / 100) + 'px');
     if (Math.abs((this._dw || 0) - r.w) > 2) { this._dw = r.w; this._redrawDoodles(); if (this.voice) this._drawVoice(); this._centreActions(); }
