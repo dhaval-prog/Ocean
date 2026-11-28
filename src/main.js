@@ -15,6 +15,8 @@ import { Letter } from './social/Letter.js';
 import { Chats } from './social/Chats.js';
 import { FRIENDS, OTHERS, ME } from './social/people.js';
 import { MapView } from './social/MapView.js';
+import { Notifications } from './ui/Notifications.js';
+import { burst } from './ui/burst.js';
 import { createControls } from './ui/controls.js';
 import { Weather, PRESETS } from './weather/Weather.js';
 import { Rain } from './weather/Rain.js';
@@ -127,17 +129,62 @@ else if (params.get('chats') !== '0') chats.openAtStart();   // the app starts o
 const mapView = new MapView({
   root: app, camera, dom: renderer.domElement, controls, me: ME, friends: FRIENDS, others: OTHERS,
   getHome: () => ({ x: boat.position.x, z: boat.position.y }),
-  onThrow: id => { const i = letter.recipients.findIndex(p => p.id === id); if (i >= 0) letter.select(i); seq.openNow(); },
-  onChat: id => chats.open('thread', id),
+  onThrow: id => {                                                   // write them a letter
+    const i = letter.recipients.findIndex(p => p.id === id);
+    const go = () => { if (i >= 0) letter.select(i); };
+    const when = () => { if (seq.mode === 'idle') { seq.openNow(); go(); } else if (seq.mode === 'reform') setTimeout(when, 100); else go(); };   // (after the boat is back up)
+    when();
+  },
+  onChat: id => {                                                    // their chat (a locked one asks for its code)
+    chats.open('list');
+    if (chats.data.locks[id]) chats._challenge(id, { getBoundingClientRect: () => ({ left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 }) }, () => chats.go('thread', id));
+    else chats.go('thread', id);
+  },
   onAddFriend: p => { chats.data.requests.push({ name: p.name, code: '', at: Date.now() }); chats._save(); },
   onOpenChange: open => {
     setFollow(!open);                                                  // the camera is the map's while it is open
     chats.btn.hidden = open || seq.mode !== 'idle';
-    if (!open && seq.mode === 'idle' && !chats.isOpen && mapView._back) chats.openAtStart();   // back: to the bubbles
+    if (!open && (seq.mode === 'idle' || seq.mode === 'reform') && !chats.isOpen && mapView._back) chats.openAtStart();   // back: to the bubbles
     mapView._back = false;
   },
 });
-chats.onMap = () => { mapView._back = true; mapView.open(); };
+// a picture of your boat for the map: the 3D boat drawn once on its own, from above, like on the sea
+function boatPicture() {
+  if (!boat.ready) return null;
+  const S = 200, r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+  r.setSize(S, S, false); r.setClearColor(0x000000, 0);
+  const sc = new THREE.Scene(), body = boat.body.clone(true);
+  body.position.set(0, 0, 0); body.rotation.set(0, 0.6, 0);
+  sc.add(body, new THREE.HemisphereLight(0xffffff, 0xd8d2c4, 1.0));
+  const d1 = new THREE.DirectionalLight(0xffffff, 2.2); d1.position.set(4, 7, 5); sc.add(d1);
+  body.updateMatrixWorld(true);
+  const box = new THREE.Box3();                                         // frame the hull only (not lights, cones or markers)
+  body.traverse(o => { if (o.isMesh && o.material?.isMeshToonMaterial) box.expandByObject(o); else if (o.isMesh || o.isLight || o.isSprite || o.isPoints) o.visible = !!o.material?.isMeshBasicMaterial && o.material.side === THREE.BackSide; });
+  const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100), p = THREE.MathUtils.degToRad(60), dist = size * 1.55;   // the boat fills the picture
+  cam.position.set(c.x, c.y + dist * Math.sin(p), c.z + dist * Math.cos(p)); cam.lookAt(c);
+  r.render(sc, cam);
+  const url = r.domElement.toDataURL('image/png');
+  r.dispose(); r.forceContextLoss?.();
+  return url;
+}
+mapView.boatModel = boat.group;
+chats.onMap = () => {
+  if (['card', 'held', 'shaping'].includes(seq.mode)) { if (seq.putAway()) letter.keepDraft = true; }   // from the letter: it's put away first
+  if (!mapView.boatImg) mapView.boatImg = boatPicture();
+  mapView._back = true; mapView.open();
+};
+
+// notifications (the bell next to the account button)
+const notes = new Notifications({
+  button: document.getElementById('notify'), root: app,
+  onOpenItem: n => {
+    if (FRIENDS.some(f => f.id === n.id) && n.kind !== 'request') { chats.open('list'); chats.go('thread', n.id); }
+    else { mapView._back = false; mapView.open(n.id); }                // a request: see them on the map
+  },
+});
+letter.onArrive = p => notes.add({ kind: Math.random() < 0.7 ? 'plane' : 'bottle', who: p.name, id: p.id });
+mapView.onRequested = p => setTimeout(() => notes.add({ kind: 'accepted', who: p.name, id: p.id }), 20000);   // (demo: they accept a little later)
 
 // on the letter: a boat button (bottom left: put the letter away, back to the boat) and a chat button
 // (bottom right: the bubbles, over the letter), both like the chat button on the ocean
@@ -150,8 +197,11 @@ for (const t of ['pointerdown', 'pointerup']) letterNav.addEventListener(t, e =>
 letterNav.addEventListener('click', e => {
   const b = e.target.closest('[data-nav]'); if (!b) return;
   e.stopPropagation(); letter.text.blur();
-  if (b.dataset.nav === 'boat') { if (seq.putAway()) letter.keepDraft = true; }
-  else { const r = b.getBoundingClientRect(); chats.openFrom(r.left + r.width / 2, r.top + r.height / 2); }
+  const r = b.getBoundingClientRect();
+  burst(b, () => {
+    if (b.dataset.nav === 'boat') { if (seq.putAway()) letter.keepDraft = true; }
+    else chats.openFrom(r.left + r.width / 2, r.top + r.height / 2);
+  });
 });
 
 // the iPhone keyboard tries to scroll the page to the text: keep it put (the letter and chats handle the keyboard)
@@ -361,7 +411,7 @@ function showTod() {
   ui.setTimeOfDay(ocean.timeOfDay, name);
 }
 const ui = createControls(document.getElementById('panel'), {
-  initial: { tod: state.tod, mode: state.mode, style: state.style, styleAuto: state.styleAuto, storm: weather.cur.storm, foam: weather.cur.foam, clouds: weather.cur.clouds, glitter: ocean.glitter, reef: ocean.reef, graphics: hqGraphics },
+  initial: { tod: state.tod, mode: state.mode, style: state.style, styleAuto: state.styleAuto, storm: weather.cur.storm, foam: weather.cur.foam, clouds: weather.cur.clouds, glitter: ocean.glitter, reef: ocean.reef, graphics: hqGraphics, sound: (() => { try { return localStorage.getItem('ocean.muted') !== '1'; } catch { return true; } })() },
   onTimeOfDay: v => { state.tod = v; state.mode = 'manual'; if (weather.mode === 'cycle') weather.setMode('auto'); ocean.setTimeOfDay(v); applyLook(); saveTod(); },
   onMode: m => {
     state.mode = m;
@@ -387,6 +437,7 @@ const ui = createControls(document.getElementById('panel'), {
   onGlitter: v => { ocean.glitter = v; },
   onReef: v => { ocean.reef = v; },
   onGraphics: hq => setGraphics(hq),
+  onSound: on => setSound(on),
 });
 /** The ocean colour Auto wants right now. */
 const autoStyle = () => state.mode === 'cycle' ? cycleStyle(state.tod) : suitedStyle(weather.kind, state.tod);
@@ -417,18 +468,15 @@ window.addEventListener('keydown', e => { if (e.code === 'Escape' && ui.open) { 
 applyLook();
 
 // Sound: starts on the first tap (browsers block audio before that).
-const soundBtn = document.getElementById('sound');
 let muted = false;
 try { muted = localStorage.getItem('ocean.muted') === '1'; } catch {}
-const renderSound = () => { soundBtn.classList.toggle('off', muted); soundBtn.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off'); };
-ambience.muted = muted; renderSound();
-soundBtn.addEventListener('click', e => {
-  e.stopPropagation();
-  muted = !muted; renderSound();
+ambience.muted = muted;
+function setSound(on) {                                             // the Sound switch in account settings
+  muted = !on;
   try { localStorage.setItem('ocean.muted', muted ? '1' : '0'); } catch {}
   if (!muted) ambience.start();
   ambience.setMuted(muted);
-});
+}
 const firstGesture = () => { if (!muted) ambience.start(); };
 window.addEventListener('pointerdown', firstGesture, { once: true });
 window.addEventListener('keydown', firstGesture, { once: true });
@@ -632,7 +680,7 @@ renderer.setAnimationLoop(() => {
   calmSince = still ? (calmSince || nowMs) : 0;
   if (still && nowMs - calmSince > 500) {
     if (!needFrame) {
-      if (nowMs - ringsAt >= 100) { letter.update(Math.min(0.25, (nowMs - (ringsAt || nowMs)) / 1000)); ringsAt = nowMs; }
+      if (nowMs - ringsAt >= 100 && !chats?.isOpen) { letter.update(Math.min(0.25, (nowMs - (ringsAt || nowMs)) / 1000)); ringsAt = nowMs; }
       if (chats?.isOpen) { chats.update(Math.min(0.05, (nowMs - (chatsAt || nowMs)) / 1000)); chatsAt = nowMs; }   // the bubbles keep drifting
       timer.update();                                    // time keeps moving, so nothing jumps when it wakes up
       return;

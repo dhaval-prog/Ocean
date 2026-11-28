@@ -340,6 +340,7 @@ export class Letter {
     let p = 0, n = 0, dir = 1;
     const step = () => {
       if (!this.visible) { this.text.placeholder = ''; return; }
+      if (document.body.classList.contains('chats-open')) { this._promptTimer = setTimeout(step, 300); return; }   // paused behind the chats
       const full = prompts[p];
       n += dir;
       this.text.placeholder = full.slice(0, n);

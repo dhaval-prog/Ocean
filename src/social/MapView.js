@@ -57,8 +57,8 @@ export class MapView {
       const d = p === this.me || p.lat == null || this.me.lat == null ? 0 : km(this.me, p);
       let ang, rad;
       if (p === this.me) { ang = 0; rad = 0; }
-      else if (d < 60) { ang = seed(p.id) * Math.PI * 2; rad = 6 + seed(p.id + 'r') * 5; }   // same city: close by
-      else { ang = Math.atan2(p.lat - this.me.lat, p.lon - this.me.lon); rad = Math.min(24, 10 + 3.6 * Math.log10(1 + d)); }
+      else if (d < 60) { ang = seed(p.id) * Math.PI * 2; rad = 5 + seed(p.id + 'r') * 4; }   // same city: close by
+      else { ang = Math.atan2(p.lat - this.me.lat, p.lon - this.me.lon); rad = Math.min(19, 8 + 2.8 * Math.log10(1 + d)); }   // everyone fits on screen
       return { p, d, x: home.x + Math.cos(ang) * rad, z: home.z - Math.sin(ang) * rad * 0.8, friend: this.friendIds.has(p.id), you: p === this.me };
     });
   }
@@ -81,9 +81,11 @@ export class MapView {
     return L;
   }
 
-  open() {
+  /** Open the map (optionally with someone chosen). Your boat on the sea hides; your boat is a tag. */
+  open(id) {
     this.list = this._spread(this._people());
-    this.sel = this.list[0];
+    this.sel = this.list.find(q => q.p.id === id) || this.list[0];
+    this.boatModel && (this._boatVis = this.boatModel.visible, this.boatModel.visible = false);
     this._saved = { h: this.controls.height, max: this.controls.maxHeight, bound: this.controls.bound };
     this.controls.maxHeight = 90; this.controls.bound = 60;
     this.targetH = 86;
@@ -94,6 +96,7 @@ export class MapView {
 
   close() {
     this.el.hidden = true; document.body.classList.remove('map-open');
+    if (this.boatModel && this._boatVis != null) { this.boatModel.visible = this._boatVis; this._boatVis = null; }
     if (this._saved) { this.controls.maxHeight = this._saved.max; this.controls.bound = this._saved.bound; this.targetH = this._saved.h; this._easeBack = true; }
     this.onOpenChange?.(false);
   }
@@ -104,11 +107,14 @@ export class MapView {
       .map(([id, n, c]) => `<button type="button" role="tab" data-tab="${id}" class="${this.tab === id ? 'on' : ''}" aria-selected="${this.tab === id}">${n} ${c}</button>`).join('');
     const F = this._filtered();
     if (!F.includes(this.sel)) this.sel = F[0] || this.sel;
-    this.el.querySelector('.mv-strip').innerHTML = F.map(q => `<button type="button" role="option" class="mv-pick${q === this.sel ? ' on' : ''}${q.p.online && !q.you ? ' live' : ''}${q.you ? ' you' : ''}" data-id="${q.p.id}" aria-label="${q.you ? 'Your boat' : esc(q.p.name)}" aria-selected="${q === this.sel}">${q.you ? `<span class="mv-av mv-boat">${BOAT}</span>` : avatar(q.p)}</button>`).join('')
+    this.el.querySelector('.mv-strip').innerHTML = F.map(q => `<button type="button" role="option" class="mv-pick${q === this.sel ? ' on' : ''}${q.p.online && !q.you ? ' live' : ''}${q.you ? ' you' : ''}" data-id="${q.p.id}" aria-label="${q.you ? 'Your boat' : esc(q.p.name)}" aria-selected="${q === this.sel}">${q.you ? this._boatTag() : avatar(q.p)}</button>`).join('')
       || '<p class="mv-none">No one matches</p>';
-    this.el.querySelector('.mv-marks').innerHTML = F.map(q => `<button type="button" class="mv-mark${q === this.sel ? ' on' : ''}${q.you ? ' you' : ''}" data-id="${q.p.id}" aria-label="${q.you ? 'Your boat' : esc(q.p.name)}">${q.you ? `<span class="mv-av mv-boat">${BOAT}</span>` : avatar(q.p)}</button>`).join('');
+    this.el.querySelector('.mv-marks').innerHTML = F.map(q => `<button type="button" class="mv-mark${q === this.sel ? ' on' : ''}${q.you ? ' you' : ''}" data-id="${q.p.id}" aria-label="${q.you ? 'Your boat' : esc(q.p.name)}">${q.you ? this._boatTag() : avatar(q.p)}</button>`).join('');
     this._renderCard();
   }
+
+  /** You on the map: a picture of your own boat (made from the 3D boat), or a boat icon until it's ready. */
+  _boatTag() { return this.boatImg ? `<span class="mv-av mv-boat img"><img src="${this.boatImg}" alt="" draggable="false"></span>` : `<span class="mv-av mv-boat">${BOAT}</span>`; }
 
   _renderCard() {
     const q = this.sel, c = this.el.querySelector('.mv-card');
@@ -139,7 +145,7 @@ export class MapView {
     if (a === 'close') { this._back = true; this.close(); }
     else if (a === 'throw') { this._back = false; this.close(); this.onThrow?.(q.p.id); }
     else if (a === 'chat') { this._back = false; this.close(); this.onChat?.(q.p.id); }
-    else if (a === 'add') { this.requested.add(q.p.id); this.onAddFriend?.(q.p); this._renderCard(); }
+    else if (a === 'add') { this.requested.add(q.p.id); this.onAddFriend?.(q.p); this.onRequested?.(q.p); this._renderCard(); }
   }
 
   /** Every frame: glide the camera out and over the chosen person; keep the name tags on their spots. */
@@ -151,7 +157,10 @@ export class MapView {
     }
     if (!this.isOpen) return;
     C.height += (this.targetH - C.height) * k;
-    if (this.sel) { C.center.x += (this.sel.x - C.center.x) * k; C.center.z += (this.sel.z - C.center.z) * k; }
+    // the view stays on your boat, leaning a little toward the chosen person, and sits a little low so
+    // everyone floats above the card at the bottom
+    const H0 = this.list[0];
+    if (this.sel && H0) { const tx = H0.x + (this.sel.x - H0.x) * 0.3, tz = H0.z + (this.sel.z - H0.z) * 0.3 + 9; C.center.x += (tx - C.center.x) * k; C.center.z += (tz - C.center.z) * k; }
     const r = this.dom.getBoundingClientRect(), pts = [];
     for (const m of this.el.querySelectorAll('.mv-mark')) {
       const q = this.list.find(x => x.p.id === m.dataset.id); if (!q) continue;
@@ -163,7 +172,7 @@ export class MapView {
       for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
       const a = pts[i], b = pts[j], dx = b.x - a.x, dy = b.y - a.y, ox = 54 - Math.abs(dx), oy = 54 - Math.abs(dy);
       if (ox <= 0 || oy <= 0) continue;
-      const fa = a.q === this.sel ? 0 : a.q.you ? 0.25 : 1, fb = b.q === this.sel ? 0 : b.q.you ? 0.25 : 1, t = fa + fb || 1;   // only the chosen one stays put
+      const fa = a.q === this.sel || a.q.you ? 0 : 1, fb = b.q === this.sel || b.q.you ? 0 : 1, t = fa + fb || 1;   // only the chosen one stays put
       if (ox < oy * 1.4) { const s = (dx >= 0 ? 1 : -1) * ox; a.x -= s * fa / t; b.x += s * fb / t; }
       else { const s = (dy >= 0 ? 1 : -1) * oy; a.y -= s * fa / t; b.y += s * fb / t; }
     } }

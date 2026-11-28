@@ -132,6 +132,7 @@ export class CircleFX {
     const i = cands[Math.floor(Math.random() * cands.length)], p = L.recipients[i], port = L.people[i].querySelector('.port');
     setTimeout(() => {
       p.unread = (p.unread || 0) + 1;
+      L.onArrive?.(p);                                   // (the app turns it into a notification)
       let badge = port.querySelector('.badge.unread');
       if (!badge) { badge = document.createElement('span'); badge.className = 'badge unread'; port.appendChild(badge); }
       badge.classList.remove('bump'); void badge.offsetWidth; badge.classList.add('bump');
