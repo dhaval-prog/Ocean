@@ -334,7 +334,7 @@ export class Chats {
       <div class="c-sea"><div class="c-blur" aria-hidden="true"></div>
         <button type="button" class="c-round c-close" data-act="dismiss" aria-label="Close chats">${IC.close}</button>
         <div class="c-btitle"><b>Chats</b><small>Bigger bubbles have more waiting</small></div>
-        <div class="c-bfield">${chats.map(bub).join('')}${act('group', IC.group, 'New group')}${act('add', IC.newChat, 'Add friend')}${act('map', IC.map, 'Map')}${act('settings', IC.gear, 'Bubble Chat Settings')}</div>
+        <div class="c-bfield">${chats.map(bub).join('')}${act('group', IC.group, 'New group')}${act('add', IC.newChat, 'Add friend')}${act('map', IC.map, 'Map')}${act('settings', IC.gear, 'Settings')}</div>
         <div class="c-botrow">
           <button type="button" class="c-sq left" data-act="boat" aria-label="Back to the boat">${IC.boat}</button>
           <button type="button" class="c-sq mid" data-act="all" aria-label="All chats">${IC.list}<i>${chats.length}</i></button>
@@ -349,7 +349,7 @@ export class Chats {
     return `
       <div class="c-scroll pad">
         <div class="c-bar"><button type="button" class="c-round dark" data-act="back" aria-label="Back">${IC.back}</button></div>
-        <h1 class="c-title">Bubble Chat Settings</h1>
+        <h1 class="c-title">Settings</h1>
         <p class="c-sub">Lock a bubble with a 4-character code. To open it, you pick the right bubbles from the ones that float out.</p>
         <button type="button" class="c-primary" data-act="setlock">${IC.lock}<span>Set bubble lock</span></button>
         ${locked.length ? `<p class="c-label">Locked bubbles</p><div class="c-pick">${locked.map(c => `
@@ -445,7 +445,9 @@ export class Chats {
     const L = this.data.locks[id]; if (!L || this._chEl) return;
     const r0 = fromEl.getBoundingClientRect();
     const LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', DIG = '0123456789';
-    const SPEC = { easy: { n: [8, 4], r: [30, 40] }, medium: { n: [13, 6], r: [23, 31] }, hard: { n: [26, 10], r: [17, 24] } };
+    // sizes: always a mix of extra large, large, medium and small (smaller overall the harder the level)
+    const SPEC = { easy: { n: [8, 4], base: 30 }, medium: { n: [13, 6], base: 24 }, hard: { n: [26, 10], base: 21 } };
+    const TIERS = [1.55, 1.2, 0.95, 0.72];
     const NEXT = { easy: 'medium', medium: 'hard', hard: 'hard' };
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const ov = document.createElement('div'); ov.className = 'c-ch'; this._chEl = ov;
@@ -456,8 +458,9 @@ export class Chats {
     const W = field.clientWidth, H = field.clientHeight, fr = field.getBoundingClientRect();
     let level = L.level, items = [], entered = '', busy = false, raf = 0, last = performance.now();
     const rnd = (a, b) => a + Math.random() * (b - a);
+    let tierN = 0;
     const add = (ch, fromX, fromY, delay = 0) => {
-      const [r1, r2] = SPEC[level].r, r = rnd(r1, r2);
+      const r = SPEC[level].base * TIERS[tierN++ % 4] * rnd(0.94, 1.06);   // XL, L, M, S in turn (shuffled order → mixed on screen)
       const b = document.createElement('button'); b.type = 'button'; b.className = 'c-chb'; b.dataset.c = ch; b.setAttribute('aria-label', ch);
       b.style.width = b.style.height = r * 2 + 'px';
       b.innerHTML = `<span class="c-chi" style="font-size:${Math.round(r * 0.8)}px">${ch}</span>`;

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const R = Math.PI / 180;
+const BOAT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5h18l-2.6 4.5H5.6z" fill="currentColor"/><path d="M7 14.5V10h7v4.5M9.5 10V7.5h2.5V10M16.5 14.5V8.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 
 function km(a, b) {                                     // distance on the globe
   const dLat = (b.lat - a.lat) * R, dLon = (b.lon - a.lon) * R;
@@ -33,13 +34,12 @@ export class MapView {
     this.el.className = 'mapview'; this.el.hidden = true;
     this.el.innerHTML = `
       <div class="mv-top">
-        <button type="button" class="mv-back" data-mv="close" aria-label="Close the map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <label class="mv-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           <input type="search" placeholder="Search people or places" autocomplete="off" aria-label="Search people or places"></label>
       </div>
       <div class="mv-tabs" role="tablist"></div>
       <div class="mv-marks" aria-hidden="true"></div>
-      <div class="mv-bottom"><div class="mv-card"></div><div class="mv-strip" role="listbox" aria-label="People"></div></div>`;
+      <div class="mv-bottom"><button type="button" class="mv-back" data-mv="close" aria-label="Close the map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="mv-card"></div><div class="mv-strip" role="listbox" aria-label="People"></div></div>`;
     root.appendChild(this.el);
     for (const t of ['pointerdown', 'pointerup', 'wheel', 'touchstart']) this.el.querySelector('.mv-top').addEventListener(t, e => e.stopPropagation(), { passive: true });
     for (const t of ['pointerdown', 'pointerup', 'wheel', 'touchstart']) this.el.querySelector('.mv-bottom').addEventListener(t, e => e.stopPropagation(), { passive: true });
@@ -104,21 +104,24 @@ export class MapView {
       .map(([id, n, c]) => `<button type="button" role="tab" data-tab="${id}" class="${this.tab === id ? 'on' : ''}" aria-selected="${this.tab === id}">${n} ${c}</button>`).join('');
     const F = this._filtered();
     if (!F.includes(this.sel)) this.sel = F[0] || this.sel;
-    this.el.querySelector('.mv-strip').innerHTML = F.map(q => `<button type="button" role="option" class="mv-pick${q === this.sel ? ' on' : ''}${q.p.online ? ' live' : ''}" data-id="${q.p.id}" aria-label="${esc(q.p.name)}" aria-selected="${q === this.sel}">${avatar(q.p)}</button>`).join('')
+    this.el.querySelector('.mv-strip').innerHTML = F.map(q => `<button type="button" role="option" class="mv-pick${q === this.sel ? ' on' : ''}${q.p.online && !q.you ? ' live' : ''}${q.you ? ' you' : ''}" data-id="${q.p.id}" aria-label="${q.you ? 'Your boat' : esc(q.p.name)}" aria-selected="${q === this.sel}">${q.you ? `<span class="mv-av mv-boat">${BOAT}</span>` : avatar(q.p)}</button>`).join('')
       || '<p class="mv-none">No one matches</p>';
-    this.el.querySelector('.mv-marks').innerHTML = F.map(q => `<button type="button" class="mv-mark${q === this.sel ? ' on' : ''}${q.you ? ' you' : ''}" data-id="${q.p.id}">${avatar(q.p)}<b>${esc(q.you ? q.p.name + ' (you)' : q.p.name)}</b></button>`).join('');
+    this.el.querySelector('.mv-marks').innerHTML = F.map(q => `<button type="button" class="mv-mark${q === this.sel ? ' on' : ''}${q.you ? ' you' : ''}" data-id="${q.p.id}" aria-label="${q.you ? 'Your boat' : esc(q.p.name)}">${q.you ? `<span class="mv-av mv-boat">${BOAT}</span>` : avatar(q.p)}</button>`).join('');
     this._renderCard();
   }
 
   _renderCard() {
     const q = this.sel, c = this.el.querySelector('.mv-card');
     if (!q) { c.innerHTML = ''; return; }
-    const seen = q.p.online ? 'on the ocean now' : q.you ? 'you' : `${q.p.lastSeen ?? q.p.lastWrote ?? 1}d ago`;
-    const dist = q.you ? '' : ` · ${q.d < 1 ? '0.0' : q.d < 10 ? q.d.toFixed(1) : Math.round(q.d).toLocaleString()} km`;
+    // (city and distance will come from where each person signs up; for now the demo data's, or made-up ones)
+    const seen = q.you ? '' : q.p.online ? `<i class="mv-online" title="Online now" aria-label="online">${BOAT}</i>` : `${q.p.lastSeen ?? q.p.lastWrote ?? 1}d ago`;
+    const d = q.d || 2 + seed(q.p.id + 'km') * 40, city = q.p.city || ['Mumbai', 'Goa', 'Kochi', 'Chennai'][Math.floor(seed(q.p.id) * 4)];
+    const dist = q.you ? '' : `${d < 10 ? d.toFixed(1) : Math.round(d).toLocaleString()} km`;
     const actions = q.you ? '' : q.friend
       ? `<button type="button" class="mv-act blue" data-mv="throw">Throw</button><button type="button" class="mv-act" data-mv="chat">Chat</button>`
       : this.requested.has(q.p.id) ? `<span class="mv-act muted">Request sent</span>` : `<button type="button" class="mv-act blue" data-mv="add">Add friend</button>`;
-    c.innerHTML = `<b>${esc(q.p.name)}</b><span>${esc(q.p.city || '')} · ${seen}${dist}</span><div class="mv-acts">${actions}</div>`;
+    c.innerHTML = q.you ? `<b>Your boat</b><span>${esc(city)}</span><div class="mv-acts"></div>`
+      : `<b>${esc(q.p.name)}</b><span>${[esc(city), seen, dist].filter(Boolean).join(' · ')}</span><div class="mv-acts">${actions}</div>`;
   }
 
   _select(id) {
@@ -156,13 +159,14 @@ export class MapView {
       pts.push({ m, q, x: (this._v.x + 1) / 2 * r.width, y: (1 - this._v.y) / 2 * r.height, z: this._v.z });
     }
     // tags (avatar + name, ~60 × 68 px) never overlap: push apart on screen; the chosen one and you stay put
-    for (let it = 0; it < 24; it++) for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
-      const a = pts[i], b = pts[j], dx = b.x - a.x, dy = b.y - a.y, ox = 62 - Math.abs(dx), oy = 70 - Math.abs(dy);
+    for (let it = 0; it < 24; it++) { for (const P of pts) P.x = Math.max(30, Math.min(r.width - 30, P.x));   // edges first, so the push respects them
+      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      const a = pts[i], b = pts[j], dx = b.x - a.x, dy = b.y - a.y, ox = 54 - Math.abs(dx), oy = 54 - Math.abs(dy);
       if (ox <= 0 || oy <= 0) continue;
       const fa = a.q === this.sel ? 0 : a.q.you ? 0.25 : 1, fb = b.q === this.sel ? 0 : b.q.you ? 0.25 : 1, t = fa + fb || 1;   // only the chosen one stays put
       if (ox < oy * 1.4) { const s = (dx >= 0 ? 1 : -1) * ox; a.x -= s * fa / t; b.x += s * fb / t; }
       else { const s = (dy >= 0 ? 1 : -1) * oy; a.y -= s * fa / t; b.y += s * fb / t; }
-    }
+    } }
     for (const P of pts) {                                            // keep tags inside the screen edges
       P.x = Math.max(30, Math.min(r.width - 30, P.x));
       P.m.style.transform = `translate(${P.x.toFixed(1)}px, ${P.y.toFixed(1)}px)`;

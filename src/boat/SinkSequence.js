@@ -23,7 +23,9 @@ const planeTilt = k => 0.12 * k + (PLANE_TILT - 0.12) * smoothstep(0.62, 1, k);
 const planeQ = (k, bank = 0) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -planeTilt(k))
   .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI * smoothstep(0.62, 1, k) + bank));
 const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DUR = { sink: 0.6, fly: 0.5, toScreen: 0.25, hover: 0.15,   // the boat sinks and the paper comes up and settles in 1.5 s in all
+// 2 s in all, overlapping: the boat sinks over 1.1 s; at 0.5 s the paper breaks free and rises while it
+// is still going down (0.8 s), glides to you (0.4 s) and settles (0.3 s)
+const DUR = { sink: 1.1, release: 0.5, fly: 0.8, toScreen: 0.4, hover: 0.3,
   fold: 1.4, plane: 1.3, bottle: 2.2, reform: 2.2 };
 
 if (REDUCED) { DUR.fold *= 0.55; DUR.plane *= 0.6; DUR.bottle *= 0.6; DUR.reform *= 0.6; }   // reduced motion: quicker folds and flights
@@ -143,7 +145,7 @@ export class SinkSequence {
   start() {
     if (this.mode !== 'idle' || !this.boat.ready) return;
     this.boat.frozen = true;
-    this._now = performance.now();                       // the clock starts at the tap itself
+    this._now = performance.now(); this._sinkStart = null;                       // the clock starts at the tap itself
     this._flatten(); this.bottle.visible = false; this.shapeS = 0; this._shapeTarget = null;
     this.spot = new V3(this.boat.position.x, this.ocean.base, this.boat.position.y);
     this._lastRip = -1;
@@ -152,6 +154,7 @@ export class SinkSequence {
 
   /** Straight to the letter (the paper-plane button on the chats): no sinking, no flight. */
   openNow() {
+    this._sinkStart = null;
     if (this.mode !== 'idle' || !this.boat.ready) return false;
     const B = this.boat, P = this.paper, tg = this._cardTarget();
     B.frozen = true; B.group.visible = false; B.sinkY = -2.6; B.sinkRoll = 0.5; B.sinkPitch = 0.25;
@@ -164,6 +167,7 @@ export class SinkSequence {
 
   /** Put the letter away (the boat button): the paper slips back into the sea and the boat comes back up. */
   putAway() {
+    this._sinkStart = null;
     if (!['card', 'held', 'shaping'].includes(this.mode)) return false;
     const P = this.paper;
     P.visible = false; this._flatten(); this.bottle.visible = false;
@@ -204,6 +208,7 @@ export class SinkSequence {
    * comes back flat in front of you to write on again.
    */
   unsend() {
+    this._sinkStart = null;
     if (!['plane', 'bottle', 'reform'].includes(this.mode)) return false;
     const P = this.paper, B = this.boat, tg = this._cardTarget();
     B.group.visible = false; B.sinkY = -2.6; B.sinkRoll = 0.5; B.sinkPitch = 0.25; B.frozen = true;
@@ -466,14 +471,18 @@ export class SinkSequence {
     if (this.mode === 'idle') return;
     const t = (now - this.t0) / 1000, B = this.boat, P = this.paper;
 
-    if (this.mode === 'sink') {
-      const k = Math.min(1, t / DUR.sink);
+    // the boat keeps sinking while the paper is already on its way up
+    if (this._sinkStart != null) {
+      const ts = (now - this._sinkStart) / 1000, k = Math.min(1, ts / DUR.sink);
       B.sinkRoll = 0.5 * ease(Math.min(1, k * 1.6));                       // lists to one side
-      B.sinkPitch = Math.sin(t * 3) * 0.08 * (1 - k) + 0.25 * k;           // stern goes first
-      B.sinkY = 0.08 * Math.sin(t * 4) * (1 - k) - 2.6 * Math.pow(k, 2.2);
+      B.sinkPitch = Math.sin(ts * 3) * 0.08 * (1 - k) + 0.25 * k;          // stern goes first
+      B.sinkY = 0.08 * Math.sin(ts * 4) * (1 - k) - 2.6 * Math.pow(k, 2.2);
       this._ripples(k, 450, 0.9);
-      if (k >= 1) {
-        B.group.visible = false;
+      if (k >= 1) { B.group.visible = false; this._sinkStart = null; }
+    }
+    if (this.mode === 'sink') {
+      if (this._sinkStart == null) this._sinkStart = this.t0;
+      if (t >= DUR.release) {
         P.visible = true;
         this.paint();
         const s = this.spot, c = this.camera.position;
@@ -484,7 +493,7 @@ export class SinkSequence {
         ]);
         this.ocean.addRipple(s.x, s.z, 1);
         this.wet.value = 1;                                            // comes out soaked
-        this.setMode('fly', this.t0 + DUR.sink * 1000);
+        this.setMode('fly', this.t0 + DUR.release * 1000);
       }
     } else if (this.mode === 'fly') {
       // like a leaf on the wind: rising in pulses along the flight path, it swings
@@ -494,7 +503,7 @@ export class SinkSequence {
       const along = 1 - Math.pow(1 - k, 1.5);
       const base = this._flight.getPoint(along);
       const right = new V3(1, 0, 0).applyQuaternion(this.camera.quaternion).setY(0).normalize();
-      const ph = t * 3.8, swing = Math.sin(ph), amp = 0.25 + 0.75 * Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5);   // swings grow once clear of the water
+      const ph = k * Math.PI * 2.2, swing = Math.sin(ph), amp = 0.5 * (0.25 + 0.75 * Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5));   // one easy swing and a half, sized for 0.8 s
       const fade = 1 - smoothstep(0.75, 1, k);                     // calms down as it nears you
       const w = this.getWind?.() || { dir: [1, 0], strength: 0.3 };
       const drift = k * k * (0.4 + w.strength * 1.6) * fade;
@@ -502,7 +511,7 @@ export class SinkSequence {
         .addScaledVector(right, swing * 0.9 * amp * fade)
         .add(new V3(0, -Math.abs(Math.cos(ph)) * 0.35 * amp * fade + 0.18 * amp * fade, 0))   // dips at the end of each swing
         .add(new V3(w.dir[0] * drift, 0, w.dir[1] * drift));
-      const flip = Math.PI * 2 * smoothstep(0.32, 0.62, k);         // one full flip over, mid-flight
+      const flip = Math.PI * 2 * smoothstep(0.15, 0.85, k);         // one full, unhurried flip over
       const roll = -Math.cos(ph) * 0.75 * amp * fade;               // leans into the swing
       const pitch = Math.sin(ph * 2) * 0.25 * amp * fade;
       const yaw = Math.sin(t * 0.8) * 0.5 + Math.atan2(w.dir[0], w.dir[1]) * 0.15 * k;
@@ -512,7 +521,7 @@ export class SinkSequence {
       this._drip(dt, P, k < 0.85 ? 0.06 : 0.14);
       if (k >= 1) { this._fromP = P.position.clone(); this._fromQ = P.quaternion.clone(); this.setMode('toScreen', this.t0 + DUR.fly * 1000); }
     } else if (this.mode === 'toScreen') {
-      const k = ease(Math.min(1, t / DUR.toScreen)), tg = this._cardTarget();
+      const x = Math.min(1, t / DUR.toScreen), k = 1 - Math.pow(1 - x, 3), tg = this._cardTarget();   // carries on at speed, then eases in
       P.position.lerpVectors(this._fromP, tg.p, k);
       P.quaternion.slerpQuaternions(this._fromQ, tg.q, k);
       this._bend(t, 0.6 * (1 - k));
