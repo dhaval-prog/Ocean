@@ -35,6 +35,7 @@ const IC = {
   boat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5h18l-2.6 4.5H5.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 14.5V10h7v4.5M9.5 10V7.5h2.5V10M16.5 14.5V8.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/><path d="M2.5 21.5c2-.9 3.5-.9 5.5 0s3.5.9 5.5 0 3.5-.9 5.5 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-.9-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
+  list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.4" fill="currentColor"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.4" fill="currentColor"/></svg>',
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
 };
 
@@ -60,7 +61,7 @@ export class Chats {
    */
   constructor({ root, friends, onWrite, onOpenChange, onRead, onBoat, onLetter }) {
     this.friends = friends; this.onWrite = onWrite; this.onOpenChange = onOpenChange; this.onRead = onRead;
-    this.onBoat = onBoat; this.onLetter = onLetter;
+    this.onBoat = onBoat; this.onLetter = onLetter; this.onMap = null;
     this.data = this._load();
     this.code = this._myCode();
 
@@ -323,9 +324,8 @@ export class Chats {
     const bub = c => {
       const n = c.unread || 0, r = Math.round(Math.min(66, c.kind === 'group' ? 38 : 30 + 9 * Math.sqrt(n)));
       const inner = c.kind === 'group' ? `<span class="c-bgroup">${IC.group}</span>` : avatar(c.who[0]);
-      const locked = !!this.data.locks[c.id];
-      return `<button type="button" class="c-bub${n ? ' waiting' : ''}${locked ? ' locked' : ''}" data-chat="${c.id}" data-r="${r}" style="--r:${r}px;${wander()}" aria-label="${esc(c.name)}${n ? `, ${n} waiting` : ''}">
-        <span class="c-swarm"><span class="c-wander"><span class="c-bglass">${inner}</span>${n ? `<span class="c-dot">${n > 99 ? '99+' : n}</span>` : ''}${locked ? `<span class="c-block">${IC.lock}</span>` : ''}
+      return `<button type="button" class="c-bub${n ? ' waiting' : ''}" data-chat="${c.id}" data-r="${r}" style="--r:${r}px;${wander()}" aria-label="${esc(c.name)}${n ? `, ${n} waiting` : ''}">
+        <span class="c-swarm"><span class="c-wander"><span class="c-bglass">${inner}</span>${n ? `<span class="c-dot">${n > 99 ? '99+' : n}</span>` : ''}
         <span class="c-blabel">${esc(c.name)}<small>${ago(c.at)}</small></span></span></span></button>`;
     };
     const act = (a, icon, label) => `<button type="button" class="c-bub action" data-act="${a}" data-r="30" style="--r:30px;${wander()}" aria-label="${label}">
@@ -336,9 +336,9 @@ export class Chats {
         <div class="c-btitle"><b>Chats</b><small>Bigger bubbles have more waiting</small></div>
         <div class="c-bfield">${chats.map(bub).join('')}${act('group', IC.group, 'New group')}${act('add', IC.newChat, 'Add friend')}${act('map', IC.map, 'Map')}${act('settings', IC.gear, 'Bubble Chat Settings')}</div>
         <div class="c-botrow">
-          <button type="button" class="c-nav" data-act="boat" aria-label="Back to the boat">${IC.boat}</button>
-          <button type="button" class="c-allbtn" data-act="all">${IC.chat}<span>All chats</span><i>${chats.length}</i></button>
-          <button type="button" class="c-nav" data-act="letter" aria-label="Write a letter">${IC.planeIc}</button>
+          <button type="button" class="c-sq left" data-act="boat" aria-label="Back to the boat">${IC.boat}</button>
+          <button type="button" class="c-sq mid" data-act="all" aria-label="All chats">${IC.list}<i>${chats.length}</i></button>
+          <button type="button" class="c-sq right" data-act="letter" aria-label="Write a letter">${IC.planeIc}</button>
         </div>
       </div>`;
   }
@@ -435,56 +435,99 @@ export class Chats {
   }
 
   /**
-   * Open a locked bubble: letter and number bubbles float out of it (easy 8 + 4, medium 13 + 6,
-   * hard all 26 + all 10, always including the code's characters); pick the code's 4 in order.
+   * Open a locked bubble: letter and number bubbles float out of it and drift about (easy 8 + 4 big ones,
+   * medium 13 + 6, hard all 26 + all 10 small ones; the code's characters are always among them).
+   * Tap the code's 4 in order: each tapped bubble bursts and a fresh one with the same character floats
+   * in elsewhere (so doubles, triples work — and nothing hints which ones are in the code). A wrong
+   * code steps up a level (easy → medium → hard; hard stays hard).
    */
   async _challenge(id, fromEl, onPass) {
     const L = this.data.locks[id]; if (!L || this._chEl) return;
-    const r = fromEl.getBoundingClientRect(), ox = r.left + r.width / 2, oy = r.top + r.height / 2;
-    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', digits = '0123456789';
-    const counts = { easy: [8, 4], medium: [13, 6], hard: [26, 10] }[L.level] || [8, 4];
-    // random letters and numbers for the level, then the code's own characters swapped in (only which
-    // characters it uses is kept, not the code or its order), all shuffled
-    const pick = (src, n) => { const a = [...src]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
-    let chars = [...pick(letters, counts[0]), ...pick(digits, counts[1])];
-    if (L.chars) {                                                       // the code's own characters (kept, shuffled in) so it can always be entered
-      for (const ch of L.chars) if (!chars.includes(ch)) { const pool = /\d/.test(ch) ? digits : letters; const k = chars.findIndex(c => pool.includes(c) && !L.chars.includes(c)); if (k >= 0) chars[k] = ch; }
-    }
-    chars = pick(chars, chars.length);
+    const r0 = fromEl.getBoundingClientRect();
+    const LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', DIG = '0123456789';
+    const SPEC = { easy: { n: [8, 4], r: [30, 40] }, medium: { n: [13, 6], r: [23, 31] }, hard: { n: [26, 10], r: [17, 24] } };
+    const NEXT = { easy: 'medium', medium: 'hard', hard: 'hard' };
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const ov = document.createElement('div'); ov.className = 'c-ch'; this._chEl = ov;
-    ov.innerHTML = `<div class="c-ch-top"><span class="c-ch-title">${IC.lock} ${L.level[0].toUpperCase() + L.level.slice(1)} bubble lock</span>
-        <button type="button" class="c-round" data-ch="x" aria-label="Cancel">${IC.close}</button></div>
-      <div class="c-ch-slots">${'<i></i>'.repeat(4)}</div><p class="c-ch-hint">Pick your 4 code bubbles in order</p>
-      <div class="c-ch-field"></div>`;
+    ov.innerHTML = `<div class="c-ch-top"><span class="c-ch-title"></span><button type="button" class="c-round" data-ch="x" aria-label="Cancel">${IC.close}</button></div>
+      <div class="c-ch-slots">${'<i></i>'.repeat(4)}</div><p class="c-ch-hint">Pick your 4 code bubbles in order</p><div class="c-ch-field"></div>`;
     this.el.appendChild(ov);
-    const field = ov.querySelector('.c-ch-field'), fr = field.getBoundingClientRect(), n = chars.length;
-    const cols = Math.ceil(Math.sqrt(n * fr.width / fr.height)), rows = Math.ceil(n / cols), cw = fr.width / cols, chh = fr.height / rows;
-    const rad = Math.max(17, Math.min(30, Math.min(cw, chh) / 2 - 8));
-    chars.forEach((ch, k) => {
-      const c = k % cols, rr = Math.floor(k / cols), jx = (cw / 2 - rad - 4) * (Math.random() * 2 - 1), jy = (chh / 2 - rad - 4) * (Math.random() * 2 - 1);
-      const x = c * cw + cw / 2 + jx, y = rr * chh + chh / 2 + jy;
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'c-chb'; b.dataset.c = ch; b.textContent = ch; b.setAttribute('aria-label', ch);
-      Object.assign(b.style, { left: (x - rad) + 'px', top: (y - rad) + 'px', width: rad * 2 + 'px', height: rad * 2 + 'px', fontSize: Math.round(rad * 0.85) + 'px' });
-      b.style.setProperty('--fx', (ox - (fr.left + x)).toFixed(1) + 'px'); b.style.setProperty('--fy', (oy - (fr.top + y)).toFixed(1) + 'px');
-      b.style.setProperty('--sd', (k * (n > 20 ? 0.02 : 0.04)).toFixed(3) + 's'); b.style.setProperty('--wd', (4 + Math.random() * 3).toFixed(2) + 's');
-      field.appendChild(b);
-    });
-    let entered = '';
-    const slots = [...ov.querySelectorAll('.c-ch-slots i')];
-    const shut = () => { ov.classList.add('out'); setTimeout(() => { ov.remove(); this._chEl = null; }, 260); };
+    const field = ov.querySelector('.c-ch-field'), title = ov.querySelector('.c-ch-title'), slots = [...ov.querySelectorAll('.c-ch-slots i')];
+    const W = field.clientWidth, H = field.clientHeight, fr = field.getBoundingClientRect();
+    let level = L.level, items = [], entered = '', busy = false, raf = 0, last = performance.now();
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const add = (ch, fromX, fromY, delay = 0) => {
+      const [r1, r2] = SPEC[level].r, r = rnd(r1, r2);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'c-chb'; b.dataset.c = ch; b.setAttribute('aria-label', ch);
+      b.style.width = b.style.height = r * 2 + 'px';
+      b.innerHTML = `<span class="c-chi" style="font-size:${Math.round(r * 0.8)}px">${ch}</span>`;
+      const it = { b, ch, r, x: rnd(r + 4, W - r - 4), y: rnd(r + 4, H - r - 4), vx: rnd(-14, 14), vy: rnd(-14, 14), ph: Math.random() * 9 };
+      const inner = b.firstChild;
+      inner.style.setProperty('--fx', (fromX - (fr.left + it.x)).toFixed(1) + 'px'); inner.style.setProperty('--fy', (fromY - (fr.top + it.y)).toFixed(1) + 'px');
+      inner.style.animationDelay = delay.toFixed(3) + 's';
+      field.appendChild(b); items.push(it);
+      return it;
+    };
+    const relax = (n = 140) => { for (let k = 0; k < n; k++) step(0, true); };
+    const step = (dt, still = false) => {
+      for (const it of items) {
+        if (!still && !this.reduce) {
+          it.ph += dt; it.vx += Math.sin(it.ph * 0.8) * 10 * dt; it.vy += Math.cos(it.ph * 0.6) * 10 * dt;
+          const sp = Math.hypot(it.vx, it.vy), max = 20; if (sp > max) { it.vx *= max / sp; it.vy *= max / sp; }
+          it.x += it.vx * dt; it.y += it.vy * dt;
+        }
+        if (it.x < it.r + 2) { it.x = it.r + 2; it.vx = Math.abs(it.vx); } if (it.x > W - it.r - 2) { it.x = W - it.r - 2; it.vx = -Math.abs(it.vx); }
+        if (it.y < it.r + 2) { it.y = it.r + 2; it.vy = Math.abs(it.vy); } if (it.y > H - it.r - 2) { it.y = H - it.r - 2; it.vy = -Math.abs(it.vy); }
+      }
+      for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+        const a = items[i], c = items[j], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 0.01, min = a.r + c.r + 6;
+        if (d < min) { const nx = dx / d, ny = dy / d, push = (min - d) / 2; a.x -= nx * push; a.y -= ny * push; c.x += nx * push; c.y += ny * push;
+          if (!still) { a.vx -= nx * 8; a.vy -= ny * 8; c.vx += nx * 8; c.vy += ny * 8; } }
+      }
+    };
+    const place = () => { for (const it of items) it.b.style.transform = `translate(${(it.x - it.r).toFixed(1)}px, ${(it.y - it.r).toFixed(1)}px)`; };
+    const loop = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); place(); raf = requestAnimationFrame(loop); };
+    const build = (fromX, fromY) => {
+      field.innerHTML = ''; items = [];
+      title.innerHTML = `${IC.lock} ${level[0].toUpperCase() + level.slice(1)} bubble lock`;
+      ov.dataset.level = level;
+      const [nl, nd] = SPEC[level].n;
+      let chars = [...shuffle([...LET]).slice(0, nl), ...shuffle([...DIG]).slice(0, nd)];
+      for (const ch of L.chars || '') if (!chars.includes(ch)) {      // the code's characters are always there
+        const pool = DIG.includes(ch) ? DIG : LET, k = chars.findIndex(c => pool.includes(c) && !(L.chars || '').includes(c)); if (k >= 0) chars[k] = ch;
+      }
+      shuffle(chars).forEach((ch, k) => add(ch, fromX, fromY, k * (chars.length > 20 ? 0.018 : 0.035)));
+      relax(); place();
+    };
+    const shut = () => { cancelAnimationFrame(raf); ov.classList.add('out'); setTimeout(() => { ov.remove(); this._chEl = null; }, 260); };
+    const burstAt = (x, y, rr) => {
+      for (let k = 0; k < 10; k++) { const d = document.createElement('i'), a = k / 10 * Math.PI * 2; d.className = 'c-drop'; d.style.left = x + 'px'; d.style.top = y + 'px';
+        d.style.setProperty('--dx', (Math.cos(a) * (rr + 14)).toFixed(1) + 'px'); d.style.setProperty('--dy', (Math.sin(a) * (rr + 14)).toFixed(1) + 'px'); ov.appendChild(d); setTimeout(() => d.remove(), 600); }
+    };
+    build(r0.left + r0.width / 2, r0.top + r0.height / 2);
+    raf = requestAnimationFrame(loop);
     ov.addEventListener('click', async e => {
       e.stopPropagation();
       if (e.target.closest('[data-ch=x]')) { shut(); return; }
-      const b = e.target.closest('.c-chb'); if (!b || entered.length >= 4) return;
-      entered += b.dataset.c; b.classList.remove('tap'); void b.offsetWidth; b.classList.add('tap');
-      slots[entered.length - 1].classList.add('on'); this.audio?.plop?.(entered.length + 3);
+      const b = e.target.closest('.c-chb'); if (!b || busy || entered.length >= 4) return;
+      const it = items.find(q => q.b === b); if (!it) return;
+      // it bursts and goes; a fresh one with the same character floats in from there
+      const cx = fr.left + it.x, cy = fr.top + it.y;
+      burstAt(cx, cy, it.r); b.classList.add('gone'); items = items.filter(q => q !== it); setTimeout(() => b.remove(), 260);
+      setTimeout(() => { if (this._chEl === ov && !busy) add(it.ch, cx, cy); }, 380);
+      entered += it.ch; slots[entered.length - 1].classList.add('on'); this.audio?.plop?.(entered.length + 3);
+      try { navigator.vibrate?.(6); } catch {}
       if (entered.length < 4) return;
+      busy = true;
       if (await this._hash(L.salt, entered) === L.hash) {
         ov.classList.add('ok'); try { navigator.vibrate?.(12); } catch {}
-        setTimeout(() => { shut(); onPass(); }, 420);
+        setTimeout(() => { shut(); onPass(); }, 450);
       } else {
         ov.classList.add('bad'); try { navigator.vibrate?.([30, 40, 30]); } catch {}
-        setTimeout(() => { ov.classList.remove('bad'); entered = ''; slots.forEach(s => s.classList.remove('on')); }, 650);
+        setTimeout(() => {                                              // a wrong code: up a level, new bubbles
+          ov.classList.remove('bad'); entered = ''; slots.forEach(s => s.classList.remove('on'));
+          level = NEXT[level]; build(fr.left + W / 2, fr.top + H / 2); busy = false;
+        }, 700);
       }
     });
   }
@@ -706,7 +749,7 @@ export class Chats {
     const a = e.target.closest('[data-act]'), chat = e.target.closest('[data-chat]'), bub = e.target.closest('.c-bub');
     if (bub) {                                                          // a bubble bursts, and its screen grows out of it
       const page = chat ? 'thread' : bub.dataset.act;
-      if (page === 'map') this._burst(bub, () => { this.close(); this.onBoat?.(); });   // the ocean is the map (for now)
+      if (page === 'map') this._burst(bub, () => { this.close(); this.onMap?.(); });   // the ocean, zoomed out, with everyone on it
       else if (chat && this.data.locks[chat.dataset.chat]) this._challenge(chat.dataset.chat, bub, () => this._burst(bub, () => this.go('thread', chat.dataset.chat)));
       else this._burst(bub, () => this.go(page, chat?.dataset.chat));
       return;
@@ -729,8 +772,8 @@ export class Chats {
     else if (act === 'pickdone') { const ids = [...this.el.querySelectorAll('.c-pick input:checked')].map(i => i.value); if (ids.length) { this._lockDraft.ids = ids; this.go('locklevel'); } }
     else if (act === 'level') { this._lockDraft.level = a.dataset.level; this._lockDraft.first = null; this.go('lockcode', 'set'); }
     else if (act === 'unlockrm') this.go('lockcode', 'remove:' + a.dataset.id);
-    else if (act === 'boat') { this.close(); this.onBoat?.(); }
-    else if (act === 'letter') { this.close(); this.onLetter?.(); }
+    else if (act === 'boat') this._popButton(a, () => { this.close(); this.onBoat?.(); });
+    else if (act === 'letter') this._popButton(a, () => { this.close(); this.onLetter?.(); });
     else if (act === 'group') this.go('group');
     else if (act === 'scan') this.go('scan');
     else if (act === 'copy') this._copy();
@@ -754,6 +797,21 @@ export class Chats {
       this._focus = { id: o.id, x: o.cx, y: o.cy };                    // its bubble re-forms where the chat went
       this._render(null);
     }, 360);
+  }
+
+  /** A button bursts like a bubble (droplets), then `then` runs. */
+  _popButton(btn, then) {
+    if (this.reduce) { then(); return; }
+    const r = btn.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    btn.classList.add('popping');
+    for (let k = 0; k < 12; k++) {
+      const d = document.createElement('i'), a = k / 12 * Math.PI * 2, dist = r.width * 0.6 + 16;
+      d.className = 'c-drop'; d.style.left = cx + 'px'; d.style.top = cy + 'px';
+      d.style.setProperty('--dx', (Math.cos(a) * dist).toFixed(1) + 'px'); d.style.setProperty('--dy', (Math.sin(a) * dist).toFixed(1) + 'px');
+      this.el.appendChild(d); setTimeout(() => d.remove(), 600);
+    }
+    try { navigator.vibrate?.(8); } catch {}
+    setTimeout(then, 200);
   }
 
   /** Pop a bubble: it swells and bursts into droplets, then the next screen grows from that spot. */

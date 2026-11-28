@@ -23,7 +23,7 @@ const planeTilt = k => 0.12 * k + (PLANE_TILT - 0.12) * smoothstep(0.62, 1, k);
 const planeQ = (k, bank = 0) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -planeTilt(k))
   .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI * smoothstep(0.62, 1, k) + bank));
 const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DUR = { sink: 1.0, fly: 0.55, toScreen: 0.25, hover: 0.2,   // the boat sinks in 1 s; the paper comes up and settles in 1 s
+const DUR = { sink: 0.6, fly: 0.5, toScreen: 0.25, hover: 0.15,   // the boat sinks and the paper comes up and settles in 1.5 s in all
   fold: 1.4, plane: 1.3, bottle: 2.2, reform: 2.2 };
 
 if (REDUCED) { DUR.fold *= 0.55; DUR.plane *= 0.6; DUR.bottle *= 0.6; DUR.reform *= 0.6; }   // reduced motion: quicker folds and flights
@@ -148,6 +148,18 @@ export class SinkSequence {
     this.spot = new V3(this.boat.position.x, this.ocean.base, this.boat.position.y);
     this._lastRip = -1;
     this.setMode('sink');
+  }
+
+  /** Straight to the letter (the paper-plane button on the chats): no sinking, no flight. */
+  openNow() {
+    if (this.mode !== 'idle' || !this.boat.ready) return false;
+    const B = this.boat, P = this.paper, tg = this._cardTarget();
+    B.frozen = true; B.group.visible = false; B.sinkY = -2.6; B.sinkRoll = 0.5; B.sinkPitch = 0.25;
+    this.spot = new V3(B.position.x, this.ocean.base, B.position.y); this._lastRip = -1; this.bottle.visible = false; this.shapeS = 0; this._shapeTarget = null;
+    this._flatten(); P.scale.setScalar(1); P.visible = true; this.paint(); this.wet.value = 0;
+    P.position.copy(tg.p); P.quaternion.copy(tg.q);
+    this.setMode('card');
+    return true;
   }
 
   /** Put the letter away (the boat button): the paper slips back into the sea and the boat comes back up. */

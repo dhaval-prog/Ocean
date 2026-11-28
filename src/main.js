@@ -13,7 +13,8 @@ import { Smoke } from './boat/Smoke.js';
 import { SinkSequence } from './boat/SinkSequence.js';
 import { Letter } from './social/Letter.js';
 import { Chats } from './social/Chats.js';
-import { FRIENDS } from './social/people.js';
+import { FRIENDS, OTHERS, ME } from './social/people.js';
+import { MapView } from './social/MapView.js';
 import { createControls } from './ui/controls.js';
 import { Weather, PRESETS } from './weather/Weather.js';
 import { Rain } from './weather/Rain.js';
@@ -108,7 +109,7 @@ chats = new Chats({
   root: app, friends: FRIENDS,
   onOpenChange: open => { if (!open) chats.btn.hidden = seq.mode !== 'idle'; },   // the chat button only on the calm ocean
   onBoat: () => { if (seq.putAway()) letter.keepDraft = true; },                 // back to the boat (a letter in progress waits as a draft)
-  onLetter: () => { if (seq.mode === 'idle') seq.start(); },                      // write a letter (or back to the one being written)
+  onLetter: () => { if (seq.mode === 'idle') seq.openNow(); },                    // straight to a letter (or back to the one being written)
   onRead: id => {                                                  // read in a chat: the count leaves their circle too
     const i = letter.recipients.findIndex(p => p.id === id);
     letter.people[i]?.querySelector('.badge.unread')?.remove();
@@ -121,6 +122,22 @@ chats = new Chats({
 });
 if (params.get('invite')) chats.receiveInvite(params.get('invite'));   // opened from a friend's invite link
 else if (params.get('chats') !== '0') chats.openAtStart();   // the app starts on the chat bubbles, from the very first frame
+
+// the map (the Map bubble): the ocean zoomed out with everyone on it
+const mapView = new MapView({
+  root: app, camera, dom: renderer.domElement, controls, me: ME, friends: FRIENDS, others: OTHERS,
+  getHome: () => ({ x: boat.position.x, z: boat.position.y }),
+  onThrow: id => { const i = letter.recipients.findIndex(p => p.id === id); if (i >= 0) letter.select(i); seq.openNow(); },
+  onChat: id => chats.open('thread', id),
+  onAddFriend: p => { chats.data.requests.push({ name: p.name, code: '', at: Date.now() }); chats._save(); },
+  onOpenChange: open => {
+    setFollow(!open);                                                  // the camera is the map's while it is open
+    chats.btn.hidden = open || seq.mode !== 'idle';
+    if (!open && seq.mode === 'idle' && !chats.isOpen && mapView._back) chats.openAtStart();   // back: to the bubbles
+    mapView._back = false;
+  },
+});
+chats.onMap = () => { mapView._back = true; mapView.open(); };
 
 // on the letter: a boat button (bottom left: put the letter away, back to the boat) and a chat button
 // (bottom right: the bubbles, over the letter), both like the chat button on the ocean
@@ -611,7 +628,7 @@ renderer.setAnimationLoop(() => {
   const nowMs = performance.now(), isCalm = calm(nowMs);
   // battery saver, letter open and flat: the sea stays frozen whatever you do on the letter (typing,
   // tapping, stickers, drawing, voice, choosing a friend); only folding / rolling / sending wakes it
-  const still = (!hqGraphics && seq.mode === 'card' && letter.visible) || (seq.mode === 'idle' && !!chats?.isOpen);   // the chats always sit on a still (blurred) sea
+  const still = (!hqGraphics && seq.mode === 'card' && letter.visible) || !!chats?.isOpen;   // the chats always sit on a still (blurred) picture — the sea, or the letter behind them
   calmSince = still ? (calmSince || nowMs) : 0;
   if (still && nowMs - calmSince > 500) {
     if (!needFrame) {
@@ -680,7 +697,8 @@ renderer.setAnimationLoop(() => {
       letter.water.setColors(rgb(4), rgb(3), rgb(1), rgb(5));   // bright, shallow, deep, foam
     }
   }
-  chats.update(dt, hqGraphics ? 1 / 30 : 1 / 12);              // the water chat bubble (slower in battery saver)
+  chats.update(dt, hqGraphics ? 1 / 30 : 1 / 12);
+  mapView.update(dt);              // the water chat bubble (slower in battery saver)
   letter.update(dt);
   boat.update(dt, elapsed);
   if (marker.show && !boat.target) marker.hide();   // arrived
