@@ -11,7 +11,7 @@
 //   writes:     how often you write to them (night constellations join the closest)
 //   birthday:   'MM-DD' (or 'today' for the demo): confetti when you pick them
 // The two demo photos are illustrations, not real people.
-export const ME = { id: 'me', name: 'Dhaval', city: 'Mumbai', initials: 'DD', color: '#ef8f73', ring: '#c9684e' };
+export const ME = { id: 'me', name: 'Dhaval', city: 'Mumbai', initials: 'DD', color: '#ef8f73', ring: '#c9684e', lat: 19.08, lon: 72.88 };
 
 export const FRIENDS = [
   { id: 'aarav', name: 'Aarav', city: 'Mumbai', initials: 'AA', color: '#9cc0ec', unread: 2, online: true,
@@ -26,3 +26,12 @@ export const FRIENDS = [
 
 export const NOTIFICATIONS = 12; // shown as "9+"
 export const INBOX = 17;
+
+// Everyone else in the app (not friends yet) — demo data for the map.
+export const OTHERS = [
+  { id: 'maya', name: 'Maya', city: 'Mumbai', initials: 'MA', color: '#f2b8c6', online: true, tz: 'Asia/Kolkata', lat: 19.12, lon: 72.84, lastSeen: 0 },
+  { id: 'rohan', name: 'Rohan', city: 'Pune', initials: 'RO', color: '#b8e0c8', tz: 'Asia/Kolkata', lat: 18.52, lon: 73.86, lastSeen: 2 },
+  { id: 'sara', name: 'Sara', city: 'Dubai', initials: 'SA', color: '#f4d58d', online: true, tz: 'Asia/Dubai', lat: 25.2, lon: 55.27, lastSeen: 0 },
+  { id: 'leo', name: 'Leo', city: 'Paris', initials: 'LE', color: '#a9c8f0', tz: 'Europe/Paris', lat: 48.86, lon: 2.35, lastSeen: 5 },
+  { id: 'aiko', name: 'Aiko', city: 'Tokyo', initials: 'AI', color: '#d7c2f0', tz: 'Asia/Tokyo', lat: 35.68, lon: 139.69, lastSeen: 1 },
+];
