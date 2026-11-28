@@ -33,6 +33,8 @@ const IC = {
   bottle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2.5h4v3l1.4 2.4V19a2.5 2.5 0 0 1-2.5 2.5h-1.8A2.5 2.5 0 0 1 8.6 19V7.9L10 5.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.6 1.8h4.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M10.6 11.5h2.8v5.5h-2.8z" fill="currentColor" opacity=".55"/></svg>',
   map: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5l5.5-2.5 6 2.5 5.5-2.5v13.5l-5.5 2.5-6-2.5-5.5 2.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 4v13.5M15 6.5V20" stroke="currentColor" stroke-width="1.8"/></svg>',
   boat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5h18l-2.6 4.5H5.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 14.5V10h7v4.5M9.5 10V7.5h2.5V10M16.5 14.5V8.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/><path d="M2.5 21.5c2-.9 3.5-.9 5.5 0s3.5.9 5.5 0 3.5-.9 5.5 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-.9-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
 };
 
@@ -246,7 +248,7 @@ export class Chats {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
     d = d && typeof d === 'object' ? d : {};
-    d.groups ||= []; d.messages ||= {};
+    d.groups ||= []; d.messages ||= {}; d.locks ||= {};   // locks: chat id → { level, salt, hash } (the code itself is never stored)
     // a demo request waiting for an answer, so the dashed card has something to show
     d.requests ||= [{ name: 'Maya', code: 'MYA4K2', at: Date.now() - 2 * DAY }];
     return d;
@@ -294,7 +296,8 @@ export class Chats {
   /** forward: true slides in from the right, false from the left, null redraws in place. */
   _render(forward) {
     const { page, arg } = this.stack.at(-1);
-    let html = { list: () => this._list(), all: () => this._all(), group: () => this._group(), add: () => this._add(), thread: () => this._thread(arg), scan: () => this._scan() }[page]();
+    let html = { list: () => this._list(), all: () => this._all(), settings: () => this._settings(), lockpick: () => this._lockPick(),
+      locklevel: () => this._lockLevel(), lockcode: () => this._lockCode(arg), group: () => this._group(), add: () => this._add(), thread: () => this._thread(arg), scan: () => this._scan() }[page]();
     const anim = forward == null ? '' : forward ? 'in-fwd' : 'in-back';
     // the list and the threads sit in a frosted glass sheet over the live ocean (tap the sea above it,
     // or drag the handle down, to close; drag it up for the full height); the rest are full pages
@@ -303,9 +306,10 @@ export class Chats {
     this.el.innerHTML = sheet
       ? `<div class="c-sky" data-act="back" aria-hidden="true"></div>
          <div class="c-sheet full${forward === true && !this._noRise ? ' rise' : ''}">
-           <div class="c-grab" aria-hidden="true"><i></i></div><div class="c-page ${anim}">${html}</div></div>`
+           <div class="c-page ${anim}">${html}</div></div>`
       : `<div class="c-page ${anim}">${html}</div>`;
     if (page === 'add') this._drawQR();
+    if (page === 'lockcode') this._wireLockCode();
     if (page === 'list') requestAnimationFrame(() => this._layoutBubbles()); else this._bubs = null;
     if (page === 'scan') this._startScan();
     if (page === 'thread') { const m = this.el.querySelector('.c-msgs'); if (m) m.scrollTop = m.scrollHeight; }
@@ -319,8 +323,9 @@ export class Chats {
     const bub = c => {
       const n = c.unread || 0, r = Math.round(Math.min(66, c.kind === 'group' ? 38 : 30 + 9 * Math.sqrt(n)));
       const inner = c.kind === 'group' ? `<span class="c-bgroup">${IC.group}</span>` : avatar(c.who[0]);
-      return `<button type="button" class="c-bub${n ? ' waiting' : ''}" data-chat="${c.id}" data-r="${r}" style="--r:${r}px;${wander()}" aria-label="${esc(c.name)}${n ? `, ${n} waiting` : ''}">
-        <span class="c-swarm"><span class="c-wander"><span class="c-bglass">${inner}</span>${n ? `<span class="c-dot">${n > 99 ? '99+' : n}</span>` : ''}
+      const locked = !!this.data.locks[c.id];
+      return `<button type="button" class="c-bub${n ? ' waiting' : ''}${locked ? ' locked' : ''}" data-chat="${c.id}" data-r="${r}" style="--r:${r}px;${wander()}" aria-label="${esc(c.name)}${n ? `, ${n} waiting` : ''}">
+        <span class="c-swarm"><span class="c-wander"><span class="c-bglass">${inner}</span>${n ? `<span class="c-dot">${n > 99 ? '99+' : n}</span>` : ''}${locked ? `<span class="c-block">${IC.lock}</span>` : ''}
         <span class="c-blabel">${esc(c.name)}<small>${ago(c.at)}</small></span></span></span></button>`;
     };
     const act = (a, icon, label) => `<button type="button" class="c-bub action" data-act="${a}" data-r="30" style="--r:30px;${wander()}" aria-label="${label}">
@@ -329,13 +334,159 @@ export class Chats {
       <div class="c-sea"><div class="c-blur" aria-hidden="true"></div>
         <button type="button" class="c-round c-close" data-act="dismiss" aria-label="Close chats">${IC.close}</button>
         <div class="c-btitle"><b>Chats</b><small>Bigger bubbles have more waiting</small></div>
-        <div class="c-bfield">${chats.map(bub).join('')}${act('group', IC.group, 'New group')}${act('add', IC.newChat, 'Add friend')}${act('map', IC.map, 'Map')}</div>
+        <div class="c-bfield">${chats.map(bub).join('')}${act('group', IC.group, 'New group')}${act('add', IC.newChat, 'Add friend')}${act('map', IC.map, 'Map')}${act('settings', IC.gear, 'Bubble Chat Settings')}</div>
         <div class="c-botrow">
           <button type="button" class="c-nav" data-act="boat" aria-label="Back to the boat">${IC.boat}</button>
           <button type="button" class="c-allbtn" data-act="all">${IC.chat}<span>All chats</span><i>${chats.length}</i></button>
           <button type="button" class="c-nav" data-act="letter" aria-label="Write a letter">${IC.planeIc}</button>
         </div>
       </div>`;
+  }
+
+  // --- bubble chat settings: bubble locks -------------------------------------------------------
+  _settings() {
+    const locked = this._chats().filter(c => this.data.locks[c.id]);
+    return `
+      <div class="c-scroll pad">
+        <div class="c-bar"><button type="button" class="c-round dark" data-act="back" aria-label="Back">${IC.back}</button></div>
+        <h1 class="c-title">Bubble Chat Settings</h1>
+        <p class="c-sub">Lock a bubble with a 4-character code. To open it, you pick the right bubbles from the ones that float out.</p>
+        <button type="button" class="c-primary" data-act="setlock">${IC.lock}<span>Set bubble lock</span></button>
+        ${locked.length ? `<p class="c-label">Locked bubbles</p><div class="c-pick">${locked.map(c => `
+          <div class="c-row">${c.kind === 'group' ? `<span class="c-av c-lock">${IC.group}</span>` : avatar(c.who[0])}
+            <span class="c-mid"><span class="c-name">${esc(c.name)}</span><span class="c-line">${this.data.locks[c.id].level[0].toUpperCase() + this.data.locks[c.id].level.slice(1)} lock</span></span>
+            <button type="button" class="c-pill" data-act="unlockrm" data-id="${c.id}">Remove</button></div>`).join('')}</div>` : ''}
+      </div>`;
+  }
+
+  _lockPick() {
+    const chats = this._chats();
+    return `
+      <div class="c-scroll pad">
+        <div class="c-bar"><button type="button" class="c-round dark" data-act="back" aria-label="Back">${IC.back}</button></div>
+        <h1 class="c-title">Set bubble lock</h1>
+        <p class="c-sub">Pick one bubble, or several, to lock with the same code.</p>
+        <div class="c-pick">
+          ${chats.map(c => `<label class="c-row pick">${c.kind === 'group' ? `<span class="c-av c-lock">${IC.group}</span>` : avatar(c.who[0])}<span class="c-mid"><span class="c-name">${esc(c.name)}</span>${this.data.locks[c.id] ? '<span class="c-line">Locked now — this replaces it</span>' : ''}</span><input type="checkbox" value="${c.id}"><span class="c-radio">${IC.check}</span></label>`).join('')}
+        </div>
+        <button type="button" class="c-primary" data-act="pickdone" disabled>Next</button>
+      </div>`;
+  }
+
+  _lockLevel() {
+    const L = [['easy', 'Easy', '8 letters and 4 numbers float out'], ['medium', 'Medium', '13 letters and 6 numbers float out'], ['hard', 'Hard', 'All 26 letters and all 10 numbers float out']];
+    return `
+      <div class="c-scroll pad">
+        <div class="c-bar"><button type="button" class="c-round dark" data-act="back" aria-label="Back">${IC.back}</button></div>
+        <h1 class="c-title">How hard?</h1>
+        <p class="c-sub">When you open a locked bubble, letter and number bubbles float out of it. Your code is among them — pick its 4 bubbles in order.</p>
+        <div class="c-levels">${L.map(([id, name, d]) => `<button type="button" class="c-level" data-act="level" data-level="${id}"><b>${name}</b><span>${d}</span></button>`).join('')}</div>
+      </div>`;
+  }
+
+  /** Enter a code: 'set' (set it, then again to confirm) or 'remove:<id>' (to take a lock off). */
+  _lockCode(mode = 'set') {
+    const confirm = mode === 'set' && this._lockDraft?.first;
+    const title = mode === 'set' ? (confirm ? 'Enter it again' : 'Choose your code') : 'Enter the code to remove the lock';
+    return `
+      <div class="c-scroll pad">
+        <div class="c-bar"><button type="button" class="c-round dark" data-act="back" aria-label="Back">${IC.back}</button></div>
+        <h1 class="c-title">${title}</h1>
+        <p class="c-sub">4 characters: letters A–Z, numbers 0–9, or a mix.</p>
+        <div class="c-code four" role="group" aria-label="Code" data-mode="${esc(mode)}">
+          ${Array.from({ length: 4 }, (_, i) => `<input inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="1" aria-label="Character ${i + 1}" data-i="${i}">`).join('')}
+        </div>
+        <p class="c-codehint" aria-live="polite">${mode === 'set' ? (confirm ? 'Type the same 4 characters to confirm.' : `Locking ${this._lockDraft.ids.length} bubble${this._lockDraft.ids.length > 1 ? 's' : ''} · ${this._lockDraft.level}`) : 'Type the code you set.'}</p>
+      </div>`;
+  }
+
+  _wireLockCode() {
+    const wrap = this.el.querySelector('.c-code.four'); if (!wrap) return;
+    const boxes = [...wrap.querySelectorAll('input')], mode = wrap.dataset.mode, hint = this.el.querySelector('.c-codehint');
+    const say = (m, k) => { hint.textContent = m; hint.className = 'c-codehint ' + (k || ''); };
+    const done = async v => {
+      if (mode === 'set') {
+        const D = this._lockDraft;
+        if (!D.first) { D.first = v; this.stack.pop(); this.go('lockcode', 'set'); return; }
+        if (v !== D.first) { say("That didn't match — start again.", 'bad'); D.first = null; setTimeout(() => { this.stack.pop(); this.go('lockcode', 'set'); }, 900); return; }
+        // chars: which characters appear (sorted, so the order — and so the code — isn't kept); every set of floating bubbles includes them
+        const chars = [...new Set(v)].sort().join('');
+        for (const id of D.ids) { const salt = Math.random().toString(36).slice(2, 10); this.data.locks[id] = { level: D.level, salt, hash: await this._hash(salt, v), chars }; }
+        this._save(); this._lockDraft = null;
+        say('Locked!', 'ok');
+        setTimeout(() => { this.stack = [{ page: 'list' }, { page: 'settings' }]; this._render(false); }, 700);
+      } else {
+        const id = mode.slice(7), L = this.data.locks[id];
+        if (L && await this._hash(L.salt, v) === L.hash) { delete this.data.locks[id]; this._save(); say('Lock removed', 'ok'); setTimeout(() => this.back(), 600); }
+        else { say("That's not the code.", 'bad'); boxes.forEach(b => (b.value = '')); boxes[0].focus(); }
+      }
+    };
+    const check = () => { boxes.forEach(b => b.classList.toggle('filled', !!b.value)); const v = boxes.map(b => b.value).join(''); if (v.length === 4) done(v); };
+    boxes.forEach((b, i) => {
+      b.addEventListener('input', () => { const v = this._clean(b.value).slice(-1); b.value = v; if (v && boxes[i + 1]) boxes[i + 1].focus(); check(); });
+      b.addEventListener('keydown', e => { if (e.key === 'Backspace' && !b.value && boxes[i - 1]) { boxes[i - 1].value = ''; boxes[i - 1].focus(); check(); } });
+    });
+    setTimeout(() => boxes[0].focus({ preventScroll: true }), 300);
+  }
+
+  async _hash(salt, code) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + code.toUpperCase()));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  /**
+   * Open a locked bubble: letter and number bubbles float out of it (easy 8 + 4, medium 13 + 6,
+   * hard all 26 + all 10, always including the code's characters); pick the code's 4 in order.
+   */
+  async _challenge(id, fromEl, onPass) {
+    const L = this.data.locks[id]; if (!L || this._chEl) return;
+    const r = fromEl.getBoundingClientRect(), ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+    const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', digits = '0123456789';
+    const counts = { easy: [8, 4], medium: [13, 6], hard: [26, 10] }[L.level] || [8, 4];
+    // random letters and numbers for the level, then the code's own characters swapped in (only which
+    // characters it uses is kept, not the code or its order), all shuffled
+    const pick = (src, n) => { const a = [...src]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, n); };
+    let chars = [...pick(letters, counts[0]), ...pick(digits, counts[1])];
+    if (L.chars) {                                                       // the code's own characters (kept, shuffled in) so it can always be entered
+      for (const ch of L.chars) if (!chars.includes(ch)) { const pool = /\d/.test(ch) ? digits : letters; const k = chars.findIndex(c => pool.includes(c) && !L.chars.includes(c)); if (k >= 0) chars[k] = ch; }
+    }
+    chars = pick(chars, chars.length);
+    const ov = document.createElement('div'); ov.className = 'c-ch'; this._chEl = ov;
+    ov.innerHTML = `<div class="c-ch-top"><span class="c-ch-title">${IC.lock} ${L.level[0].toUpperCase() + L.level.slice(1)} bubble lock</span>
+        <button type="button" class="c-round" data-ch="x" aria-label="Cancel">${IC.close}</button></div>
+      <div class="c-ch-slots">${'<i></i>'.repeat(4)}</div><p class="c-ch-hint">Pick your 4 code bubbles in order</p>
+      <div class="c-ch-field"></div>`;
+    this.el.appendChild(ov);
+    const field = ov.querySelector('.c-ch-field'), fr = field.getBoundingClientRect(), n = chars.length;
+    const cols = Math.ceil(Math.sqrt(n * fr.width / fr.height)), rows = Math.ceil(n / cols), cw = fr.width / cols, chh = fr.height / rows;
+    const rad = Math.max(17, Math.min(30, Math.min(cw, chh) / 2 - 8));
+    chars.forEach((ch, k) => {
+      const c = k % cols, rr = Math.floor(k / cols), jx = (cw / 2 - rad - 4) * (Math.random() * 2 - 1), jy = (chh / 2 - rad - 4) * (Math.random() * 2 - 1);
+      const x = c * cw + cw / 2 + jx, y = rr * chh + chh / 2 + jy;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'c-chb'; b.dataset.c = ch; b.textContent = ch; b.setAttribute('aria-label', ch);
+      Object.assign(b.style, { left: (x - rad) + 'px', top: (y - rad) + 'px', width: rad * 2 + 'px', height: rad * 2 + 'px', fontSize: Math.round(rad * 0.85) + 'px' });
+      b.style.setProperty('--fx', (ox - (fr.left + x)).toFixed(1) + 'px'); b.style.setProperty('--fy', (oy - (fr.top + y)).toFixed(1) + 'px');
+      b.style.setProperty('--sd', (k * (n > 20 ? 0.02 : 0.04)).toFixed(3) + 's'); b.style.setProperty('--wd', (4 + Math.random() * 3).toFixed(2) + 's');
+      field.appendChild(b);
+    });
+    let entered = '';
+    const slots = [...ov.querySelectorAll('.c-ch-slots i')];
+    const shut = () => { ov.classList.add('out'); setTimeout(() => { ov.remove(); this._chEl = null; }, 260); };
+    ov.addEventListener('click', async e => {
+      e.stopPropagation();
+      if (e.target.closest('[data-ch=x]')) { shut(); return; }
+      const b = e.target.closest('.c-chb'); if (!b || entered.length >= 4) return;
+      entered += b.dataset.c; b.classList.remove('tap'); void b.offsetWidth; b.classList.add('tap');
+      slots[entered.length - 1].classList.add('on'); this.audio?.plop?.(entered.length + 3);
+      if (entered.length < 4) return;
+      if (await this._hash(L.salt, entered) === L.hash) {
+        ov.classList.add('ok'); try { navigator.vibrate?.(12); } catch {}
+        setTimeout(() => { shut(); onPass(); }, 420);
+      } else {
+        ov.classList.add('bad'); try { navigator.vibrate?.([30, 40, 30]); } catch {}
+        setTimeout(() => { ov.classList.remove('bad'); entered = ''; slots.forEach(s => s.classList.remove('on')); }, 650);
+      }
+    });
   }
 
   /** All chats: the full list on a solid cream page. */
@@ -556,12 +707,17 @@ export class Chats {
     if (bub) {                                                          // a bubble bursts, and its screen grows out of it
       const page = chat ? 'thread' : bub.dataset.act;
       if (page === 'map') this._burst(bub, () => { this.close(); this.onBoat?.(); });   // the ocean is the map (for now)
+      else if (chat && this.data.locks[chat.dataset.chat]) this._challenge(chat.dataset.chat, bub, () => this._burst(bub, () => this.go('thread', chat.dataset.chat)));
       else this._burst(bub, () => this.go(page, chat?.dataset.chat));
       return;
     }
     // a tap on the blurred sea itself (not on a bubble or a button): back to where you were
     if (this.stack.at(-1)?.page === 'list' && e.target.matches('.c-sea, .c-blur, .c-bfield, .c-btitle, .c-btitle *, .c-botrow')) { this._swarmClose(); return; }
-    if (chat) { this.go('thread', chat.dataset.chat); return; }
+    if (chat) {
+      if (this.data.locks[chat.dataset.chat]) this._challenge(chat.dataset.chat, chat, () => this.go('thread', chat.dataset.chat));
+      else this.go('thread', chat.dataset.chat);
+      return;
+    }
     if (!a) return;
     const act = a.dataset.act;
     if (act === 'dismiss') { if (this.stack.at(-1)?.page === 'list') this._swarmClose(); else this.close(); }
@@ -569,6 +725,10 @@ export class Chats {
     else if (act === 'home') this.close();
     else if (act === 'add') this.go('add');
     else if (act === 'all') this.go('all');
+    else if (act === 'setlock') { this._lockDraft = { ids: [] }; this.go('lockpick'); }
+    else if (act === 'pickdone') { const ids = [...this.el.querySelectorAll('.c-pick input:checked')].map(i => i.value); if (ids.length) { this._lockDraft.ids = ids; this.go('locklevel'); } }
+    else if (act === 'level') { this._lockDraft.level = a.dataset.level; this._lockDraft.first = null; this.go('lockcode', 'set'); }
+    else if (act === 'unlockrm') this.go('lockcode', 'remove:' + a.dataset.id);
     else if (act === 'boat') { this.close(); this.onBoat?.(); }
     else if (act === 'letter') { this.close(); this.onLetter?.(); }
     else if (act === 'group') this.go('group');
@@ -750,6 +910,11 @@ document.addEventListener('change', e => {
   const page = e.target.closest?.('.chats.page-group'); if (!page) return;
   const ok = page.querySelector('#c-gname').value.trim() && page.querySelector('.c-pick input:checked');
   page.querySelector('[data-act=create]').disabled = !ok;
+});
+/** Set bubble lock: Next wakes up once at least one bubble is picked. */
+document.addEventListener('change', e => {
+  const page = e.target.closest?.('.chats.page-lockpick'); if (!page) return;
+  page.querySelector('[data-act=pickdone]').disabled = !page.querySelector('.c-pick input:checked');
 });
 /** Thread: send a message (kept on this device). */
 document.addEventListener('submit', e => {
