@@ -99,7 +99,7 @@ const seq = new SinkSequence({
     if (mode !== 'idle') marker.hide();
     letter?.onMode(mode);                              // writing overlay, people row, guide text
     if (chats) chats.btn.hidden = mode !== 'idle' || chats.isOpen;   // the chat button only on the calm ocean
-    if (letterNav) letterNav.hidden = mode !== 'card';                // boat + chat buttons while writing
+    if (letterNav) letterNav.hidden = !['card', 'held', 'shaping'].includes(mode);   // boat + chat buttons while writing, and while it's folded / rolled
   },
 });
 // the letter on the paper + who it's for (people row at the top)
