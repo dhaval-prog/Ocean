@@ -10,6 +10,7 @@
 // kept on this device (localStorage).
 import QRCode from 'qrcode';
 import { ME } from './people.js';
+import { burst } from '../ui/burst.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEY = 'ocean.chats', CODE_KEY = 'ocean.inviteCode';
@@ -124,7 +125,7 @@ export class Chats {
     if (this.reduce) { this.open(); this.el.classList.add('fade-in'); setTimeout(() => this.el.classList.remove('fade-in'), 300); return; }
     if (this.btn.classList.contains('popping')) return;
     this.btn.classList.add('popping');
-    try { navigator.vibrate?.(8); } catch {}
+    burst(this.btn, null);
     const r = this.btn.getBoundingClientRect();
     setTimeout(() => { this.btn.classList.remove('popping'); this.openFrom(r.left + r.width / 2, r.top + r.height / 2); }, 150);
   }
@@ -540,7 +541,6 @@ export class Chats {
     const req = this.data.requests, chats = this._chats();
     return `
       <header class="c-top">
-        <button type="button" class="c-round dark" data-act="back" aria-label="Back">${IC.back}</button>
         <h1>All chats</h1>
       </header>
       <div class="c-scroll">
@@ -555,7 +555,8 @@ export class Chats {
             <div class="c-row pending"><span class="c-av c-lock">${IC.lock}</span>
               <span class="c-mid"><span class="c-line"><b>${esc(r.name)}</b> — chat opens when they accept your request.</span></span></div>`).join('')}
         </div>
-      </div>`;
+      </div>
+      <button type="button" class="c-sq c-sqback" data-act="back" aria-label="Back">${IC.back}</button>`;
   }
 
   // --- the bubbles drift slowly, nudging each other, inside the sea above the panel -----------
@@ -770,7 +771,7 @@ export class Chats {
     else if (act === 'back') this.back();
     else if (act === 'home') this.close();
     else if (act === 'add') this.go('add');
-    else if (act === 'all') this.go('all');
+    else if (act === 'all') { if (a.classList.contains('c-sq')) this._popButton(a, () => this.go('all')); else this.go('all'); }
     else if (act === 'setlock') { this._lockDraft = { ids: [] }; this.go('lockpick'); }
     else if (act === 'pickdone') { const ids = [...this.el.querySelectorAll('.c-pick input:checked')].map(i => i.value); if (ids.length) { this._lockDraft.ids = ids; this.go('locklevel'); } }
     else if (act === 'level') { this._lockDraft.level = a.dataset.level; this._lockDraft.first = null; this.go('lockcode', 'set'); }
