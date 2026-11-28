@@ -965,3 +965,33 @@ body.saver-gfx .chats.unswarming .c-bub .c-swarm { animation-duration: 0.3s; }
 /* chat button: a dark-blue rounded square, white icon; a white badge with a black number */
 .chats-btn .cb-solid { border-radius: 20px; }
 .chats-btn .badge { background: #fff; color: #111; border: 2px solid #1d3a8a; box-shadow: 0 2px 6px rgba(10, 25, 70, 0.35); }
+
+/* --- bubble screen bottom row: boat · All chats · paper plane ----------------------------- */
+.chats .c-botrow { position: absolute; left: 0; right: 0; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: center; gap: 12px; }
+.chats .c-botrow .c-allbtn { position: static; transform: none; }
+.chats .c-botrow .c-allbtn:active { transform: scale(0.95); }
+.chats .c-nav { width: 50px; height: 50px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; background: #f5f3e2; color: #1b2113;
+  box-shadow: 0 8px 22px rgba(0, 30, 60, 0.28); transition: transform 0.15s; }
+.chats .c-nav:active { transform: scale(0.92); }
+.chats .c-nav svg { width: 25px; height: 25px; }
+.chats.swarming .c-allbtn { animation: none; }
+.chats.swarming .c-botrow { animation: c-botrow-rise 0.5s cubic-bezier(.2, .9, .3, 1.2) 0.35s both; }
+@keyframes c-botrow-rise { from { transform: translateY(60px); opacity: 0; } }
+.chats.unswarming .c-allbtn { transition: none; transform: none; opacity: 1; }
+.chats.unswarming .c-botrow { transition: transform 0.35s, opacity 0.35s; transform: translateY(60px); opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .chats.swarming .c-botrow { animation: none !important; } }
+
+/* --- on the letter: boat (bottom left) and chat (bottom right) buttons --------------------- */
+.letter-nav { position: absolute; inset: auto 0 0 0; z-index: 13; height: 0; }
+.letter-nav[hidden] { display: none; }
+body.chats-open .letter-nav { display: none; }
+.letter-nav .ln-btn { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 64px; border: 0; border-radius: 20px; display: grid; place-items: center; cursor: pointer;
+  background: #1d3a8a; color: #fff; box-shadow: 0 8px 20px rgba(10, 25, 70, 0.4); transition: transform 0.15s; }
+.letter-nav .ln-btn:active { transform: scale(0.92); }
+.letter-nav .ln-btn svg { width: 30px; height: 30px; }
+.letter-nav [data-nav=boat] { left: calc(16px + var(--safe-l, 0px)); }
+.letter-nav [data-nav=chats] { right: calc(16px + var(--safe-r, 0px)); }
+/* while writing, the hint sits between the boat and chat buttons */
+body.writing .seq-hint { max-width: calc(100% - 184px); font-size: 13px; line-height: 1.3; top: auto; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+.letter-nav .ln-btn { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+body.writing .seq-hint { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }

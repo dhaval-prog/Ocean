@@ -31,6 +31,8 @@ const IC = {
   wave: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14c2.2-2.4 4.4-2.4 6.6 0s4.4 2.4 6.6 0 3.3-2 4.8-1.2M3 9.5c2.2-2.4 4.4-2.4 6.6 0s4.4 2.4 6.6 0 3.3-2 4.8-1.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
   planeIc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3L3 10.6l6.6 2.6L21.5 3zm0 0L13 20.5l-3.4-7.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   bottle: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2.5h4v3l1.4 2.4V19a2.5 2.5 0 0 1-2.5 2.5h-1.8A2.5 2.5 0 0 1 8.6 19V7.9L10 5.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.6 1.8h4.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M10.6 11.5h2.8v5.5h-2.8z" fill="currentColor" opacity=".55"/></svg>',
+  map: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5l5.5-2.5 6 2.5 5.5-2.5v13.5l-5.5 2.5-6-2.5-5.5 2.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 4v13.5M15 6.5V20" stroke="currentColor" stroke-width="1.8"/></svg>',
+  boat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5h18l-2.6 4.5H5.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 14.5V10h7v4.5M9.5 10V7.5h2.5V10M16.5 14.5V8.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/><path d="M2.5 21.5c2-.9 3.5-.9 5.5 0s3.5.9 5.5 0 3.5-.9 5.5 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
 };
 
@@ -54,8 +56,9 @@ export class Chats {
    * root: the app element; friends: the demo people; onWrite(id): write a letter to that friend
    * on the ocean; onOpenChange(open): the chats screen opened / closed.
    */
-  constructor({ root, friends, onWrite, onOpenChange, onRead }) {
+  constructor({ root, friends, onWrite, onOpenChange, onRead, onBoat, onLetter }) {
     this.friends = friends; this.onWrite = onWrite; this.onOpenChange = onOpenChange; this.onRead = onRead;
+    this.onBoat = onBoat; this.onLetter = onLetter;
     this.data = this._load();
     this.code = this._myCode();
 
@@ -120,14 +123,22 @@ export class Chats {
     this.btn.classList.add('popping');
     try { navigator.vibrate?.(8); } catch {}
     const r = this.btn.getBoundingClientRect();
-    this._btnAt = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    setTimeout(() => {
-      this.btn.classList.remove('popping');
-      this._swarmFrom = this._btnAt;                                   // _layoutBubbles sends the bubbles out from here
-      this.el.classList.add('swarming');
-      this.open();
-      setTimeout(() => this.el.classList.remove('swarming'), 1100);
-    }, 150);
+    setTimeout(() => { this.btn.classList.remove('popping'); this.openFrom(r.left + r.width / 2, r.top + r.height / 2); }, 150);
+  }
+
+  /** Open the bubbles swarming out of a point (a chat button); × or a tap on the sea sends them back there. */
+  openFrom(x, y) {
+    this._btnAt = { x, y };
+    this._swarmFrom = this._btnAt;                                     // _layoutBubbles sends the bubbles out from here
+    this.el.classList.add('swarming');
+    this.open();
+    setTimeout(() => this.el.classList.remove('swarming'), 1100);
+  }
+
+  /** The app starts here: the bubbles are on screen from the first frame (no boat screen first). */
+  openAtStart() {
+    const r = this.btn.getBoundingClientRect();
+    this.openFrom(r.left + r.width / 2 || innerWidth - 48, r.top + r.height / 2 || innerHeight - 52);
   }
 
   /** × on the bubbles: they drift back into the corner and the chat button re-forms. */
@@ -318,8 +329,12 @@ export class Chats {
       <div class="c-sea"><div class="c-blur" aria-hidden="true"></div>
         <button type="button" class="c-round c-close" data-act="dismiss" aria-label="Close chats">${IC.close}</button>
         <div class="c-btitle"><b>Chats</b><small>Bigger bubbles have more waiting</small></div>
-        <div class="c-bfield">${chats.map(bub).join('')}${act('group', IC.group, 'New group')}${act('add', IC.newChat, 'Add friend')}</div>
-        <button type="button" class="c-allbtn" data-act="all">${IC.chat}<span>All chats</span><i>${chats.length}</i></button>
+        <div class="c-bfield">${chats.map(bub).join('')}${act('group', IC.group, 'New group')}${act('add', IC.newChat, 'Add friend')}${act('map', IC.map, 'Map')}</div>
+        <div class="c-botrow">
+          <button type="button" class="c-nav" data-act="boat" aria-label="Back to the boat">${IC.boat}</button>
+          <button type="button" class="c-allbtn" data-act="all">${IC.chat}<span>All chats</span><i>${chats.length}</i></button>
+          <button type="button" class="c-nav" data-act="letter" aria-label="Write a letter">${IC.planeIc}</button>
+        </div>
       </div>`;
   }
 
@@ -330,7 +345,6 @@ export class Chats {
       <header class="c-top">
         <button type="button" class="c-round dark" data-act="back" aria-label="Back">${IC.back}</button>
         <h1>All chats</h1>
-        <button type="button" class="c-new" data-act="add" aria-label="Add a friend">${IC.newChat}</button>
       </header>
       <div class="c-scroll">
         <div class="c-list">
@@ -541,9 +555,12 @@ export class Chats {
     const a = e.target.closest('[data-act]'), chat = e.target.closest('[data-chat]'), bub = e.target.closest('.c-bub');
     if (bub) {                                                          // a bubble bursts, and its screen grows out of it
       const page = chat ? 'thread' : bub.dataset.act;
-      this._burst(bub, () => this.go(page, chat?.dataset.chat));
+      if (page === 'map') this._burst(bub, () => { this.close(); this.onBoat?.(); });   // the ocean is the map (for now)
+      else this._burst(bub, () => this.go(page, chat?.dataset.chat));
       return;
     }
+    // a tap on the blurred sea itself (not on a bubble or a button): back to where you were
+    if (this.stack.at(-1)?.page === 'list' && e.target.matches('.c-sea, .c-blur, .c-bfield, .c-btitle, .c-btitle *, .c-botrow')) { this._swarmClose(); return; }
     if (chat) { this.go('thread', chat.dataset.chat); return; }
     if (!a) return;
     const act = a.dataset.act;
@@ -552,6 +569,8 @@ export class Chats {
     else if (act === 'home') this.close();
     else if (act === 'add') this.go('add');
     else if (act === 'all') this.go('all');
+    else if (act === 'boat') { this.close(); this.onBoat?.(); }
+    else if (act === 'letter') { this.close(); this.onLetter?.(); }
     else if (act === 'group') this.go('group');
     else if (act === 'scan') this.go('scan');
     else if (act === 'copy') this._copy();
