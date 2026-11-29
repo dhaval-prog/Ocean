@@ -44,6 +44,7 @@ const IC = {
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-.9-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.4" fill="currentColor"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.4" fill="currentColor"/></svg>',
+  save: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>',
   plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
@@ -1280,7 +1281,7 @@ export class Chats {
         const moved = d.moved, quick = performance.now() - d.t < 400, dx = e.clientX - d.x; d = null;
         b.style.transition = ''; b.style.transform = ''; b.classList.remove('replying');
         if (moved) { if (dx * 0.6 > 40) this._replyTo(b); return; }
-        if (quick) b.classList.toggle('showtime');
+        if (quick && !e.target.closest('.th-photo')) b.classList.toggle('showtime');
       };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', () => { clearTimeout(holdT); d = null; b.style.transform = ''; b.classList.remove('replying'); });
       b.addEventListener('contextmenu', e => { e.preventDefault(); this._bubbleFocus(b); });
@@ -1370,9 +1371,77 @@ export class Chats {
     setTimeout(() => addEventListener('pointerdown', function off(e) { if (!p.contains(e.target)) { p.remove(); removeEventListener('pointerdown', off, true); } }, true), 0);
   }
 
+  /** Full screen photo / video: opens out of the picture you tapped; pinch or double-tap to zoom, drag to
+   *  look around, swipe down (or ✕ / Esc) to close; save it from the top-right. */
+  _mediaView(el, o = {}) {
+    const src = o.src || el?.currentSrc || el?.src; if (!src) return;
+    const video = o.video ?? el?.tagName === 'VIDEO', from = o.from || el;
+    const bubble = el?.closest('.th-m'), letter = el?.closest('.th-lc, .c-lview');
+    const title = o.title || (bubble ? `${bubble.classList.contains('me') ? 'You' : this._threadWho || ''}` : this._threadWho || '');
+    const caption = o.caption ?? (bubble?.querySelector('.th-text')?.textContent || letter?.querySelector('p')?.textContent?.replace(/^“|”$/g, '') || '');
+    this.el.querySelector('.c-lview')?.remove();
+    const v = document.createElement('div'); v.className = 'mv-full'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', video ? 'Video' : 'Photo');
+    v.innerHTML = `<div class="mv-bg"></div>
+      <div class="mv-stage">${video ? `<video class="mv-img" src="${src}" controls autoplay playsinline loop></video>` : `<img class="mv-img" src="${src}" alt="${esc(caption || 'Photo')}" draggable="false">`}</div>
+      <div class="mv-top"><button type="button" class="mv-b" data-mv="close" aria-label="Close">${IC.close}</button><span class="mv-title">${esc(title)}</span>
+        <a class="mv-b" href="${src}" download="ocean-${Date.now()}.${video ? 'webm' : 'jpg'}" aria-label="Save">${IC.save}</a></div>
+      ${caption ? `<p class="mv-cap">${esc(caption)}</p>` : ''}`;
+    this.el.appendChild(v);
+    const img = v.querySelector('.mv-img'), bg = v.querySelector('.mv-bg');
+    // open out of the thumbnail
+    const r0 = from?.getBoundingClientRect?.();
+    if (r0 && r0.width && !this.reduce) {
+      const go = () => { const r1 = img.getBoundingClientRect(); if (!r1.width) return;
+        img.style.transition = 'none'; img.style.transform = `translate(${r0.left + r0.width / 2 - (r1.left + r1.width / 2)}px, ${r0.top + r0.height / 2 - (r1.top + r1.height / 2)}px) scale(${r0.width / r1.width})`;
+        requestAnimationFrame(() => requestAnimationFrame(() => { img.style.transition = 'transform 0.32s cubic-bezier(.2, .8, .2, 1)'; img.style.transform = ''; })); };
+      if (video || img.complete) go(); else img.addEventListener('load', go, { once: true });
+    }
+    // zoom / pan / swipe down
+    let z = 1, tx = 0, ty = 0; const pts = new Map(); let pinch = null, drag = null, lastTap = 0;
+    const apply = (anim) => { img.style.transition = anim ? 'transform 0.25s ease-out' : 'none'; img.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`; };
+    const close = () => {
+      if (v._closing) return; v._closing = true; removeEventListener('keydown', key);
+      v.classList.add('out'); if (!this.reduce) { img.style.transition = 'transform 0.22s ease-in, opacity 0.22s'; img.style.transform = `translate(${tx}px, ${ty + 60}px) scale(${Math.max(0.85, z * 0.9)})`; img.style.opacity = '0'; }
+      setTimeout(() => v.remove(), this.reduce ? 0 : 220);
+    };
+    const key = e => { if (e.key === 'Escape') close(); }; addEventListener('keydown', key);
+    v.querySelector('[data-mv=close]').addEventListener('click', e => { e.stopPropagation(); close(); });
+    v.querySelector('a.mv-b').addEventListener('click', e => e.stopPropagation());
+    if (video) return;
+    const stage = v.querySelector('.mv-stage');
+    stage.addEventListener('pointerdown', e => {
+      pts.set(e.pointerId, e); stage.setPointerCapture?.(e.pointerId);
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z }; drag = null; }
+      else drag = { x: e.clientX, y: e.clientY, tx, ty, t: performance.now() };
+    });
+    stage.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e);
+      if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; z = Math.max(1, Math.min(5, pinch.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d)); apply(); return; }
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (z > 1) { tx = drag.tx + dx; ty = drag.ty + dy; apply(); }
+      else { ty = Math.max(0, dy); tx = dx * 0.3; apply(); bg.style.opacity = String(Math.max(0.2, 1 - ty / 400)); }      // swipe down to close
+    });
+    const up = e => {
+      pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+      if (!drag || pts.size) return;
+      const dy = e.clientY - drag.y, dx = e.clientX - drag.x, quick = performance.now() - drag.t < 250 && Math.hypot(dx, dy) < 10; drag = null;
+      if (z <= 1) { if (ty > 110) { close(); return; } tx = 0; ty = 0; apply(true); bg.style.opacity = ''; }
+      if (quick) {
+        if (performance.now() - lastTap < 300) {                       // double-tap: zoom in to where you tapped, or back out
+          if (z > 1) { z = 1; tx = 0; ty = 0; } else { const r = img.getBoundingClientRect(); z = 2.5; tx = (r.left + r.width / 2 - e.clientX) * 1.5; ty = (r.top + r.height / 2 - e.clientY) * 1.5; }
+          apply(true); lastTap = 0;
+        } else lastTap = performance.now();
+      }
+    };
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    stage.addEventListener('wheel', e => { e.preventDefault(); z = Math.max(1, Math.min(5, z * (e.deltaY < 0 ? 1.12 : 0.9))); if (z === 1) { tx = 0; ty = 0; } apply(); }, { passive: false });
+  }
+
   /** Open a letter from the thread: the paper, handwritten, with who sent it and how. */
-  _showLetter(i) {
+  _showLetter(i, from) {
     const m = this._threadLetters?.[i]; if (!m) return;
+    if (m.photo || m.video) { this._mediaView(null, { src: m.photo || m.video, video: !m.photo, caption: m.text, title: `${m.from === 'me' ? `You → ${this._threadWho}` : `From ${this.friends.find(x => x.id === m.from)?.name || this._threadWho}`} · ${ago(m.at)}`, from }); return; }
     const mine = m.from === 'me', who = mine ? 'You' : (this.friends.find(x => x.id === m.from)?.name || this._threadWho);
     const v = document.createElement('div'); v.className = 'c-lview'; v.setAttribute('role', 'dialog');
     v.innerHTML = `<div class="c-lpaper"><span class="c-ltag">${m.kind === 'bottle' ? IC.bottle : IC.planeIc} ${mine ? `You → ${esc(this._threadWho)}` : `From ${esc(who)}`} · ${ago(m.at)}</span>
@@ -1437,12 +1506,14 @@ export class Chats {
 
   // --- interaction ----------------------------------------------------------------------
   _click(e) {
+    const media = e.target.closest('.th-photo, .th-lmedia, .c-lmedia img, .c-lmedia video');
+    if (media) { e.preventDefault(); const lc = media.closest('.th-lc[data-letter]'); if (lc) this._showLetter(+lc.dataset.letter, media); else this._mediaView(media); return; }
     const lvb = e.target.closest('[data-lv]');
     if (lvb) { this._letterView(lvb.dataset.lv, lvb); return; }
     const env = e.target.closest('[data-letter-of]');
     if (env) { this._openEnvelope(env); return; }
     const lt = e.target.closest('[data-letter]');
-    if (lt) { this._showLetter(+lt.dataset.letter); return; }
+    if (lt) { this._showLetter(+lt.dataset.letter, lt.querySelector('.th-lmedia') || lt); return; }
     if (this._suppress && performance.now() - this._suppress < 400 && e.target.closest('.al-r')) return;   // (a swipe / a hold, not a tap)
     const sa = e.target.closest('.c-carddeco .sa-item, .c-floor .sa-item');
     if (sa) { this._wiggle(sa); return; }                               // a shell / starfish: it wiggles (just for fun)
