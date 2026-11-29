@@ -183,7 +183,7 @@ const notes = new Notifications({
     else { mapView._back = false; mapView.open(n.id); }                // a request: see them on the map
   },
 });
-letter.onArrive = p => notes.add({ kind: Math.random() < 0.7 ? 'plane' : 'bottle', who: p.name, id: p.id });
+letter.onArrive = p => { notes.add({ kind: Math.random() < 0.7 ? 'plane' : 'bottle', who: p.name, id: p.id }); if (mapView.isOpen) mapView.ripple(p.id); };   // (a ripple on their marker if the map is open)
 mapView.onRequested = p => setTimeout(() => notes.add({ kind: 'accepted', who: p.name, id: p.id }), 20000);   // (demo: they accept a little later)
 
 // on the letter: a boat button (bottom left: put the letter away, back to the boat) and a chat button
