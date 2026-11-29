@@ -1283,3 +1283,113 @@ body.chats-open .letter, body.chats-open .letter *, body.chats-open .people, bod
 .chats .c-ch.cool .c-ch-keys, .chats .c-ch.cool .c-ch-foot { visibility: hidden; }
 .chats .c-level { padding-right: 150px; }
 .chats .c-prev { width: 136px; }
+
+/* --- compose: tapping the boat — a paper plane or a bottle ------------------------------------------ */
+.compose { position: absolute; inset: 0; z-index: 12; backdrop-filter: blur(8px) saturate(1.1) brightness(0.95); animation: c-fadein 0.3s ease-out; font-family: 'Figtree', system-ui, sans-serif; }
+.compose[hidden] { display: none; }
+.compose.leaving { transition: opacity 0.25s; opacity: 0; }
+body.composing .people { z-index: 13; }
+body.composing .chats-btn, body.composing .icon-btn, body.composing .brand { visibility: hidden; }
+.compose .cp-hint { position: absolute; left: 24px; right: 24px; top: 44%; margin: 0; text-align: center; color: #fff; font: 700 18px/1.35 'Figtree', system-ui, sans-serif;
+  text-shadow: 0 2px 8px rgba(0, 30, 60, 0.55); animation: cp-hint 3.2s ease-out forwards; }
+@keyframes cp-hint { 0% { opacity: 0; transform: translateY(8px); } 15%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.compose .cp-carousel { position: absolute; left: 0; right: 0; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); display: flex; justify-content: center; gap: 22px;
+  overflow-x: auto; scroll-snap-type: x mandatory; padding: 10px 24px; scrollbar-width: none; }
+.compose .cp-carousel::-webkit-scrollbar { display: none; }
+.compose .cp-item { position: relative; flex: none; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; border: 0; background: none; cursor: pointer; color: #fff; }
+.compose .cp-item b { font: 700 14px/1 'Figtree', system-ui, sans-serif; text-shadow: 0 1px 4px rgba(0, 30, 60, 0.6); opacity: 0.85; }
+.compose .cp-ic { position: relative; width: 96px; height: 96px; border-radius: 28px; display: grid; place-items: center; color: #1d3a8a;
+  background: rgba(255, 255, 255, 0.28); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85); transition: background 0.25s, transform 0.25s, box-shadow 0.25s; }
+.compose .cp-ic svg { width: 62px; height: 62px; opacity: 0.75; transition: opacity 0.25s; }
+/* resting (inactive) but alive */
+.compose .cp-ic.plane svg { animation: cp-plane 3s ease-in-out infinite; }
+@keyframes cp-plane { 0%, 100% { transform: rotate(-4deg) translateY(0); } 40% { transform: rotate(3deg) translateY(-3px); } 70% { transform: rotate(-1deg) translate(4px, -7px); } 80% { transform: rotate(-6deg) translate(0, 1px); } }
+.compose .cp-trail { position: absolute; left: 6px; bottom: 20px; width: 34px; height: 4px; background: radial-gradient(circle, #fff 1.5px, transparent 2px) 0 0 / 8px 4px repeat-x; opacity: 0.8; animation: mv-wake 1.2s linear infinite; }
+.compose .cp-ic.bottle svg { animation: cp-bob 2.6s ease-in-out infinite; }
+@keyframes cp-bob { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-5px) rotate(5deg); } }
+.compose .cp-ic.bottle .cb-cork { transform-box: fill-box; transform-origin: 50% 100%; animation: cp-cork 2.6s ease-in-out infinite; }
+@keyframes cp-cork { 0%, 80%, 100% { transform: none; } 86% { transform: rotate(-12deg); } 92% { transform: rotate(10deg); } }
+.compose .cp-wave { position: absolute; left: 10px; right: 10px; bottom: 14px; height: 8px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 8'%3E%3Cpath d='M0 4 q5 -4 10 0 t10 0 t10 0 t10 0' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") repeat-x; background-size: 20px 8px; animation: mv-wake 1.6s linear infinite; }
+/* tapped: it lights up, then launches */
+.compose .cp-item.active .cp-ic { background: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.5), 0 10px 26px rgba(0, 30, 60, 0.35); transform: scale(1.08); }
+.compose .cp-item.active .cp-ic svg { opacity: 1; }
+.compose .cp-item.active b { opacity: 1; }
+.compose .cp-item[data-kind=plane].go .cp-ic svg { animation: cp-unfold 0.4s ease-in forwards; }
+@keyframes cp-unfold { 50% { transform: scale(1.4) rotate(-8deg); } 100% { transform: scale(3.2, 3.6); opacity: 0; } }
+.compose .cp-item[data-kind=bottle].go .cb-cork { animation: cp-pop 0.4s ease-out forwards; }
+@keyframes cp-pop { to { transform: translate(6px, -26px) rotate(60deg); opacity: 0; } }
+.compose .cp-item[data-kind=bottle].go .cp-ic { animation: cp-grow 0.42s ease-in 0.12s forwards; }
+@keyframes cp-grow { to { transform: scale(6); opacity: 0; } }
+.compose .cp-dot { position: absolute; top: -2px; right: -2px; width: 14px; height: 14px; border-radius: 50%; background: #ff7a5c; border: 2px solid #fff; }
+.compose .cp-dot[hidden] { display: none; }
+.compose .cp-sq { position: absolute; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 64px; border: 0; border-radius: 20px; display: grid; place-items: center; cursor: pointer;
+  background: #1d3a8a; color: #fff; box-shadow: 0 8px 20px rgba(10, 25, 70, 0.4); }
+.compose .cp-sq svg { width: 30px; height: 30px; }
+.compose .cp-sq.left { left: calc(16px + var(--safe-l, 0px)); } .compose .cp-sq.right { right: calc(16px + var(--safe-r, 0px)); }
+.cp-toast { position: absolute; z-index: 30; left: 50%; top: 45%; transform: translateX(-50%); padding: 12px 18px; border-radius: 99px; background: rgba(15, 30, 70, 0.85); color: #fff;
+  font: 700 15px/1 'Figtree', system-ui, sans-serif; white-space: nowrap; animation: unsend-in 0.25s ease-out; }
+
+/* --- the bottle's camera ------------------------------------------------------------------------------ */
+.bcam { position: fixed; inset: 0; z-index: 45; background: #000; color: #fff; font-family: 'Figtree', system-ui, sans-serif; overflow: hidden; }
+.bcam[hidden] { display: none; }
+.bcam.in { animation: bc-in 0.45s cubic-bezier(.2, .9, .3, 1); }
+@keyframes bc-in { from { clip-path: circle(4% at 50% 82%); } to { clip-path: circle(150% at 50% 82%); } }
+.bcam.leaving { transition: opacity 0.24s; opacity: 0; }
+.bcam .bc-view { position: absolute; inset: 0; }
+.bcam .bc-view video { width: 100%; height: 100%; object-fit: cover; }
+.bcam.mirror .bc-view video { transform: scaleX(-1); }
+.bcam .bc-glass { position: absolute; inset: 0; pointer-events: none; border-radius: 0 0 44px 44px;
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.35), inset 0 0 60px rgba(140, 220, 255, 0.35); background: linear-gradient(105deg, rgba(255, 255, 255, 0.12), transparent 30%); }
+.bcam .bc-msg { position: absolute; left: 24px; right: 24px; top: 42%; text-align: center; font: 600 17px/1.4 'Figtree', system-ui, sans-serif; margin: 0; }
+.bcam .bc-msg button { border: 0; background: #fff; color: #1d3a8a; font: 700 15px/1 'Figtree', system-ui, sans-serif; padding: 10px 14px; border-radius: 99px; margin-top: 10px; cursor: pointer; }
+.bcam .bc-top { position: absolute; left: 14px; right: 14px; top: calc(14px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; gap: 10px; }
+.bcam .bc-to { flex: 1; font: 600 22px/1 'Caveat', cursive; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
+.bcam .bc-btn { width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.35); color: #fff; cursor: pointer; backdrop-filter: blur(6px); }
+.bcam .bc-btn svg { width: 22px; height: 22px; } .bcam .bc-btn.on { background: #ffd36b; color: #222; } .bcam .bc-btn[hidden] { display: none; }
+.bcam .bc-bottom { position: absolute; left: 24px; right: 24px; bottom: calc(30px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: space-between; }
+.bcam .bc-spacer { width: 44px; }
+.bcam .bc-shutter { position: relative; width: 84px; height: 84px; border: 0; padding: 0; border-radius: 50%; background: none; cursor: pointer; touch-action: none; }
+.bcam .bc-shutter svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.bcam .bc-shutter circle { fill: none; stroke-width: 6; } .bcam .bc-shutter .trk { stroke: #fff; } .bcam .bc-shutter .arc { stroke: #6fd2ff; stroke-dasharray: 289; stroke-dashoffset: 289; stroke-linecap: round; }
+.bcam .bc-shutter i { position: absolute; inset: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, rgba(255, 255, 255, 0.75)); transition: transform 0.15s; }
+.bcam .bc-shutter.press i { transform: scale(0.88); } .bcam .bc-shutter.rec i { transform: scale(0.6); background: #ff5c5c; }
+.bcam.nocam .bc-shutter { opacity: 0.35; pointer-events: none; }
+.bcam .bc-flashfx { position: absolute; inset: 0; background: #fff; animation: bc-flash 0.35s ease-out forwards; pointer-events: none; }
+@keyframes bc-flash { from { opacity: 0.9; } to { opacity: 0; } }
+/* review: the shot as a print, curling slightly, with a caption on it */
+.bcam .bc-review { position: absolute; inset: 0; background: #0d1b33; display: grid; place-items: center; }
+.bcam .bc-review[hidden] { display: none; }
+.bcam .bc-print { position: relative; width: min(86vw, 380px); padding: 12px 12px 56px; background: #fff; border-radius: 4px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); transform: rotate(-2deg); }
+.bcam .bc-review.in .bc-print { animation: bc-print 0.55s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes bc-print { from { transform: rotate(-12deg) translateY(40px) scale(0.85); opacity: 0; } }
+.bcam .bc-print::after { content: ''; position: absolute; right: 0; bottom: 0; width: 46px; height: 46px; background: linear-gradient(135deg, transparent 50%, rgba(0, 0, 0, 0.12) 50%, #f1f1f1 62%); }
+.bcam .bc-print img, .bcam .bc-print video { width: 100%; max-height: 58vh; object-fit: cover; display: block; background: #000; }
+.bcam .bc-print [hidden] { display: none; }
+.bcam .bc-cap { position: absolute; left: 12px; right: 30px; bottom: 12px; border: 0; outline: none; background: none; color: #2b3a7a; font: 600 24px/1 'Caveat', cursive; }
+.bcam .bc-cap::placeholder { color: #9aa0b8; }
+.bcam .bc-rtop { position: absolute; left: 14px; top: calc(14px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; gap: 8px; font: 700 15px/1 'Figtree', system-ui, sans-serif; }
+.bcam .bc-send { position: absolute; left: 50%; bottom: calc(30px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 16px 26px; border: 0; border-radius: 99px; cursor: pointer;
+  background: #1d3a8a; color: #fff; font: 700 17px/1 'Figtree', system-ui, sans-serif; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4); }
+/* roll into bottle: it rolls up, slides into the bottle, the cork goes in, and it drops into the sea */
+.bcam .bc-roll { position: absolute; inset: 0; background: linear-gradient(to bottom, #0d1b33 60%, #1d6fa0); display: grid; place-items: center; }
+.bcam .bc-roll[hidden] { display: none; }
+.bcam .bc-roll > svg { position: absolute; width: 150px; height: 150px; color: #fff; left: 50%; top: 50%; margin: -75px; opacity: 0; }
+.bcam .bc-scroll { position: absolute; left: 50%; top: 50%; width: 220px; height: 260px; margin: -130px -110px; background: #fff center / cover; border-radius: 4px; }
+.bcam .bc-roll.go .bc-scroll { animation: bc-rollup 0.7s ease-in forwards; }
+@keyframes bc-rollup { 60% { transform: scale(0.22, 0.12); border-radius: 40px; } 100% { transform: scale(0.1, 0.06) translateY(120px); opacity: 0; } }
+.bcam .bc-roll.go > svg { animation: bc-bottle 1.7s ease-in-out forwards; }
+@keyframes bc-bottle { 0% { opacity: 0; transform: scale(0.8); } 30% { opacity: 1; transform: scale(1); } 55% { transform: rotate(-8deg); } 70% { transform: rotate(12deg) translateY(0); } 100% { transform: rotate(40deg) translateY(420px) scale(0.6); opacity: 0.2; } }
+.bcam .bc-roll.go .cb-cork { transform-box: fill-box; animation: bc-corkin 0.35s ease-out 0.45s both; }
+@keyframes bc-corkin { from { transform: translateY(-30px); opacity: 0; } }
+/* the letter's "Bottle instead" pill */
+.letter-nav .ln-pill { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 12px 16px; border: 0; border-radius: 99px; cursor: pointer; white-space: nowrap;
+  background: rgba(255, 255, 255, 0.92); color: #1d3a8a; font: 700 14px/1 'Figtree', system-ui, sans-serif; box-shadow: 0 6px 16px rgba(10, 25, 70, 0.25); }
+.letter-nav .ln-pill.ask { background: #ffd36b; color: #222; }
+body.writing .seq-hint { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+.chats .c-lmedia { margin-top: 12px; position: relative; } .chats .c-lmedia img, .chats .c-lmedia video { width: 100%; border-radius: 4px; display: block; }
+.chats .c-lmedia span { display: block; margin-top: 8px; font: 600 24px/1.2 'Caveat', cursive; }
+@media (prefers-reduced-motion: reduce) { .compose .cp-ic svg, .compose .cp-trail, .compose .cp-wave, .compose .cb-cork, .compose .cp-hint { animation: none !important; } .compose .cp-hint { opacity: 1; } }
+body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+.letter-nav .ln-pill[hidden] { display: none; }
+.cp-toast { pointer-events: none; }

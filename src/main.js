@@ -17,6 +17,7 @@ import { FRIENDS, OTHERS, ME } from './social/people.js';
 import { MapView } from './social/MapView.js';
 import { Notifications } from './ui/Notifications.js';
 import { burst } from './ui/burst.js';
+import { Compose } from './social/Compose.js';
 import { createControls } from './ui/controls.js';
 import { Weather, PRESETS } from './weather/Weather.js';
 import { Rain } from './weather/Rain.js';
@@ -91,7 +92,7 @@ const funnelPos = new THREE.Vector3();
 
 // click the boat: it sinks, a paper flies up and onto the screen; flick it back to get the boat back
 const seqHint = document.getElementById('seq-hint');
-let chats = null, letterNav = null;   // the chats screen and the letter's boat / chat buttons (created below)
+let chats = null, letterNav = null, compose = null;   // the chats screen and the letter's boat / chat buttons (created below)
 const seq = new SinkSequence({
   scene, camera, dom: renderer.domElement, boat, ocean,
   getWind: () => ({ dir: weather.windDir, strength: weather.cur.wind }),   // the paper drifts with the wind
@@ -101,7 +102,7 @@ const seq = new SinkSequence({
     if (mode !== 'idle') marker.hide();
     letter?.onMode(mode);                              // writing overlay, people row, guide text
     if (chats) chats.btn.hidden = mode !== 'idle' || chats.isOpen;   // the chat button only on the calm ocean
-    if (letterNav) letterNav.hidden = !['card', 'held', 'shaping'].includes(mode);   // boat + chat buttons while writing, and while it's folded / rolled
+    if (letterNav) { letterNav.hidden = !['card', 'held', 'shaping'].includes(mode); letterNav.querySelector('.ln-pill').hidden = mode !== 'card'; }   // boat + chat buttons while writing, and while it's folded / rolled; "Bottle instead" on the flat letter (its place: the hint's)
   },
 });
 // the letter on the paper + who it's for (people row at the top)
@@ -111,7 +112,7 @@ chats = new Chats({
   root: app, friends: FRIENDS,
   onOpenChange: open => { if (!open) chats.btn.hidden = seq.mode !== 'idle'; },   // the chat button only on the calm ocean
   onBoat: () => { if (seq.putAway()) letter.keepDraft = true; },                 // back to the boat (a letter in progress waits as a draft)
-  onLetter: () => { if (seq.mode === 'idle') seq.openNow(); },                    // straight to a letter (or back to the one being written)
+  onLetter: () => { if (seq.mode === 'idle') compose.open(); },                   // choose a paper plane or a bottle (or back to the letter being written)
   onRead: id => {                                                  // read in a chat: the count leaves their circle too
     const i = letter.recipients.findIndex(p => p.id === id);
     letter.people[i]?.querySelector('.badge.unread')?.remove();
@@ -169,6 +170,19 @@ function boatPicture() {
   return url;
 }
 mapView.boatModel = boat.group;
+// compose (tapping the boat): a paper plane (the letter) or a bottle (the camera), no sinking
+compose = new Compose({
+  root: app, letter,
+  onPlane: () => seq.openNow(),
+  onChats: (x, y) => chats.openFrom(x, y),
+  onOpenChange: open => { chats.btn.hidden = open || seq.mode !== 'idle'; },
+  onBottleSent: ({ id, name, photo, video, caption }) => {
+    chats.logLetter(id, 'bottle', caption, { photo, video });
+    ocean.addRipple(boat.position.x, boat.position.y, 1); ambience.plop(5);
+    const t = document.createElement('div'); t.className = 'cp-toast'; t.textContent = id === 'me' ? 'Bottle kept for yourself' : `Bottle on its way to ${name}`;
+    app.appendChild(t); setTimeout(() => t.remove(), 2400);
+  },
+});
 chats.onMap = () => {
   if (['card', 'held', 'shaping'].includes(seq.mode)) { if (seq.putAway()) letter.keepDraft = true; }   // from the letter: it's put away first
   if (!mapView.boatImg) mapView.boatImg = boatPicture();
@@ -191,12 +205,20 @@ mapView.onRequested = p => setTimeout(() => notes.add({ kind: 'accepted', who: p
 letterNav = document.createElement('div');
 letterNav.className = 'letter-nav'; letterNav.hidden = true;
 letterNav.innerHTML = `<button type="button" class="ln-btn" data-nav="boat" aria-label="Back to the boat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5h18l-2.6 4.5H5.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 14.5V10h7v4.5M9.5 10V7.5h2.5V10M16.5 14.5V8.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/><path d="M2.5 21.5c2-.9 3.5-.9 5.5 0s3.5.9 5.5 0 3.5-.9 5.5 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <button type="button" class="ln-pill" data-nav="bottle">Bottle instead</button>
   <button type="button" class="ln-btn" data-nav="chats" aria-label="Chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5a7.5 7 0 0 1 15 0 7.5 7 0 0 1-10.6 6.4L4 19.5l1.4-3.7A6.8 6.8 0 0 1 4 11.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.6 11.5h.01M11.5 11.5h.01M14.4 11.5h.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>`;
 app.appendChild(letterNav);
 for (const t of ['pointerdown', 'pointerup']) letterNav.addEventListener(t, e => e.stopPropagation());
 letterNav.addEventListener('click', e => {
   const b = e.target.closest('[data-nav]'); if (!b) return;
   e.stopPropagation(); letter.text.blur();
+  if (b.dataset.nav === 'bottle') {
+    if (letter.hasContent() && !b.classList.contains('ask')) { b.classList.add('ask'); b.textContent = 'Keep the letter & switch?'; setTimeout(() => { b.classList.remove('ask'); b.textContent = 'Bottle instead'; }, 3000); return; }
+    b.classList.remove('ask'); b.textContent = 'Bottle instead';
+    if (seq.putAway()) letter.keepDraft = true;
+    compose.cam.open(letter.recipient);
+    return;
+  }
   const r = b.getBoundingClientRect();
   burst(b, () => {
     if (b.dataset.nav === 'boat') { if (seq.putAway()) letter.keepDraft = true; }
@@ -521,7 +543,7 @@ window.addEventListener('pointermove', e => {
 });
 function endSteer(e) {
   if (!steer || e.pointerId !== steer.id) return;
-  if (steer.moved < 8) seq.start();            // a tap on the boat sinks it
+  if (steer.moved < 8) compose.open();         // a tap on the boat: choose a paper plane or a bottle (no sinking)
   else if (steer.last) marker.place(steer.last.x, steer.last.z, ocean.base);
   steer = null;
   controls.enabled = !seq.active;
@@ -676,7 +698,7 @@ renderer.setAnimationLoop(() => {
   const nowMs = performance.now(), isCalm = calm(nowMs);
   // battery saver, letter open and flat: the sea stays frozen whatever you do on the letter (typing,
   // tapping, stickers, drawing, voice, choosing a friend); only folding / rolling / sending wakes it
-  const still = (!hqGraphics && seq.mode === 'card' && letter.visible) || !!chats?.isOpen;   // the chats always sit on a still (blurred) picture — the sea, or the letter behind them
+  const still = (!hqGraphics && seq.mode === 'card' && letter.visible) || !!chats?.isOpen || !!compose?.isOpen;   // the chats always sit on a still (blurred) picture — the sea, or the letter behind them
   calmSince = still ? (calmSince || nowMs) : 0;
   if (still && nowMs - calmSince > 500) {
     if (!needFrame) {
