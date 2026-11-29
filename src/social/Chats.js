@@ -25,6 +25,7 @@ const km = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b.lat - a.lat) *
   const h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 
 const SIC = {
+  next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   qr: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM14 18.5h2v1.5h-2zM18 14h2v2h-2z" fill="currentColor"/></svg>',
   pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 15a7 7 0 0 1-9.5-9.5A7.5 7.5 0 1 0 19 15z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
@@ -402,7 +403,7 @@ export class Chats {
     const wander = () => `--wd:${(5 + Math.random() * 3).toFixed(2)}s;--wx:${(Math.random() * 10 - 5).toFixed(1)}px;--wy:${(4 + Math.random() * 4).toFixed(1)}px;--wdl:${(-Math.random() * 6).toFixed(2)}s`;
     const bub = c => {
       const n = c.unread || 0, r = Math.round(Math.min(66, c.kind === 'group' ? 38 : 30 + 9 * Math.sqrt(n)));
-      const inner = c.kind === 'group' ? (c.g?.emoji ? `<span class="c-gbub" style="--gc:${esc(c.g.color || '#8fd3e8')}">${c.g.emoji}</span>` : `<span class="c-bgroup">${IC.group}</span>`) : avatar(c.who[0]);
+      const inner = c.kind === 'group' ? (c.g?.photo ? `<span class="c-gbub" style="--gc:${esc(c.g.color || '#8fd3e8')}"><img src="${c.g.photo}" alt=""></span>` : c.g?.emoji ? `<span class="c-gbub" style="--gc:${esc(c.g.color || '#8fd3e8')}">${c.g.emoji}</span>` : `<span class="c-bgroup">${IC.group}</span>`) : avatar(c.who[0]);
       return `<button type="button" class="c-bub${n ? ' waiting' : ''}${c.id === this._freshG ? ' fresh' : ''}${this.data.locks[c.id] ? ' frost' : ''}" data-chat="${c.id}" data-r="${r}" style="--r:${r}px;${wander()}" aria-label="${esc(c.name)}${n ? `, ${n} waiting` : ''}">
         <span class="c-swarm"><span class="c-wander"><span class="c-bglass">${inner}</span>${n ? `<span class="c-dot">${n > 99 ? '99+' : n}</span>` : ''}
         <span class="c-blabel">${esc(c.name)}<small>${ago(c.at)}</small></span></span></span></button>`;
@@ -1229,7 +1230,7 @@ export class Chats {
   }
 
   // --- new group: who's in → name & look → made -----------------------------------------
-  _gFace(g, cls = '') { return `<span class="c-av c-gface ${cls}" style="--av:${esc(g.color || '#8fd3e8')}">${g.emoji || '🌊'}</span>`; }
+  _gFace(g, cls = '') { return `<span class="c-av c-gface ${cls}" style="--av:${esc(g.color || '#8fd3e8')}">${g.photo ? `<img src="${g.photo}" alt="">` : g.emoji || '🌊'}</span>`; }
   get _gd() { return (this._gDraft ||= { ids: [], emoji: GEMOJI[0], color: GCOLOR[0], name: '', hello: true }); }
 
   /** Sets of friends who belong together: groups you already have, friends in the same city, who's on now. */
@@ -1243,32 +1244,52 @@ export class Chats {
     return out.slice(0, 3);
   }
 
-  /** Step 1 — who's in: tick friends and they float up into the group's bubble as it forms. */
-  _group() {
-    const D = this._gd, sug = this._gSuggest();
-    return `
-      <div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
-      <div class="c-scroll pad st gr">
-        <div class="gr-hd"><h1>New group</h1><span class="gr-step">Step 1 of 2</span></div>
-        <div class="gr-raft" aria-live="polite">${this._raftHTML()}</div>
-        <label class="st-search">${IC.search}<input type="search" class="gr-q" placeholder="Search friends" aria-label="Search friends" autocomplete="off"></label>
-        ${sug.length ? `<p class="st-sec">Often together</p><div class="gr-chips">${sug.map((x, k) => `<button type="button" class="gr-chip" data-act="gsug" data-k="${k}"><span class="gr-cstk">${x.ids.slice(0, 3).map(id => avatar(this.friends.find(f => f.id === id), 'sm')).join('')}</span>${esc(x.label)}</button>`).join('')}</div>` : ''}
-        <p class="st-sec">Friends</p>
-        <div class="st-card gr-list">${this.friends.map(f => `<button type="button" class="st-it gr-row" role="checkbox" aria-checked="${D.ids.includes(f.id)}" data-act="gpick" data-id="${esc(f.id)}" data-k="${esc((f.name + ' ' + (f.city || '')).toLowerCase())}">
-          <span class="al-avw">${avatar(f)}${f.online ? '<i class="al-on" aria-hidden="true"></i>' : ''}</span><span class="st-tx"><b>${esc(f.name)}</b>${f.city ? `<small>${esc(f.city)}</small>` : ''}</span><span class="gr-ck" aria-hidden="true">${IC.check}</span></button>`).join('')}</div>
-        <p class="st-none" hidden>No friends match.</p>
-      </div>
-      <div class="gr-bar"><button type="button" class="gr-back" data-act="back" aria-label="Back">${IC.back}</button><button type="button" class="gr-go" data-act="gnext" ${D.ids.length ? '' : 'disabled'}>${this._gNextTxt()}</button></div>`;
+  /** The turtle bay behind New group: the picture as it is, with light rippling over the water. */
+  _gScene(cls = '') {
+    return `<div class="c-bay gx-bay ${cls}" aria-hidden="true"><div class="cb-img gx-img"></div><div class="cb-caus a"></div><div class="cb-caus b"></div></div>`;
   }
-  _gNextTxt() { const n = this._gd.ids.length; return n ? `Next <em>· ${n} chosen</em>` : 'Choose who\'s in'; }
-  /** The forming bubble: you beside it, the chosen ones packed inside. */
+
+  /** Step 1 — who's in (the All chats look): the group's bubble forms on the water as you tick friends. */
+  _group() {
+    const D = this._gd, sug = this._gSuggest(), tab = this._gTab ||= 'all';
+    const city = ME.city, tabs = [['all', 'All'], ['online', 'Online'], ...(city && this.friends.some(f => f.city === city) ? [['city', city]] : []), ['chosen', `Chosen${D.ids.length ? ' ' + D.ids.length : ''}`]];
+    return `
+      ${this._gScene()}<div class="al-scrim" aria-hidden="true"></div>
+      <header class="al-hd gx-hd"><h1>New group</h1><p class="al-sum gx-sum">${this._gSumTxt()}</p></header>
+      <div class="gr-raft gx-raft" aria-live="polite">${this._raftHTML()}</div>
+      <div class="al-sheet gx-sheet">
+        <div class="al-grab" aria-hidden="true"></div>
+        <div class="al-tabs" role="tablist" aria-label="Show">${tabs.map(([k, l]) => `<button type="button" class="al-tab${tab === k ? ' on' : ''}" role="tab" aria-selected="${tab === k}" data-act="gtab" data-t="${k}">${esc(l)}</button>`).join('')}</div>
+        ${sug.length ? `<p class="al-lbl">Often together</p><div class="gx-envs">${sug.map((x, k) => `<button type="button" class="gx-env${x.ids.every(id => D.ids.includes(id)) ? ' on' : ''}" data-act="gsug" data-k="${k}"><span class="gx-stk">${x.ids.slice(0, 3).map(id => avatar(this.friends.find(f => f.id === id), 'sm')).join('')}</span><b>${esc(x.label)}</b><small>${x.ids.length} people</small></button>`).join('')}</div>` : ''}
+        <p class="al-lbl">Friends</p>
+        <div class="gx-list">${this.friends.map(f => `<button type="button" class="gx-r gr-row" role="checkbox" aria-checked="${D.ids.includes(f.id)}" data-act="gpick" data-id="${esc(f.id)}" data-k="${esc((f.name + ' ' + (f.city || '')).toLowerCase())}" data-on="${f.online ? 1 : 0}" data-city="${esc(f.city || '')}">
+          <span class="al-avw">${avatar(f)}${f.online ? '<i class="al-on" aria-hidden="true"></i>' : ''}</span><span class="gx-tx"><b>${esc(f.name)}</b>${f.city ? `<small>${esc(f.city)}</small>` : ''}</span><span class="gr-ck" aria-hidden="true">${IC.check}</span></button>`).join('')}</div>
+        <p class="gx-none" hidden>No one here yet.</p>
+      </div>
+      <div class="al-dock">
+        <button type="button" class="al-db" data-act="back" aria-label="Back">${IC.back}</button>
+        <label class="al-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 15.5L20 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <input type="search" class="gr-q" placeholder="Search" aria-label="Search friends" autocomplete="off"></label>
+        <button type="button" class="al-db w gx-next" data-act="gnext" aria-label="Next" ${D.ids.length ? '' : 'disabled'}>${SIC.next}</button>
+      </div>`;
+  }
+  _gSumTxt() { const n = this._gd.ids.length; return n ? `Pick who's in · ${n} chosen` : "Pick who's in"; }
+  _gNextTxt() { return SIC.next; }
+  /** Tabs + search together decide which rows show. */
+  _gFilter() {
+    const q = (this.el.querySelector('.gr-q')?.value || '').trim().toLowerCase(), t = this._gTab || 'all', D = this._gd; let n = 0;
+    this.el.querySelectorAll('.gx-r').forEach(r => {
+      const on = (!q || r.dataset.k.includes(q)) && (t === 'all' || (t === 'online' && r.dataset.on === '1') || (t === 'city' && r.dataset.city === ME.city) || (t === 'chosen' && D.ids.includes(r.dataset.id)));
+      r.hidden = !on; n += on;
+    });
+    const none = this.el.querySelector('.gx-none'); if (none) { none.hidden = !!n; none.textContent = t === 'chosen' && !q ? 'Tick friends to add them.' : 'No friends match.'; }
+  }
+  /** The forming bubble: the chosen ones packed inside. */
   _raftHTML() {
-    const ids = this._gd.ids, n = ids.length, P = [[0, 0]], R = n <= 1 ? 0 : n <= 3 ? 24 : 30;
+    const D = this._gd, ids = D.ids, n = ids.length, R = n <= 1 ? 0 : n <= 3 ? 24 : 30;
     const pos = k => n === 1 ? [0, 0] : [Math.cos(k / Math.min(n, 6) * Math.PI * 2 - Math.PI / 2) * R, Math.sin(k / Math.min(n, 6) * Math.PI * 2 - Math.PI / 2) * R];
     const sz = n <= 1 ? 58 : n <= 3 ? 46 : 38;
-    return `<div class="gr-gb${n ? ' on' : ''}">${ids.slice(0, 6).map((id, k) => { const f = this.friends.find(x => x.id === id), [x, y] = pos(k); return f ? `<span class="gr-in" data-id="${esc(id)}" style="--x:${x.toFixed(0)}px;--y:${y.toFixed(0)}px;--s:${sz}px">${avatar(f)}</span>` : ''; }).join('')}${n > 6 ? `<span class="gr-more">+${n - 6}</span>` : ''}</div>
-      <span class="gr-me">${avatar(ME)}</span>
-      <span class="gr-cap">${n ? `You + ${n} · your group bubble is forming` : 'Tick friends to start your group'}</span>`;
+    return `<div class="gr-gb${n ? ' on' : ''}">${ids.slice(0, 6).map((id, k) => { const f = this.friends.find(x => x.id === id), [x, y] = pos(k); return f ? `<span class="gr-in" data-id="${esc(id)}" style="--x:${x.toFixed(0)}px;--y:${y.toFixed(0)}px;--s:${sz}px">${avatar(f)}</span>` : ''; }).join('')}${n > 6 ? `<span class="gr-more">+${n - 6}</span>` : ''}</div>`;
   }
   _gToggle(id, fromEl) {
     const D = this._gd, on = !D.ids.includes(id);
@@ -1278,9 +1299,13 @@ export class Chats {
   }
   _gRefresh(flyId, fromEl) {
     const D = this._gd;
-    this.el.querySelectorAll('.gr-row').forEach(r => r.setAttribute('aria-checked', String(D.ids.includes(r.dataset.id))));
+    this.el.querySelectorAll('.gx-r').forEach(r => r.setAttribute('aria-checked', String(D.ids.includes(r.dataset.id))));
+    const sug = this._gSuggest(); this.el.querySelectorAll('.gx-env').forEach(e => e.classList.toggle('on', !!sug[+e.dataset.k]?.ids.every(id => D.ids.includes(id))));
+    const ct = this.el.querySelector('[data-t=chosen]'); if (ct) ct.textContent = `Chosen${D.ids.length ? ' ' + D.ids.length : ''}`;
+    const sum = this.el.querySelector('.gx-sum'); if (sum) sum.textContent = this._gSumTxt();
     const raft = this.el.querySelector('.gr-raft'); raft.innerHTML = this._raftHTML();
-    const go = this.el.querySelector('.gr-go'); go.disabled = !D.ids.length; go.innerHTML = this._gNextTxt();
+    const go = this.el.querySelector('.gx-next'); if (go) go.disabled = !D.ids.length;
+    if (this._gTab === 'chosen') this._gFilter();
     if (!flyId || !fromEl || this.reduce) return;
     const dest = raft.querySelector(`.gr-in[data-id="${CSS.escape(flyId)}"]`), src = fromEl.querySelector('.c-av'); if (!dest || !src) return;
     const a = src.getBoundingClientRect(), b = dest.getBoundingClientRect(), c = src.cloneNode(true);
@@ -1291,17 +1316,14 @@ export class Chats {
   }
   _wireGroup() {
     const q = this.el.querySelector('.gr-q');
-    q?.addEventListener('input', () => {
-      const v = q.value.trim().toLowerCase(); let n = 0;
-      this.el.querySelectorAll('.gr-row').forEach(r => { const on = !v || r.dataset.k.includes(v); r.hidden = !on; n += on; });
-      this.el.querySelector('.gr .st-none').hidden = !!n;
-    });
+    q?.addEventListener('input', () => this._gFilter());
+    if (this.stack.at(-1)?.page === 'group') this._gFilter();
     const name = this.el.querySelector('.gr-name');
     if (name) {
-      const cnt = this.el.querySelector('.gr-cnt');
-      name.addEventListener('input', () => { this._gd.name = name.value; cnt.textContent = `${name.value.length}/40`; });
-      name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this._createGroup(); } });
+      name.addEventListener('input', () => { this._gd.name = name.value; });
+      name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } });
     }
+    for (const inp of this.el.querySelectorAll('.gx-file')) inp.addEventListener('change', () => { const f = inp.files?.[0]; inp.value = ''; if (f) this._gPhotoFile(f); });
     if (this.stack.at(-1)?.page === 'groupmade') this._gMadeFx();
   }
 
@@ -1314,53 +1336,116 @@ export class Chats {
     return [...new Set(out)].slice(0, 3);
   }
   _gDefaultName() { const n = this._gNames(); return n.find(x => !GNAMES.includes(x) && !/crew$/.test(x)) || n[0]; }
+  _gMembersLine() { const who = this._gd.ids.map(id => this.friends.find(f => f.id === id)).filter(Boolean), n = ['You', ...who.map(f => f.name)]; return n.length > 2 ? `${n.slice(0, -1).join(', ')} & ${n.at(-1)}` : n.join(' & '); }
+  _gBigInner(D = this._gd) { return D.photo ? `<img src="${D.photo}" alt="">` : `<span class="gr-emo">${D.emoji}</span>`; }
 
-  /** Step 2 — name & look: a sea emoji and colour for the group's bubble, a name (with ideas), a hello bottle. */
+  /** Step 2 — name & look: the name is the title; the group's bubble floats on the water; below, a photo
+   *  (camera or library) or a sea emoji, a colour, name ideas, members and the hello bottle. */
   _groupName() {
-    const D = this._gd, who = D.ids.map(id => this.friends.find(f => f.id === id)).filter(Boolean);
+    const D = this._gd, tab = this._gTab2 ||= 'look', who = D.ids.map(id => this.friends.find(f => f.id === id)).filter(Boolean);
     return `
-      <div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
-      <div class="c-scroll pad st gr">
-        <div class="gr-hd"><h1>Name &amp; look</h1><span class="gr-step">Step 2 of 2</span></div>
-        <div class="gr-big" style="--gc:${D.color}"><span class="gr-emo">${D.emoji}</span></div>
-        <div class="gr-mem">${avatar(ME, 'sm')}${who.map(f => `<button type="button" class="gr-mb" data-act="gremove" data-id="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">${avatar(f, 'sm')}<i aria-hidden="true">${IC.close}</i></button>`).join('')}</div>
-        <div class="gr-emos" role="radiogroup" aria-label="Group emoji">${GEMOJI.map(e => `<button type="button" role="radio" aria-checked="${e === D.emoji}" data-act="gemoji" data-v="${e}">${e}</button>`).join('')}</div>
-        <div class="gr-cols" role="radiogroup" aria-label="Group colour">${GCOLOR.map((c, k) => `<button type="button" role="radio" aria-checked="${c === D.color}" data-act="gcolor" data-v="${c}" style="--c:${c}" aria-label="${GCOLNAME[k]}"></button>`).join('')}</div>
-        <label class="gr-field"><input class="gr-name" type="text" maxlength="40" value="${esc(D.name)}" placeholder="${esc(this._gDefaultName())}" aria-label="Group name" autocomplete="off" enterkeyhint="done"><small class="gr-cnt">${D.name.length}/40</small></label>
-        <div class="gr-sugs">${this._gNames().map(n => `<button type="button" data-act="gname" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>
-        <div class="st-card" style="margin-top:14px"><button type="button" class="st-it" role="switch" aria-checked="${D.hello}" data-act="ghello"><span class="gr-hb" aria-hidden="true">🍾</span><span class="st-tx"><b>Throw a hello bottle to everyone</b><small>“Welcome aboard 🌊” opens the chat</small></span><span class="st-sw" aria-hidden="true"><i></i></span></button></div>
+      ${this._gScene('s2')}<div class="al-scrim" aria-hidden="true"></div>
+      <header class="al-hd gx-hd"><h1><input class="gr-name gx-title" type="text" maxlength="40" value="${esc(D.name)}" placeholder="${esc(this._gDefaultName())}" aria-label="Group name" autocomplete="off" enterkeyhint="done"></h1><p class="al-sum gx-mline">${esc(this._gMembersLine())}</p></header>
+      <button type="button" class="gr-big gx-big${D.photo ? ' photo' : ''}" style="--gc:${D.color}" data-act="gphoto" aria-label="Group picture: take a photo, choose one or pick an emoji">${this._gBigInner()}<span class="gx-cam" aria-hidden="true">${IC.camera}</span></button>
+      <input class="gx-file" type="file" accept="image/*" capture="environment" hidden data-src="camera"><input class="gx-file gx-lib" type="file" accept="image/*" hidden data-src="library">
+      <div class="al-sheet gx-sheet s2">
+        <div class="al-grab" aria-hidden="true"></div>
+        <div class="al-tabs" role="tablist" aria-label="Show">${[['look', 'Look'], ['members', `Members ${who.length}`]].map(([k, l]) => `<button type="button" class="al-tab${tab === k ? ' on' : ''}" role="tab" aria-selected="${tab === k}" data-act="gtab2" data-t="${k}">${l}</button>`).join('')}</div>
+        <div class="gx-pane" data-pane="look" ${tab === 'look' ? '' : 'hidden'}>
+          <p class="al-lbl">Picture</p>
+          <div class="gx-pics">
+            <button type="button" data-act="gcam">${IC.camera}<span>Camera</span></button>
+            <button type="button" data-act="glib">${IC.image}<span>Photos</span></button>
+            ${D.photo ? `<button type="button" class="gx-rm" data-act="gphotorm">${IC.close}<span>Remove</span></button>` : ''}
+          </div>
+          <p class="al-lbl">Or an icon</p>
+          <div class="gr-emos gx-emos" role="radiogroup" aria-label="Group emoji">${GEMOJI.map(e => `<button type="button" role="radio" aria-checked="${!D.photo && e === D.emoji}" data-act="gemoji" data-v="${e}">${e}</button>`).join('')}</div>
+          <div class="gr-cols gx-cols" role="radiogroup" aria-label="Group colour">${GCOLOR.map((c, k) => `<button type="button" role="radio" aria-checked="${c === D.color}" data-act="gcolor" data-v="${c}" style="--c:${c}" aria-label="${GCOLNAME[k]}"></button>`).join('')}</div>
+          <p class="al-lbl">Name ideas</p>
+          <div class="gr-sugs gx-sugs">${this._gNames().map(n => `<button type="button" data-act="gname" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+          <p class="al-lbl">Members</p>
+          <div class="gx-mem gx-mem-s">${avatar(ME, 'sm')}${who.map(f => `<button type="button" class="gr-mb" data-act="gremove" data-id="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">${avatar(f, 'sm')}<i aria-hidden="true">${IC.close}</i><small>${esc(f.name)}</small></button>`).join('')}</div>
+          <button type="button" class="gx-tg" role="switch" aria-checked="${D.hello}" data-act="ghello"><span class="gr-hb" aria-hidden="true">🍾</span><span class="gx-tx"><b>Hello bottle to everyone</b><small>“Welcome aboard 🌊” opens the chat</small></span><span class="st-sw" aria-hidden="true"><i></i></span></button>
+        </div>
+        <div class="gx-pane" data-pane="members" ${tab === 'members' ? '' : 'hidden'}>
+          <div class="gx-mem"><div>${avatar(ME)}<small>You</small></div>${who.map(f => `<button type="button" class="gr-mb" data-act="gremove" data-id="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">${avatar(f)}<i aria-hidden="true">${IC.close}</i><small>${esc(f.name)}</small></button>`).join('')}</div>
+          <p class="gx-hint">Tap someone to take them out. Back adds more.</p>
+        </div>
       </div>
-      <div class="gr-bar"><button type="button" class="gr-back" data-act="back" aria-label="Back">${IC.back}</button><button type="button" class="gr-go" data-act="create">Create group</button></div>`;
+      <div class="al-dock">
+        <button type="button" class="al-db" data-act="back" aria-label="Back">${IC.back}</button>
+        <button type="button" class="gx-wide" data-act="create">Create group <em>· ${who.length + 1} people</em></button>
+      </div>`;
   }
+  /** A photo for the group: cropped square and kept small. */
+  _gPhotoFile(file) {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const S = 320, c = document.createElement('canvas'); c.width = c.height = S;
+      const k = Math.min(img.naturalWidth, img.naturalHeight), sx = (img.naturalWidth - k) / 2, sy = (img.naturalHeight - k) / 2;
+      c.getContext('2d').drawImage(img, sx, sy, k, k, 0, 0, S, S); URL.revokeObjectURL(url);
+      this._gd.photo = c.toDataURL('image/jpeg', 0.85); this._gLook(); this.audio?.plop?.(3);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); this._toast("Couldn't open that picture"); };
+    img.src = url;
+  }
+  /** Redraw the bubble and the picture row after a change. */
+  _gLook() {
+    const D = this._gd, big = this.el.querySelector('.gx-big'); if (!big) return;
+    big.style.setProperty('--gc', D.color); big.classList.toggle('photo', !!D.photo);
+    big.innerHTML = this._gBigInner() + `<span class="gx-cam" aria-hidden="true">${IC.camera}</span>`;
+    if (!this.reduce) { big.classList.remove('wob'); void big.offsetWidth; big.classList.add('wob'); }
+    const pics = this.el.querySelector('.gx-pics'); const rm = pics?.querySelector('.gx-rm');
+    if (D.photo && !rm) pics.insertAdjacentHTML('beforeend', `<button type="button" class="gx-rm" data-act="gphotorm">${IC.close}<span>Remove</span></button>`); else if (!D.photo && rm) rm.remove();
+    this.el.querySelectorAll('.gx-emos button').forEach(b => b.setAttribute('aria-checked', String(!D.photo && b.dataset.v === D.emoji)));
+  }
+  /** Tap the bubble: Camera, Photos or (with a photo) Remove. */
+  _gPhotoSheet() {
+    this.el.querySelector('.gx-ps')?.remove();
+    const D = this._gd, sh = document.createElement('div'); sh.className = 'gx-ps'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-label', 'Group picture');
+    sh.innerHTML = `<div class="gx-psb" data-act="gpsclose"></div><div class="gx-psp"><div class="al-grab" aria-hidden="true"></div><h3>Group picture</h3>
+      <button type="button" data-act="gcam">${IC.camera}<span>Take a photo</span></button><button type="button" data-act="glib">${IC.image}<span>Choose from photos</span></button>
+      ${D.photo ? `<button type="button" class="no" data-act="gphotorm">${IC.close}<span>Remove photo</span></button>` : ''}<button type="button" class="cx" data-act="gpsclose"><span>Cancel</span></button></div>`;
+    this.el.appendChild(sh);
+  }
+  _gPsClose() { const sh = this.el.querySelector('.gx-ps'); if (!sh) return; sh.classList.add('out'); setTimeout(() => sh.remove(), this.reduce ? 0 : 220); }
 
   _createGroup() {
     const D = this._gd; if (!D.ids.length) return;
-    const name = (D.name || '').trim() || this._gDefaultName();
-    const g = { id: 'g' + Date.now().toString(36), name, members: [...D.ids], at: Date.now(), emoji: D.emoji, color: D.color };
+    const name = (this.el.querySelector('.gr-name')?.value || D.name || '').trim() || this._gDefaultName();
+    const g = { id: 'g' + Date.now().toString(36), name, members: [...D.ids], at: Date.now(), emoji: D.emoji, color: D.color, ...(D.photo ? { photo: D.photo } : {}) };
     this.data.groups.push(g);
     if (D.hello) (this.data.messages[g.id] ||= []).push({ from: 'me', letter: true, kind: 'bottle', text: 'Welcome aboard 🌊', at: Date.now() });
-    this._save(); this._gDraft = null; this._freshG = g.id;
+    this._save(); this._gDraft = null; this._gTab = this._gTab2 = null; this._freshG = g.id;
     this.stack = [{ page: 'list' }, { page: 'groupmade', arg: { id: g.id, hello: D.hello } }];
     this._render(true);
   }
 
-  /** Made: everyone's bubbles drift in and merge into the group's bubble with a ripple and a splash. */
+  /** Made: everyone's bubbles drift in and merge into the group's bubble on the water. */
   _groupMade(arg) {
     const g = this.data.groups.find(x => x.id === arg?.id); if (!g) return this._list();
     const who = g.members.map(id => this.friends.find(f => f.id === id)).filter(Boolean);
     const names = ['You', ...who.map(f => f.name)], line = names.length > 2 ? `${names.slice(0, -1).join(', ')} & ${names.at(-1)}` : names.join(' & ');
+    const pinned = (this.data.pins || []).includes(g.id);
     return `
-      <div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
-      <div class="c-scroll pad st gr gr-done">
-        <div class="gr-burst" aria-hidden="true"><i class="gr-ring"></i><i class="gr-ring r2"></i>
-          ${[ME, ...who].slice(0, 7).map((p, k, a) => { const an = k / a.length * Math.PI * 2 - Math.PI / 2; return `<span class="gr-orb" style="--ox:${(Math.cos(an) * 130).toFixed(0)}px;--oy:${(Math.sin(an) * 118).toFixed(0)}px;--k:${k}">${avatar(p)}</span>`; }).join('')}
-          <span class="gr-gbig" style="--gc:${esc(g.color || '#8fd3e8')}">${g.emoji || '🌊'}</span></div>
-        <div class="gr-made"><h1>${esc(g.name)}</h1><p>${esc(line)}</p>${arg.hello ? `<span class="gr-sys">🍾 Hello bottle thrown to ${who.length} friend${who.length > 1 ? 's' : ''}</span>` : ''}</div>
-        <div class="gr-qa">
-          <button type="button" class="pri" data-act="gopen" data-id="${esc(g.id)}"><span>👋</span><span><b>Open the chat</b><small>Say hi to ${esc(g.name)}</small></span></button>
-          <button type="button" data-act="ginvite" data-id="${esc(g.id)}"><span>➕</span><span><b>Invite more</b><small>Share a link to join</small></span></button>
-          <button type="button" data-act="back"><span>🫧</span><span><b>Done</b><small>Back to your bubbles</small></span></button>
+      ${this._gScene('s3')}<div class="al-scrim" aria-hidden="true"></div>
+      <p class="gx-made-k">Group made</p>
+      <div class="gr-burst gx-burst" aria-hidden="true"><i class="gr-ring"></i><i class="gr-ring r2"></i>
+        ${[ME, ...who].slice(0, 7).map((p, k, a) => { const an = k / a.length * Math.PI * 2 - Math.PI / 2; return `<span class="gr-orb" style="--ox:${(Math.cos(an) * 120).toFixed(0)}px;--oy:${(Math.sin(an) * 100).toFixed(0)}px;--k:${k}">${avatar(p)}</span>`; }).join('')}
+        <span class="gr-gbig${g.photo ? ' photo' : ''}" style="--gc:${esc(g.color || '#8fd3e8')}">${g.photo ? `<img src="${g.photo}" alt="">` : g.emoji || '🌊'}</span></div>
+      <div class="al-sheet gx-sheet s3">
+        <div class="al-grab" aria-hidden="true"></div>
+        <h2 class="gx-mt">${esc(g.name)}</h2>
+        <p class="gx-ml">${esc(line)}${arg.hello ? ' · 🍾 hello bottle thrown' : ''}</p>
+        <div class="gx-qa">
+          <button type="button" class="gx-r" data-act="gopen" data-id="${esc(g.id)}"><span class="gx-qi pri">👋</span><span class="gx-tx"><b>Open the chat</b><small>Say hi to ${esc(g.name)}</small></span><span class="gx-ch">›</span></button>
+          <button type="button" class="gx-r" data-act="ginvite" data-id="${esc(g.id)}"><span class="gx-qi">➕</span><span class="gx-tx"><b>Invite more</b><small>Share a link to join</small></span><span class="gx-ch">›</span></button>
+          <button type="button" class="gx-r" data-act="gpin" data-id="${esc(g.id)}" aria-pressed="${pinned}"><span class="gx-qi">📌</span><span class="gx-tx"><b>${pinned ? 'Pinned to the top' : 'Pin to the top'}</b><small>Keep it first in All chats</small></span><span class="gx-ch">${pinned ? '✓' : '›'}</span></button>
         </div>
+      </div>
+      <div class="al-dock">
+        <button type="button" class="al-db" data-act="back" aria-label="Back to your bubbles">${IC.back}</button>
+        <button type="button" class="gx-wide" data-act="gopen" data-id="${esc(g.id)}">Open the chat</button>
       </div>`;
   }
   _gMadeFx() {
@@ -2061,8 +2146,15 @@ export class Chats {
     else if (act === 'gpick') this._gToggle(a.dataset.id, a);
     else if (act === 'gsug') { const x = this._gSuggest()[+a.dataset.k]; if (x) { const D = this._gd, all = x.ids.every(id => D.ids.includes(id)); if (all) D.ids = D.ids.filter(id => !x.ids.includes(id)); else x.ids.forEach(id => { if (!D.ids.includes(id)) D.ids.push(id); }); this._gRefresh(); this.audio?.plop?.(2); try { navigator.vibrate?.(6); } catch {} } }
     else if (act === 'gnext') { if (this._gd.ids.length) this.go('groupname'); }
-    else if (act === 'gremove') { const D = this._gd; D.ids = D.ids.filter(id => id !== a.dataset.id); if (!D.ids.length) { this.back(); return; } a.classList.add('gone'); setTimeout(() => { a.remove(); const s = this.el.querySelector('.gr-sugs'); if (s) s.innerHTML = this._gNames().map(n => `<button type="button" data-act="gname" data-v="${esc(n)}">${esc(n)}</button>`).join(''); const i = this.el.querySelector('.gr-name'); if (i) i.placeholder = this._gDefaultName(); }, this.reduce ? 0 : 220); }
-    else if (act === 'gemoji' || act === 'gcolor') { const D = this._gd; if (act === 'gemoji') D.emoji = a.dataset.v; else D.color = a.dataset.v; a.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b === a))); const big = this.el.querySelector('.gr-big'); big.style.setProperty('--gc', D.color); big.querySelector('.gr-emo').textContent = D.emoji; if (!this.reduce) { big.classList.remove('wob'); void big.offsetWidth; big.classList.add('wob'); } this.audio?.plop?.(1); }
+    else if (act === 'gremove') { const D = this._gd; D.ids = D.ids.filter(id => id !== a.dataset.id); if (!D.ids.length) { this.back(); return; } a.classList.add('gone'); setTimeout(() => { a.remove(); const s = this.el.querySelector('.gr-sugs'); if (s) s.innerHTML = this._gNames().map(n => `<button type="button" data-act="gname" data-v="${esc(n)}">${esc(n)}</button>`).join(''); const i = this.el.querySelector('.gr-name'); if (i) i.placeholder = this._gDefaultName(); const ml = this.el.querySelector('.gx-mline'); if (ml) ml.textContent = this._gMembersLine(); const t = this.el.querySelector('[data-t=members]'); if (t) t.textContent = `Members ${D.ids.length}`; const w = this.el.querySelector('.gx-wide em'); if (w) w.textContent = `· ${D.ids.length + 1} people`; }, this.reduce ? 0 : 220); }
+    else if (act === 'gtab') { this._gTab = a.dataset.t; a.parentNode.querySelectorAll('.al-tab').forEach(b => { const on = b === a; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); this._gFilter(); }
+    else if (act === 'gtab2') { this._gTab2 = a.dataset.t; a.parentNode.querySelectorAll('.al-tab').forEach(b => { const on = b === a; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); this.el.querySelectorAll('.gx-pane').forEach(p => { p.hidden = p.dataset.pane !== a.dataset.t; }); }
+    else if (act === 'gphoto') this._gPhotoSheet();
+    else if (act === 'gpsclose') this._gPsClose();
+    else if (act === 'gcam' || act === 'glib') { this._gPsClose(); this.el.querySelector(act === 'gcam' ? '.gx-file:not(.gx-lib)' : '.gx-lib')?.click(); }
+    else if (act === 'gphotorm') { this._gPsClose(); delete this._gd.photo; this._gLook(); }
+    else if (act === 'gpin') { const id = a.dataset.id, P = this.data.pins ||= []; const on = !P.includes(id); if (on) P.push(id); else P.splice(P.indexOf(id), 1); this._save(); a.setAttribute('aria-pressed', String(on)); a.querySelector('b').textContent = on ? 'Pinned to the top' : 'Pin to the top'; a.querySelector('.gx-ch').textContent = on ? '✓' : '›'; this._pillToast(`${IC.pin}<span>${on ? 'Pinned' : 'Unpinned'}</span>`); }
+    else if (act === 'gemoji' || act === 'gcolor') { const D = this._gd; if (act === 'gemoji') { D.emoji = a.dataset.v; delete D.photo; } else D.color = a.dataset.v; if (act === 'gcolor') a.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b === a))); this._gLook(); this.audio?.plop?.(1); }
     else if (act === 'gname') { const i = this.el.querySelector('.gr-name'); i.value = a.dataset.v; i.dispatchEvent(new Event('input')); i.focus(); }
     else if (act === 'ghello') { const on = a.getAttribute('aria-checked') !== 'true'; a.setAttribute('aria-checked', String(on)); this._gd.hello = on; this.audio?.plop?.(on ? 2 : 0); }
     else if (act === 'gopen') { const id = a.dataset.id; this.stack = [{ page: 'list' }]; this.go('thread', id); }
