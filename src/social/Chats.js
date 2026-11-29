@@ -1244,12 +1244,9 @@ export class Chats {
     return out.slice(0, 3);
   }
 
-  /** The deep bay behind New group: sun rays sway, light ripples over the water and specks drift up. */
+  /** The turtle bay behind New group: the picture as it is, with light rippling over the water. */
   _gScene(cls = '') {
-    const specks = Array.from({ length: 16 }, (_, k) => `<i style="left:${(k * 37 + 11) % 100}%;--d:${(9 + (k * 7) % 8).toFixed(1)}s;--dl:-${((k * 1.7) % 9).toFixed(1)}s;--s:${2 + (k * 3) % 4}px;--x:${((k % 5) - 2) * 9}px"></i>`).join('');
-    return `<div class="dt ${cls}" aria-hidden="true"><div class="dt-scene">
-        <div class="dt-bg"></div><div class="dt-caus"></div><div class="dt-rays"></div>
-        <div class="dt-specks">${specks}</div></div></div>`;
+    return `<div class="c-bay gx-bay ${cls}" aria-hidden="true"><div class="cb-img gx-img"></div><div class="cb-caus a"></div><div class="cb-caus b"></div></div>`;
   }
 
   /** Step 1 — who's in (the All chats look): the group's bubble forms on the water as you tick friends. */
@@ -1366,6 +1363,8 @@ export class Chats {
           <div class="gr-cols gx-cols" role="radiogroup" aria-label="Group colour">${GCOLOR.map((c, k) => `<button type="button" role="radio" aria-checked="${c === D.color}" data-act="gcolor" data-v="${c}" style="--c:${c}" aria-label="${GCOLNAME[k]}"></button>`).join('')}</div>
           <p class="al-lbl">Name ideas</p>
           <div class="gr-sugs gx-sugs">${this._gNames().map(n => `<button type="button" data-act="gname" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+          <p class="al-lbl">Members</p>
+          <div class="gx-mem gx-mem-s">${avatar(ME, 'sm')}${who.map(f => `<button type="button" class="gr-mb" data-act="gremove" data-id="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">${avatar(f, 'sm')}<i aria-hidden="true">${IC.close}</i><small>${esc(f.name)}</small></button>`).join('')}</div>
           <button type="button" class="gx-tg" role="switch" aria-checked="${D.hello}" data-act="ghello"><span class="gr-hb" aria-hidden="true">🍾</span><span class="gx-tx"><b>Hello bottle to everyone</b><small>“Welcome aboard 🌊” opens the chat</small></span><span class="st-sw" aria-hidden="true"><i></i></span></button>
         </div>
         <div class="gx-pane" data-pane="members" ${tab === 'members' ? '' : 'hidden'}>
@@ -1439,6 +1438,7 @@ export class Chats {
         <h2 class="gx-mt">${esc(g.name)}</h2>
         <p class="gx-ml">${esc(line)}${arg.hello ? ' · 🍾 hello bottle thrown' : ''}</p>
         <div class="gx-qa">
+          <button type="button" class="gx-r" data-act="gopen" data-id="${esc(g.id)}"><span class="gx-qi pri">👋</span><span class="gx-tx"><b>Open the chat</b><small>Say hi to ${esc(g.name)}</small></span><span class="gx-ch">›</span></button>
           <button type="button" class="gx-r" data-act="ginvite" data-id="${esc(g.id)}"><span class="gx-qi">➕</span><span class="gx-tx"><b>Invite more</b><small>Share a link to join</small></span><span class="gx-ch">›</span></button>
           <button type="button" class="gx-r" data-act="gpin" data-id="${esc(g.id)}" aria-pressed="${pinned}"><span class="gx-qi">📌</span><span class="gx-tx"><b>${pinned ? 'Pinned to the top' : 'Pin to the top'}</b><small>Keep it first in All chats</small></span><span class="gx-ch">${pinned ? '✓' : '›'}</span></button>
         </div>
