@@ -2117,3 +2117,123 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 /* Pin / Lock / Mute as icons */
 .chats .c-sacts button { display: grid; place-items: center; }
 .chats .c-sacts button svg { width: 24px; height: 24px; }
+
+/* ===== All chats — simple & elegant ===== */
+.chats.page-all { background: #0d4f63; color: #10232f; font-family: 'Figtree', system-ui, sans-serif; }
+.chats .al-scrim { position: absolute; left: 0; right: 0; top: 0; height: 240px; pointer-events: none; background: linear-gradient(rgba(6, 30, 42, 0.45), rgba(6, 30, 42, 0)); }
+.chats .al-hd { position: absolute; left: 24px; right: 24px; top: calc(56px + env(safe-area-inset-top, 0px)); color: #fff; }
+.chats .al-hd h1 { margin: 0; font: 700 32px/1 'Figtree', system-ui, sans-serif; letter-spacing: -0.02em; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.2); }
+.chats .al-sum { margin: 8px 0 0; font: 500 15px/1.2 'Figtree', system-ui, sans-serif; opacity: 0.9; }
+.chats .al-wait { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, 0.5); cursor: pointer; }
+/* the sheet */
+.chats .al-sheet { position: absolute; left: 0; right: 0; bottom: 0; top: calc(170px + env(safe-area-inset-top, 0px)); overflow-y: auto; overscroll-behavior: contain; padding: 10px 22px calc(110px + env(safe-area-inset-bottom, 0px));
+  border-radius: 28px 28px 0 0; background: rgba(251, 252, 252, 0.94); backdrop-filter: blur(30px); box-shadow: 0 -8px 30px rgba(6, 30, 42, 0.18); animation: al-rise 0.5s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes al-rise { from { transform: translateY(40px); opacity: 0; } }
+.chats .al-grab { width: 36px; height: 4px; margin: 0 auto 14px; border-radius: 4px; background: #d6dde1; }
+.chats .al-tabs { display: flex; gap: 22px; margin: 0 0 4px; border-bottom: 1px solid #eef1f3; }
+.chats .al-tab { position: relative; padding: 8px 0 10px; border: 0; background: none; color: #8a959c; font: 600 14px 'Figtree', system-ui, sans-serif; cursor: pointer; transition: color 0.2s; }
+.chats .al-tab.on { color: #10232f; }
+.chats .al-tab.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: #10232f; }
+.chats .al-lbl { margin: 18px 0 12px; font: 600 13px 'Figtree', system-ui, sans-serif; letter-spacing: 0.02em; color: #7b8c97; }
+/* new letters: soft envelopes */
+.chats .al-shelf { display: flex; gap: 12px; margin: 0 -22px; padding: 6px 22px 8px; overflow-x: auto; scrollbar-width: none; }
+.chats .al-shelf::-webkit-scrollbar { display: none; }
+.chats .al-env { position: relative; flex: none; width: calc((100% - 24px) / 3 - 2px); min-width: 104px; height: 122px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.chats .al-under { position: absolute; left: 6px; right: 6px; top: -5px; bottom: 5px; border-radius: 14px; background: #f1ece2; display: none; }
+.chats .al-env.many .al-under { display: block; }
+.chats .al-eb { position: absolute; inset: 0; border-radius: 14px; overflow: hidden; background: #fbf8f2; border: 1px solid #ece5d8; box-shadow: 0 1px 2px rgba(16, 35, 47, 0.05), 0 6px 16px rgba(16, 35, 47, 0.06); transition: transform 0.2s, box-shadow 0.2s; }
+.chats .al-fl { position: absolute; left: 0; right: 0; top: 0; height: 40px; background: #f4efe5; clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: 50% 0; transition: transform 0.25s ease-in; }
+.chats .al-dot { position: absolute; left: 50%; top: 30px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #d9654b; box-shadow: 0 0 0 3px #fbf8f2; }
+.chats .al-env.arrive .al-dot { animation: al-breathe 1.2s ease-in-out 0.6s 1; }
+@keyframes al-breathe { 50% { transform: scale(1.35); } }
+.chats .al-who { position: absolute; left: 12px; right: 8px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.chats .al-who .c-av { width: 30px; height: 30px; font-size: 11px; margin-bottom: 2px; }
+.chats .al-who b { font: 700 14px 'Figtree', system-ui, sans-serif; color: #10232f; white-space: nowrap; }
+.chats .al-who small { font: 500 12px 'Figtree', system-ui, sans-serif; color: #8a959c; white-space: nowrap; }
+.chats .al-env:active .al-eb, .chats .al-env:hover .al-eb { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(16, 35, 47, 0.06), 0 14px 26px rgba(16, 35, 47, 0.12); }
+.chats .al-env.opening .al-fl { transform: perspective(240px) rotateX(165deg); }
+.chats .al-env.opening .al-dot { opacity: 0; transition: opacity 0.15s; }
+.chats .al-env.arrive { animation: al-up 0.45s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 0.06s + 0.15s) backwards; }
+@keyframes al-up { from { transform: translateY(8px); opacity: 0; } }
+/* conversations */
+.chats .al-list { display: flex; flex-direction: column; }
+.chats .al-row { position: relative; overflow: hidden; border-top: 1px solid #eef1f3; }
+.chats .al-row:first-child { border-top: 0; }
+.chats .al-row.arrive { animation: al-up 0.45s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 0.05s + 0.25s) backwards; }
+.chats .al-acts { position: absolute; top: 0; bottom: 0; right: 0; width: 168px; display: flex; visibility: hidden; }
+.chats .al-row.swiping .al-acts { visibility: visible; }
+.chats .al-acts button { flex: 1; display: grid; place-items: center; border: 0; background: #eef1f3; color: #10232f; cursor: pointer; }
+.chats .al-acts button:nth-child(2) { background: #10232f; color: #fff; }
+.chats .al-acts svg { width: 22px; height: 22px; }
+.chats .al-r { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 0; border: 0; background: #fbfcfc; text-align: left; cursor: pointer; touch-action: pan-y; transition: transform 0.25s cubic-bezier(.3, .9, .3, 1); }
+.chats .al-r > :not(.c-grass) { position: relative; z-index: 1; }
+.chats .al-avw { position: relative; flex: none; display: inline-grid; }
+.chats .al-avw .c-av { width: 42px; height: 42px; }
+.chats .al-on { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; border-radius: 50%; background: #34c759; box-shadow: 0 0 0 2px #fff; }
+.chats .al-m { flex: 1; min-width: 0; }
+.chats .al-t { display: flex; align-items: center; gap: 6px; }
+.chats .al-t b { font: 600 16px 'Figtree', system-ui, sans-serif; color: #10232f; }
+.chats .al-when { margin-left: auto; font: 500 13px 'Figtree', system-ui, sans-serif; color: #9aa5ac; }
+.chats .al-m small { display: flex; align-items: center; gap: 5px; margin-top: 2px; font: 400 14px 'Figtree', system-ui, sans-serif; color: #6f7f89; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chats .al-tag { display: inline-grid; flex: none; width: 14px; height: 14px; color: #8a959c; } .chats .al-tag svg { width: 100%; height: 100%; }
+.chats .al-r.unread .al-t b { font-weight: 700; } .chats .al-r.unread small { color: #10232f; font-weight: 500; }
+.chats .al-udot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #d9654b; }
+.chats .al-r mark { background: #e3eef5; color: inherit; border-radius: 3px; }
+.chats .al-r .c-grass { right: -6px; bottom: -6px; width: 92px; height: 74px; opacity: 0.55; }
+.chats .al-r .c-stack { flex: none; }
+.chats .al-empty { padding: 40px 10px; text-align: center; color: #7b8c97; font: 500 15px 'Figtree', system-ui, sans-serif; }
+.chats .al-empty p { margin: 0 0 12px; }
+.chats .al-pill { padding: 10px 16px; border: 1px solid #e4e9ec; border-radius: 99px; background: #fff; color: #10232f; font: 600 14px 'Figtree', system-ui, sans-serif; cursor: pointer; }
+/* the dock */
+.chats .al-dock { position: absolute; left: 18px; right: 18px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 4; display: flex; gap: 10px; }
+.chats .al-db { flex: none; width: 50px; height: 50px; border: 0; border-radius: 16px; background: #fff; color: #10232f; display: grid; place-items: center; box-shadow: 0 6px 18px rgba(16, 35, 47, 0.12); cursor: pointer; }
+.chats .al-db svg { width: 22px; height: 22px; } .chats .al-db.w { background: #10232f; color: #fff; }
+.chats .al-search { flex: 1; min-width: 0; height: 50px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-radius: 16px; background: #fff; color: #8a959c; box-shadow: 0 6px 18px rgba(16, 35, 47, 0.12); }
+.chats .al-search svg { width: 19px; height: 19px; flex: none; }
+.chats .al-search input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: #10232f; font: 500 15px 'Figtree', system-ui, sans-serif; }
+.chats .al-search:focus-within { box-shadow: 0 0 0 2px #10232f, 0 6px 18px rgba(16, 35, 47, 0.12); }
+/* the letter view */
+.chats .al-lv { position: absolute; inset: 0; z-index: 40; }
+.chats .al-veil { position: absolute; inset: 0; background: rgba(10, 28, 38, 0.55); backdrop-filter: blur(18px); animation: c-fadein 0.25s ease-out; }
+.chats .al-lvtop { position: absolute; left: 20px; right: 20px; top: calc(52px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; justify-content: space-between; }
+.chats .al-x { width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.14); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.chats .al-x svg { width: 18px; height: 18px; }
+.chats .al-dots { display: flex; gap: 6px; } .chats .al-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.35); transition: width 0.25s; } .chats .al-dots i.on { width: 18px; border-radius: 3px; background: #fff; }
+.chats .al-card { position: absolute; left: 24px; right: 24px; top: calc(120px + env(safe-area-inset-top, 0px)); max-height: 52%; overflow-y: auto; padding: 26px 24px 28px; border-radius: 18px; background: #fbf8f2; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.35);
+  animation: al-card 0.4s cubic-bezier(.2, .8, .2, 1); touch-action: pan-y; }
+@keyframes al-card { from { transform: translateY(16px); opacity: 0; } }
+.chats .al-lv.from .al-card { animation: al-cardfrom 0.42s cubic-bezier(.2, .8, .2, 1); }
+@keyframes al-cardfrom { from { transform: translate(var(--fx), var(--fy)) scale(var(--fs)); opacity: 0.4; } }
+.chats .al-card.next { animation: al-next 0.3s ease-out; } .chats .al-card.prev { animation: al-prev 0.3s ease-out; }
+@keyframes al-next { from { transform: translateX(30px); opacity: 0; } } @keyframes al-prev { from { transform: translateX(-30px); opacity: 0; } }
+.chats .al-lh { display: flex; align-items: center; gap: 12px; }
+.chats .al-lh .c-av { width: 34px; height: 34px; font-size: 12px; }
+.chats .al-lh b { display: block; font: 600 16px 'Figtree', system-ui, sans-serif; } .chats .al-lh small { font: 400 13px 'Figtree', system-ui, sans-serif; color: #8a959c; }
+.chats .al-pinmark { margin-left: auto; width: 18px; height: 18px; color: #10232f; } .chats .al-pinmark svg { width: 100%; height: 100%; } .chats .al-pinmark[hidden] { display: none; }
+.chats .al-text { margin: 22px 0 0; font: 400 19px/1.6 'Newsreader', Georgia, serif; color: #1f2f39; white-space: pre-wrap; }
+.chats .al-sig { margin: 18px 0 0; font: italic 400 18px 'Newsreader', Georgia, serif; color: #6f7f89; }
+.chats .al-more { position: absolute; left: 0; right: 0; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); margin: 0; text-align: center; color: rgba(255, 255, 255, 0.65); font: 500 13px 'Figtree', system-ui, sans-serif; }
+.chats .al-bar { position: absolute; left: 20px; right: 20px; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); animation: al-up 0.4s cubic-bezier(.2, .8, .2, 1) 0.12s backwards; }
+.chats .al-wb { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 56px; border: 0; border-radius: 18px; background: #fff; color: #10232f; font: 600 17px 'Figtree', system-ui, sans-serif; cursor: pointer; }
+.chats .al-wb svg { width: 20px; height: 20px; }
+.chats .al-ic { display: flex; justify-content: space-around; margin-top: 16px; }
+.chats .al-ic button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 60px; padding: 6px; border: 0; border-radius: 12px; background: none; color: #fff; cursor: pointer; }
+.chats .al-ic button svg { width: 24px; height: 24px; opacity: 0.92; } .chats .al-ic em { font: 500 12px 'Figtree', system-ui, sans-serif; font-style: normal; opacity: 0.78; }
+.chats .al-ic button:active { background: rgba(255, 255, 255, 0.1); }
+.chats .al-lv.out .al-veil, .chats .al-lv.out .al-card, .chats .al-lv.out .al-bar, .chats .al-lv.out .al-lvtop, .chats .al-lv.out .al-more { opacity: 0; transition: opacity 0.2s; }
+.chats .al-lv.out .al-card { transform: scale(0.97); transition: opacity 0.2s, transform 0.2s; }
+/* small sheets over the letter (mute / lock) and the pill */
+.chats .al-sheet2 { position: absolute; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 2; padding: 10px 20px 20px; border-radius: 24px; background: #fbfcfc; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.25); animation: sc-up 0.32s cubic-bezier(.2, .8, .2, 1); }
+.chats .al-sheet2.out { transform: translateY(110%); transition: transform 0.22s ease-in; }
+.chats .al-st { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; font: 600 17px 'Figtree', system-ui, sans-serif; color: #10232f; } .chats .al-st svg { width: 18px; height: 18px; }
+.chats .al-ss { margin: 0 0 14px; font: 400 14px 'Figtree', system-ui, sans-serif; color: #7b8c97; }
+.chats .al-ch { display: flex; gap: 8px; } .chats .al-ch button { flex: 1; padding: 11px 0; border: 1px solid #e4e9ec; border-radius: 12px; background: #fff; color: #10232f; font: 500 14px 'Figtree', system-ui, sans-serif; cursor: pointer; }
+.chats .al-ch button:hover, .chats .al-ch button:focus-visible { background: #10232f; border-color: #10232f; color: #fff; }
+.chats .al-two { display: flex; gap: 10px; } .chats .al-two button { flex: 1; padding: 13px; border: 1px solid #e4e9ec; border-radius: 14px; background: #fff; color: #10232f; font: 600 15px 'Figtree', system-ui, sans-serif; cursor: pointer; }
+.chats .al-two .p { background: #10232f; border-color: #10232f; color: #fff; }
+.chats .al-ptoast { position: absolute; left: 50%; top: calc(108px + env(safe-area-inset-top, 0px)); z-index: 50; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 99px; background: #fff; color: #10232f; font: 600 14px 'Figtree', system-ui, sans-serif; white-space: nowrap; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2); animation: c-fadein 0.2s; transition: opacity 0.25s; }
+.chats .al-ptoast svg { width: 16px; height: 16px; } .chats .al-ptoast button { padding: 0; border: 0; background: none; color: #2f6fa8; font: 600 14px 'Figtree', system-ui, sans-serif; cursor: pointer; } .chats .al-ptoast.out { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .chats .al-sheet, .chats .al-env.arrive, .chats .al-row.arrive, .chats .al-card, .chats .al-bar, .chats .al-sheet2, .chats .al-env.arrive .al-dot { animation: none !important; } .chats .al-fl { transition: none; } }
+.chats .al-r .c-grass { right: 2px; bottom: -4px; width: 64px; height: 40px; opacity: 0.6; }
+.chats .al-when { position: relative; z-index: 2; }
+.chats .al-more { bottom: calc(176px + env(safe-area-inset-bottom, 0px)); }
