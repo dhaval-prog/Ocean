@@ -92,7 +92,9 @@ const funnelPos = new THREE.Vector3();
 
 // click the boat: it sinks, a paper flies up and onto the screen; flick it back to get the boat back
 const seqHint = document.getElementById('seq-hint');
-let chats = null, letterNav = null, compose = null;   // the chats screen and the letter's boat / chat buttons (created below)
+let chats = null, letterNav = null, compose = null;
+let wantSea = null;                                   // the compose picker wants a picture of the sea (for its glass)
+const sunTint = new THREE.Color(), white = new THREE.Color(1, 1, 1);   // the chats screen and the letter's boat / chat buttons (created below)
 const seq = new SinkSequence({
   scene, camera, dom: renderer.domElement, boat, ocean,
   getWind: () => ({ dir: weather.windDir, strength: weather.cur.wind }),   // the paper drifts with the wind
@@ -173,6 +175,10 @@ mapView.boatModel = boat.group;
 // compose (tapping the boat): a paper plane (the letter) or a bottle (the camera), no sinking
 compose = new Compose({
   root: app, letter,
+  audio: { whoosh: () => ambience.whoosh(), rustle: () => ambience.rustle(), cork: () => ambience.cork(), fizz: () => ambience.fizz() },
+  saver: () => !hqGraphics,
+  light: () => ({ color: sunTint.copy(skyNow).lerp(white, 0.55), light: ocean.light }),
+  backdrop: cb => { wantSea = cb; needFrame = true; },
   onPlane: () => seq.openNow(),
   onChats: (x, y) => chats.openFrom(x, y),
   onOpenChange: open => { chats.btn.hidden = open || seq.mode !== 'idle'; },
@@ -807,8 +813,13 @@ renderer.setAnimationLoop(() => {
   ambience.update(ocean.storm, L.night, W.rain, W.wind, weather.hail);
 
   post.render(dt);
+  if (wantSea) {                                       // read it now, in the same task as the draw
+    const cb = wantSea, src = renderer.domElement, c = document.createElement("canvas"); wantSea = null;
+    c.width = 360; c.height = Math.round(360 * src.height / src.width);
+    const g = c.getContext('2d'); g.filter = 'blur(3px) saturate(1.1) brightness(0.95)'; g.drawImage(src, 0, 0, c.width, c.height); cb(c);
+  }
   quality.tick(dt);
 });
 
 // Exposed for upcoming game / chat layers and for debugging in the console.
-window.oceanApp = { pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, particles, post, ambience, quality };
+window.oceanApp = { pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, particles, post, ambience, quality, get compose() { return compose; } };

@@ -7,6 +7,7 @@
 //                  the photo, and "Roll into bottle" rolls it up, corks it and drops it into the sea
 // The boat button (or a swipe down) closes it; the chat button opens the bubbles over it.
 import { burst } from '../ui/burst.js';
+import { Picker3D } from './Picker3D.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const MAX_VIDEO = 10;
@@ -31,8 +32,10 @@ export class Compose {
    * onBottleSent({ id, name, photo, video, caption }); onChats(x, y): open the bubbles from a point;
    * onOpenChange(open).
    */
-  constructor({ root, letter, onPlane, onBottleSent, onChats, onOpenChange }) {
-    Object.assign(this, { letter, onPlane, onBottleSent, onChats, onOpenChange });
+  constructor({ root, letter, onPlane, onBottleSent, onChats, onOpenChange, audio, saver, light, backdrop }) {
+    // audio: the Ambience (whoosh / rustle / cork / fizz); saver(): battery saver on; light(): { color, light }
+    // for the time of day; backdrop(cb): calls cb(canvas) with the sea just drawn (for the glass to bend)
+    Object.assign(this, { letter, onPlane, onBottleSent, onChats, onOpenChange, audio, saver, light, backdrop });
     this.reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.el = document.createElement('section');
     this.el.className = 'compose'; this.el.hidden = true;
@@ -49,10 +52,41 @@ export class Compose {
     this.el.addEventListener('click', e => this._click(e));
     // a swipe down on the empty sea closes it
     let y0 = null;
-    this.el.addEventListener('pointerdown', e => { y0 = e.target === this.el ? e.clientY : null; });
+    this.el.addEventListener('pointerdown', e => { y0 = e.target === this.el || e.target === this.picker?.canvas ? e.clientY : null; });
     this.el.addEventListener('pointerup', e => { if (y0 != null && e.clientY - y0 > 80) this.close(true); y0 = null; });
     this.cam = new BottleCam({ root, onClose: () => this._afterCam(), onSend: d => this._sendBottle(d), reduce: this.reduce });
   }
+
+  /** The two real objects (a small 3D scene of their own); the SVG carousel stays if WebGL can't start. */
+  _ensurePicker() {
+    if (this.picker !== undefined) return this.picker;
+    try {
+      this.picker = new Picker3D(this.el, { saver: !!this.saver?.(), reduce: this.reduce, onTick: k => { try { navigator.vibrate?.(k === 'swap' ? 6 : 4); } catch {} } });
+      this.picker.choose = kind => this._choose(this.el.querySelector(`.cp-item[data-kind=${kind}]`));
+      this.picker.onFrame = () => this._placeLabels();
+      this.el.classList.add('three');
+    } catch (err) { console.warn('3D picker unavailable', err); this.picker = null; }
+    return this.picker;
+  }
+  /** Labels sit just under each object; the pressed one rises with a tiny wave under it. */
+  _placeLabels() {
+    const P = this.picker;
+    for (const b of this.el.querySelectorAll('.cp-item')) {
+      const k = b.dataset.kind, p = P.labelAt(k), it = P.items[k];
+      const y = Math.min(innerHeight - 150, p.y + 6 - it.lift * 10);
+      b.style.transform = `translate(${(p.x - 60).toFixed(1)}px, ${y.toFixed(1)}px)`;
+      b.classList.toggle('lift', P.pressed === it); b.classList.toggle('dim', !!P.pressed && P.pressed !== it);
+    }
+  }
+  _pickerOn() {
+    const P = this._ensurePicker(); if (!P) return;
+    P.setSaver(!!this.saver?.());
+    const l = this.light?.(); if (l) P.setLight(l.color, l.light);
+    P.setDrafts({ letter: this.letter.hasContent(), photo: this.cam.draft?.photo || null });
+    if (!P.saver) this.backdrop?.(c => P.setBackdrop(c)); else P.clearBackdrop();
+    P.canvas.hidden = false; P.start();
+  }
+  _pickerOff() { if (this.picker) { this.picker.stop(); } }
 
   get isOpen() { return !this.el.hidden || this.cam.isOpen; }
 
@@ -65,12 +99,13 @@ export class Compose {
     this.letter.peekRow(true);
     document.body.classList.add('composing');
     this.onOpenChange?.(true);
+    this._pickerOn();
   }
 
   /** Close (back to the boat): the sea un-blurs. keepRow: the letter is taking over. */
   close(toBoat = true, keepRow = false) {
     if (this.el.hidden) return;
-    const done = () => { this.el.hidden = true; this.el.classList.remove('leaving'); };
+    const done = () => { this.el.hidden = true; this.el.classList.remove('leaving'); this._pickerOff(); };
     if (this.reduce) done(); else { this.el.classList.add('leaving'); setTimeout(done, 260); }
     if (!keepRow) this.letter.peekRow(false);
     document.body.classList.remove('composing');
@@ -85,25 +120,35 @@ export class Compose {
     else burst(b, () => { const r = b.getBoundingClientRect(); this.onChats?.(r.left + r.width / 2, r.top + r.height / 2); });
   }
 
-  /** Tap one: it lights up and launches — the plane unfolds into the letter, the bottle uncorks into the camera. */
+  /** Choose one: it launches — the plane swoops in and unfolds into the letter; the bottle stands up,
+   *  pops its cork and unrolls its note into the camera. */
   _choose(item) {
-    if (this._busy) return;
+    if (this._busy || !item) return;
     this._busy = true;
-    item.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    const kind = item.dataset.kind, P = this.picker;
     item.classList.add('active');
-    try { navigator.vibrate?.(8); } catch {}
-    const kind = item.dataset.kind, wait = this.reduce ? 0 : 520;
-    setTimeout(() => item.classList.add('go'), this.reduce ? 0 : 160);
-    setTimeout(() => {
+    try { navigator.vibrate?.(kind === 'plane' ? 12 : 8); } catch {}
+    const land = () => {
       this._busy = false;
-      if (kind === 'plane') { this.close(false, true); this.onPlane?.(); }
-      else { this.el.hidden = true; this.cam.open(this.letter.recipient); }
-    }, wait);
+      if (kind === 'plane') { try { navigator.vibrate?.(10); } catch {} this.audio?.rustle?.(); this.close(false, true); this.onPlane?.(); }
+      else { try { navigator.vibrate?.([12, 50, 12]); } catch {} this.el.hidden = true; this._pickerOff(); this.cam.open(this.letter.recipient, !this.reduce); }
+    };
+    if (P && !this.reduce) {
+      if (kind === 'plane') this.audio?.whoosh?.();
+      else { setTimeout(() => this.audio?.cork?.(), 520); setTimeout(() => this.audio?.fizz?.(), 600); }
+      this.el.classList.add('launch-' + kind);
+      P.launch(kind, () => { this.el.classList.remove('launch-' + kind); land(); });
+      return;
+    }
+    item.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    setTimeout(() => item.classList.add('go'), this.reduce ? 0 : 160);
+    setTimeout(land, this.reduce ? 0 : 520);
   }
 
   /** Back from the camera (closed without sending): the choice again. */
   _afterCam() {
     this.el.hidden = true; this.open();
+    this.picker?.returnFrom('bottle');                                  // the note rolls back into the bottle
     this.el.querySelectorAll('.cp-item').forEach(b => b.classList.remove('active', 'go'));
     this.el.querySelector('[data-kind=bottle] .cp-dot').hidden = !this.cam.draft;
   }
@@ -140,6 +185,10 @@ class BottleCam {
     root.appendChild(this.el);
     for (const t of ['pointerdown', 'pointerup', 'wheel', 'touchstart']) this.el.addEventListener(t, e => e.stopPropagation(), { passive: true });
     this.video = this.el.querySelector('.bc-view video');
+    // a swipe down on the viewfinder goes back to the choice
+    let sy = null;
+    this.el.addEventListener('pointerdown', e => { sy = e.target.closest('.bc-view, .bc-glass') || e.target === this.el ? e.clientY : null; }, true);
+    this.el.addEventListener('pointerup', e => { if (sy != null && e.clientY - sy > 90 && this.el.querySelector('.bc-review').hidden) this.close(); sy = null; }, true);
     this.el.addEventListener('click', e => this._click(e));
     this.file = this.el.querySelector('input[type=file]');
     this.file.addEventListener('change', () => { const f = this.file.files?.[0]; this.file.value = ''; if (f) this._loadFile(f); });
@@ -153,11 +202,12 @@ class BottleCam {
 
   get isOpen() { return !this.el.hidden; }
 
-  async open(to) {
+  async open(to, lens = false) {
     this.to = to;
+    this.el.classList.toggle('lens', lens);                             // opens through the bottle's glass
     this.el.querySelector('.bc-to').textContent = to?.id === 'me' ? 'to myself' : `to ${to?.name || ''}`;
     this.el.hidden = false; this.el.classList.remove('leaving'); this.el.classList.add('in');
-    setTimeout(() => this.el.classList.remove('in'), 600);
+    setTimeout(() => this.el.classList.remove('in', 'lens'), lens ? 900 : 600);
     if (this.draft) { this._review(this.draft); return; }
     this.el.querySelector('.bc-review').hidden = true;
     await this._startCamera();
