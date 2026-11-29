@@ -34,6 +34,8 @@ const SIC = {
   addp: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 19c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5M18 8v6M15 11h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   msg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
 };
+const GEMOJI = ['🏖️', '🌊', '🐢', '⛵', '🐚', '🌴', '☀️'], GCOLOR = ['#f4b980', '#8fd3e8', '#a8dcc3', '#f2b8c6', '#c8b8ef'], GCOLNAME = ['Sand', 'Lagoon', 'Seagrass', 'Coral', 'Twilight'];
+const GNAMES = ['Beach crew', 'Weekend sailors', 'Tide pool', 'Sunset club', 'Wave riders', 'Shell seekers'];
 const IC = {
   plane: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M30 2L13 9.5l5 2.6L30 2zm0 0l-9.6 13.5-2.4-3.4" fill="currentColor"/><path d="M2 20c3-1 5-2 7-3.5M7 21c2-.6 3.5-1.3 5-2.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.5 3.5"/></svg>',
   chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5a7.5 7 0 0 1 15 0 7.5 7 0 0 1-10.6 6.4L4 19.5l1.4-3.7A6.8 6.8 0 0 1 4 11.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.6 11.5h.01M11.5 11.5h.01M14.4 11.5h.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
@@ -254,6 +256,7 @@ export class Chats {
 
   /** Show a page (list, group, add, thread, scan) on top of the current one. */
   go(page, arg, replace = false) {
+    if (page === 'group' && this.stack.at(-1)?.page !== 'groupname') this._gDraft = null;   // a fresh start each time
     if (replace) this.stack = [];
     if (page === 'thread') this._markRead(arg);
     this.stack.push({ page, arg });
@@ -357,7 +360,7 @@ export class Chats {
     for (const g of this.data.groups) {
       const msgs = this.data.messages[g.id] || [], last = msgs.at(-1);
       const who = g.members.map(id => this.friends.find(f => f.id === id)).filter(Boolean);
-      rows.push({ id: g.id, kind: 'group', who, name: g.name, at: last ? last.at : g.at,
+      rows.push({ id: g.id, kind: 'group', who, name: g.name, g, at: last ? last.at : g.at,
         line: last ? (last.from === 'me' ? 'You: ' : '') + last.text : `Group created · ${who.length + 1} people` });
     }
     return rows.sort((a, b) => b.at - a.at);
@@ -367,7 +370,7 @@ export class Chats {
   /** forward: true slides in from the right, false from the left, null redraws in place. */
   _render(forward) {
     const { page, arg } = this.stack.at(-1);
-    let html = { list: () => this._list(), all: () => this._all(), settings: () => this._settings(), privacy: () => this._privacy(), notif: () => this._notif(), letters: () => this._lettersPage(), lockpick: () => this._lockPick(),
+    let html = { list: () => this._list(), all: () => this._all(), settings: () => this._settings(), groupname: () => this._groupName(), groupmade: () => this._groupMade(arg), privacy: () => this._privacy(), notif: () => this._notif(), letters: () => this._lettersPage(), lockpick: () => this._lockPick(),
       locklevel: () => this._lockLevel(), lockcode: () => this._lockCode(arg), group: () => this._group(), add: () => this._add(arg), thread: () => this._thread(arg), scan: () => this._scan() }[page]();
     const anim = forward == null ? '' : forward ? 'in-fwd' : 'in-back';
     // the list and the threads sit in a frosted glass sheet over the live ocean (tap the sea above it,
@@ -384,6 +387,8 @@ export class Chats {
     if (page === 'all') { this._wireAll(); this._allUnread = this._unreadMap(); }
     if (page === 'lockcode') this._wireLockCode();
     if (['settings', 'privacy', 'notif', 'letters'].includes(page)) this._wireSettings();
+    if (['group', 'groupname', 'groupmade'].includes(page)) this._wireGroup();
+    if (page === 'list' && this._freshG) setTimeout(() => { this._freshG = null; }, 2500);
     if (page === 'locklevel') this._wirePreviews();
     if (page === 'list') requestAnimationFrame(() => this._layoutBubbles()); else this._bubs = null;
     if (page === 'scan') this._startScan();
@@ -397,8 +402,8 @@ export class Chats {
     const wander = () => `--wd:${(5 + Math.random() * 3).toFixed(2)}s;--wx:${(Math.random() * 10 - 5).toFixed(1)}px;--wy:${(4 + Math.random() * 4).toFixed(1)}px;--wdl:${(-Math.random() * 6).toFixed(2)}s`;
     const bub = c => {
       const n = c.unread || 0, r = Math.round(Math.min(66, c.kind === 'group' ? 38 : 30 + 9 * Math.sqrt(n)));
-      const inner = c.kind === 'group' ? `<span class="c-bgroup">${IC.group}</span>` : avatar(c.who[0]);
-      return `<button type="button" class="c-bub${n ? ' waiting' : ''}${this.data.locks[c.id] ? ' frost' : ''}" data-chat="${c.id}" data-r="${r}" style="--r:${r}px;${wander()}" aria-label="${esc(c.name)}${n ? `, ${n} waiting` : ''}">
+      const inner = c.kind === 'group' ? (c.g?.emoji ? `<span class="c-gbub" style="--gc:${esc(c.g.color || '#8fd3e8')}">${c.g.emoji}</span>` : `<span class="c-bgroup">${IC.group}</span>`) : avatar(c.who[0]);
+      return `<button type="button" class="c-bub${n ? ' waiting' : ''}${c.id === this._freshG ? ' fresh' : ''}${this.data.locks[c.id] ? ' frost' : ''}" data-chat="${c.id}" data-r="${r}" style="--r:${r}px;${wander()}" aria-label="${esc(c.name)}${n ? `, ${n} waiting` : ''}">
         <span class="c-swarm"><span class="c-wander"><span class="c-bglass">${inner}</span>${n ? `<span class="c-dot">${n > 99 ? '99+' : n}</span>` : ''}
         <span class="c-blabel">${esc(c.name)}<small>${ago(c.at)}</small></span></span></span></button>`;
     };
@@ -486,7 +491,7 @@ export class Chats {
     const L = [['easy', 'Gentle', '8 letters · 4 numbers', 4], ['medium', 'Deep', '13 letters · 6 numbers', 6], ['hard', 'Abyss', 'every letter and number', 8]];
     const lockB = (c, k) => { const [x, y, d] = spots[k], lk = !!this.data.locks[c.id];
       return `<button type="button" class="st-bb${lk ? ' locked' : ''}" data-act="stlock" data-id="${esc(c.id)}" style="left:${x}%;top:${y}px;--d:${d}px;--k:${k}" aria-label="${esc(c.name)}: ${lk ? 'locked. Tap to remove the lock' : 'tap to lock'}">
-        ${c.kind === 'group' ? `<span class="c-av"><b>${esc(c.name.slice(0, 2).toUpperCase())}</b></span>` : avatar(c.who[0])}<i class="st-frost" aria-hidden="true"></i><em class="st-lk" aria-hidden="true">${IC.lock}</em><small>${esc(c.name)}</small></button>`; };
+        ${c.kind === 'group' ? (c.g?.emoji ? this._gFace(c.g) : `<span class="c-av"><b>${esc(c.name.slice(0, 2).toUpperCase())}</b></span>`) : avatar(c.who[0])}<i class="st-frost" aria-hidden="true"></i><em class="st-lk" aria-hidden="true">${IC.lock}</em><small>${esc(c.name)}</small></button>`; };
     return `${this._stHead('Privacy')}
       <div class="c-scroll pad st st-sub">
         <p class="st-sec">Bubble lock</p>
@@ -980,7 +985,7 @@ export class Chats {
     const f = c.kind === 'friend' ? c.who[0] : null, msgs = this.data.messages[c.id] || [];
     const hl = name => { if (!q) return esc(name); const k = name.toLowerCase().indexOf(q); return k < 0 ? esc(name) : esc(name.slice(0, k)) + `<mark>${esc(name.slice(k, k + q.length))}</mark>` + esc(name.slice(k + q.length)); };
     const line = c.locked ? 'Locked' : c.unread && !msgs.length ? `${c.unread} new letter${c.unread > 1 ? 's' : ''}` : !msgs.length && f ? (f.lastLetter ? f.lastLetter : 'You threw a letter') : c.line;
-    const av = c.kind === 'group' ? `<span class="c-stack">${c.who.slice(0, 2).map(p => avatar(p, 'sm')).join('')}</span>` : `<span class="al-avw">${avatar(f)}${f.online ? '<i class="al-on" aria-hidden="true"></i>' : ''}</span>`;
+    const av = c.kind === 'group' && c.g?.emoji ? `<span class="al-avw">${this._gFace(c.g)}</span>` : c.kind === 'group' ? `<span class="c-stack">${c.who.slice(0, 2).map(p => avatar(p, 'sm')).join('')}</span>` : `<span class="al-avw">${avatar(f)}${f.online ? '<i class="al-on" aria-hidden="true"></i>' : ''}</span>`;
     const quiet = !c.unread && Date.now() - c.at > 3 * DAY;
     const label = `${c.name}${c.unread ? `, ${c.unread} unread` : ''}${f?.online ? ', on the ocean now' : ''}${c.locked ? ', locked' : ''}${c.pinned ? ', pinned' : ''}${c.muted ? ', muted' : ''}`;
     return `<div class="al-row${arrive ? ' arrive' : ''}" data-row="${c.id}" style="--i:${i}">
@@ -1223,20 +1228,151 @@ export class Chats {
     for (const b of this._bubs?.items || []) b.el.style.transform = `translate(${(b.x - b.r).toFixed(1)}px, ${(b.y - b.r).toFixed(1)}px)`;
   }
 
+  // --- new group: who's in → name & look → made -----------------------------------------
+  _gFace(g, cls = '') { return `<span class="c-av c-gface ${cls}" style="--av:${esc(g.color || '#8fd3e8')}">${g.emoji || '🌊'}</span>`; }
+  get _gd() { return (this._gDraft ||= { ids: [], emoji: GEMOJI[0], color: GCOLOR[0], name: '', hello: true }); }
+
+  /** Sets of friends who belong together: groups you already have, friends in the same city, who's on now. */
+  _gSuggest() {
+    const out = [], seen = new Set(), add = (label, ids) => { ids = ids.filter(id => this.friends.some(f => f.id === id)); const k = [...ids].sort().join(); if (ids.length < 2 || seen.has(k)) return; seen.add(k); out.push({ label, ids }); };
+    for (const g of this.data.groups) add(g.name, g.members);
+    const byCity = {}; for (const f of this.friends) if (f.city) (byCity[f.city] ||= []).push(f.id);
+    for (const [city, ids] of Object.entries(byCity)) add(`${city} friends`, ids);
+    add('On the ocean now', this.friends.filter(f => f.online).map(f => f.id));
+    const two = this.friends.slice(0, 2); if (two.length === 2) add(`${two[0].name} & ${two[1].name}`, two.map(f => f.id));
+    return out.slice(0, 3);
+  }
+
+  /** Step 1 — who's in: tick friends and they float up into the group's bubble as it forms. */
   _group() {
+    const D = this._gd, sug = this._gSuggest();
     return `
-      <div class="c-scroll pad">
-        <h1 class="c-title">New group</h1>
-        <p class="c-sub">Name it, then pick who's in.</p>
-        <label class="c-label" for="c-gname">Group name</label>
-        <input id="c-gname" class="c-input" type="text" maxlength="40" placeholder="e.g. Weekend trip" autocomplete="off">
-        <p class="c-label">Members to add</p>
-        <div class="c-pick">
-          ${this.friends.map(f => `<label class="c-row pick">${avatar(f)}<span class="c-mid"><span class="c-name">${esc(f.name)}</span></span><input type="checkbox" value="${f.id}"><span class="c-radio">${IC.check}</span></label>`).join('')}
-        </div>
-        <button type="button" class="c-primary" data-act="create" disabled>Create group</button>
+      <div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
+      <div class="c-scroll pad st gr">
+        <div class="gr-hd"><h1>New group</h1><span class="gr-step">Step 1 of 2</span></div>
+        <div class="gr-raft" aria-live="polite">${this._raftHTML()}</div>
+        <label class="st-search">${IC.search}<input type="search" class="gr-q" placeholder="Search friends" aria-label="Search friends" autocomplete="off"></label>
+        ${sug.length ? `<p class="st-sec">Often together</p><div class="gr-chips">${sug.map((x, k) => `<button type="button" class="gr-chip" data-act="gsug" data-k="${k}"><span class="gr-cstk">${x.ids.slice(0, 3).map(id => avatar(this.friends.find(f => f.id === id), 'sm')).join('')}</span>${esc(x.label)}</button>`).join('')}</div>` : ''}
+        <p class="st-sec">Friends</p>
+        <div class="st-card gr-list">${this.friends.map(f => `<button type="button" class="st-it gr-row" role="checkbox" aria-checked="${D.ids.includes(f.id)}" data-act="gpick" data-id="${esc(f.id)}" data-k="${esc((f.name + ' ' + (f.city || '')).toLowerCase())}">
+          <span class="al-avw">${avatar(f)}${f.online ? '<i class="al-on" aria-hidden="true"></i>' : ''}</span><span class="st-tx"><b>${esc(f.name)}</b>${f.city ? `<small>${esc(f.city)}</small>` : ''}</span><span class="gr-ck" aria-hidden="true">${IC.check}</span></button>`).join('')}</div>
+        <p class="st-none" hidden>No friends match.</p>
       </div>
-      <button type="button" class="c-fab-back" data-act="back" aria-label="Back">${IC.back}</button>`;
+      <div class="gr-bar"><button type="button" class="gr-back" data-act="back" aria-label="Back">${IC.back}</button><button type="button" class="gr-go" data-act="gnext" ${D.ids.length ? '' : 'disabled'}>${this._gNextTxt()}</button></div>`;
+  }
+  _gNextTxt() { const n = this._gd.ids.length; return n ? `Next <em>· ${n} chosen</em>` : 'Choose who\'s in'; }
+  /** The forming bubble: you beside it, the chosen ones packed inside. */
+  _raftHTML() {
+    const ids = this._gd.ids, n = ids.length, P = [[0, 0]], R = n <= 1 ? 0 : n <= 3 ? 24 : 30;
+    const pos = k => n === 1 ? [0, 0] : [Math.cos(k / Math.min(n, 6) * Math.PI * 2 - Math.PI / 2) * R, Math.sin(k / Math.min(n, 6) * Math.PI * 2 - Math.PI / 2) * R];
+    const sz = n <= 1 ? 58 : n <= 3 ? 46 : 38;
+    return `<div class="gr-gb${n ? ' on' : ''}">${ids.slice(0, 6).map((id, k) => { const f = this.friends.find(x => x.id === id), [x, y] = pos(k); return f ? `<span class="gr-in" data-id="${esc(id)}" style="--x:${x.toFixed(0)}px;--y:${y.toFixed(0)}px;--s:${sz}px">${avatar(f)}</span>` : ''; }).join('')}${n > 6 ? `<span class="gr-more">+${n - 6}</span>` : ''}</div>
+      <span class="gr-me">${avatar(ME)}</span>
+      <span class="gr-cap">${n ? `You + ${n} · your group bubble is forming` : 'Tick friends to start your group'}</span>`;
+  }
+  _gToggle(id, fromEl) {
+    const D = this._gd, on = !D.ids.includes(id);
+    if (on) D.ids.push(id); else D.ids.splice(D.ids.indexOf(id), 1);
+    this._gRefresh(on ? id : null, fromEl);
+    this.audio?.plop?.(on ? 2 : 0); try { navigator.vibrate?.(on ? 6 : 3); } catch {}
+  }
+  _gRefresh(flyId, fromEl) {
+    const D = this._gd;
+    this.el.querySelectorAll('.gr-row').forEach(r => r.setAttribute('aria-checked', String(D.ids.includes(r.dataset.id))));
+    const raft = this.el.querySelector('.gr-raft'); raft.innerHTML = this._raftHTML();
+    const go = this.el.querySelector('.gr-go'); go.disabled = !D.ids.length; go.innerHTML = this._gNextTxt();
+    if (!flyId || !fromEl || this.reduce) return;
+    const dest = raft.querySelector(`.gr-in[data-id="${CSS.escape(flyId)}"]`), src = fromEl.querySelector('.c-av'); if (!dest || !src) return;
+    const a = src.getBoundingClientRect(), b = dest.getBoundingClientRect(), c = src.cloneNode(true);
+    c.className += ' gr-fly'; Object.assign(c.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+    c.style.setProperty('--tx', (b.left + b.width / 2 - a.left - a.width / 2).toFixed(0) + 'px'); c.style.setProperty('--ty', (b.top + b.height / 2 - a.top - a.height / 2).toFixed(0) + 'px'); c.style.setProperty('--sc', (b.width / a.width).toFixed(2));
+    dest.style.opacity = '0'; this.el.appendChild(c);
+    setTimeout(() => { c.remove(); dest.style.opacity = ''; dest.classList.add('land'); }, 520);
+  }
+  _wireGroup() {
+    const q = this.el.querySelector('.gr-q');
+    q?.addEventListener('input', () => {
+      const v = q.value.trim().toLowerCase(); let n = 0;
+      this.el.querySelectorAll('.gr-row').forEach(r => { const on = !v || r.dataset.k.includes(v); r.hidden = !on; n += on; });
+      this.el.querySelector('.gr .st-none').hidden = !!n;
+    });
+    const name = this.el.querySelector('.gr-name');
+    if (name) {
+      const cnt = this.el.querySelector('.gr-cnt');
+      name.addEventListener('input', () => { this._gd.name = name.value; cnt.textContent = `${name.value.length}/40`; });
+      name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); this._createGroup(); } });
+    }
+    if (this.stack.at(-1)?.page === 'groupmade') this._gMadeFx();
+  }
+
+  /** Name ideas: the city you share, everyone's names, and a couple of sea-ish ones. */
+  _gNames() {
+    const who = this._gd.ids.map(id => this.friends.find(f => f.id === id)).filter(Boolean), out = [];
+    const cities = new Set([ME.city, ...who.map(f => f.city)]); if (cities.size === 1 && ME.city) out.push(`${ME.city} crew`);
+    const names = who.map(f => f.name); out.push(names.length <= 3 ? names.join(names.length === 2 ? ' & ' : ', ').replace(/, ([^,]*)$/, ' & $1') : `${names.slice(0, 2).join(', ')} & ${names.length - 2} more`);
+    const h = names.join('').length; out.push(GNAMES[h % GNAMES.length]); if (out.length < 3) out.push(GNAMES[(h + 3) % GNAMES.length]);
+    return [...new Set(out)].slice(0, 3);
+  }
+  _gDefaultName() { const n = this._gNames(); return n.find(x => !GNAMES.includes(x) && !/crew$/.test(x)) || n[0]; }
+
+  /** Step 2 — name & look: a sea emoji and colour for the group's bubble, a name (with ideas), a hello bottle. */
+  _groupName() {
+    const D = this._gd, who = D.ids.map(id => this.friends.find(f => f.id === id)).filter(Boolean);
+    return `
+      <div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
+      <div class="c-scroll pad st gr">
+        <div class="gr-hd"><h1>Name &amp; look</h1><span class="gr-step">Step 2 of 2</span></div>
+        <div class="gr-big" style="--gc:${D.color}"><span class="gr-emo">${D.emoji}</span></div>
+        <div class="gr-mem">${avatar(ME, 'sm')}${who.map(f => `<button type="button" class="gr-mb" data-act="gremove" data-id="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">${avatar(f, 'sm')}<i aria-hidden="true">${IC.close}</i></button>`).join('')}</div>
+        <div class="gr-emos" role="radiogroup" aria-label="Group emoji">${GEMOJI.map(e => `<button type="button" role="radio" aria-checked="${e === D.emoji}" data-act="gemoji" data-v="${e}">${e}</button>`).join('')}</div>
+        <div class="gr-cols" role="radiogroup" aria-label="Group colour">${GCOLOR.map((c, k) => `<button type="button" role="radio" aria-checked="${c === D.color}" data-act="gcolor" data-v="${c}" style="--c:${c}" aria-label="${GCOLNAME[k]}"></button>`).join('')}</div>
+        <label class="gr-field"><input class="gr-name" type="text" maxlength="40" value="${esc(D.name)}" placeholder="${esc(this._gDefaultName())}" aria-label="Group name" autocomplete="off" enterkeyhint="done"><small class="gr-cnt">${D.name.length}/40</small></label>
+        <div class="gr-sugs">${this._gNames().map(n => `<button type="button" data-act="gname" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+        <div class="st-card" style="margin-top:14px"><button type="button" class="st-it" role="switch" aria-checked="${D.hello}" data-act="ghello"><span class="gr-hb" aria-hidden="true">🍾</span><span class="st-tx"><b>Throw a hello bottle to everyone</b><small>“Welcome aboard 🌊” opens the chat</small></span><span class="st-sw" aria-hidden="true"><i></i></span></button></div>
+      </div>
+      <div class="gr-bar"><button type="button" class="gr-back" data-act="back" aria-label="Back">${IC.back}</button><button type="button" class="gr-go" data-act="create">Create group</button></div>`;
+  }
+
+  _createGroup() {
+    const D = this._gd; if (!D.ids.length) return;
+    const name = (D.name || '').trim() || this._gDefaultName();
+    const g = { id: 'g' + Date.now().toString(36), name, members: [...D.ids], at: Date.now(), emoji: D.emoji, color: D.color };
+    this.data.groups.push(g);
+    if (D.hello) (this.data.messages[g.id] ||= []).push({ from: 'me', letter: true, kind: 'bottle', text: 'Welcome aboard 🌊', at: Date.now() });
+    this._save(); this._gDraft = null; this._freshG = g.id;
+    this.stack = [{ page: 'list' }, { page: 'groupmade', arg: { id: g.id, hello: D.hello } }];
+    this._render(true);
+  }
+
+  /** Made: everyone's bubbles drift in and merge into the group's bubble with a ripple and a splash. */
+  _groupMade(arg) {
+    const g = this.data.groups.find(x => x.id === arg?.id); if (!g) return this._list();
+    const who = g.members.map(id => this.friends.find(f => f.id === id)).filter(Boolean);
+    const names = ['You', ...who.map(f => f.name)], line = names.length > 2 ? `${names.slice(0, -1).join(', ')} & ${names.at(-1)}` : names.join(' & ');
+    return `
+      <div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
+      <div class="c-scroll pad st gr gr-done">
+        <div class="gr-burst" aria-hidden="true"><i class="gr-ring"></i><i class="gr-ring r2"></i>
+          ${[ME, ...who].slice(0, 7).map((p, k, a) => { const an = k / a.length * Math.PI * 2 - Math.PI / 2; return `<span class="gr-orb" style="--ox:${(Math.cos(an) * 130).toFixed(0)}px;--oy:${(Math.sin(an) * 118).toFixed(0)}px;--k:${k}">${avatar(p)}</span>`; }).join('')}
+          <span class="gr-gbig" style="--gc:${esc(g.color || '#8fd3e8')}">${g.emoji || '🌊'}</span></div>
+        <div class="gr-made"><h1>${esc(g.name)}</h1><p>${esc(line)}</p>${arg.hello ? `<span class="gr-sys">🍾 Hello bottle thrown to ${who.length} friend${who.length > 1 ? 's' : ''}</span>` : ''}</div>
+        <div class="gr-qa">
+          <button type="button" class="pri" data-act="gopen" data-id="${esc(g.id)}"><span>👋</span><span><b>Open the chat</b><small>Say hi to ${esc(g.name)}</small></span></button>
+          <button type="button" data-act="ginvite" data-id="${esc(g.id)}"><span>➕</span><span><b>Invite more</b><small>Share a link to join</small></span></button>
+          <button type="button" data-act="back"><span>🫧</span><span><b>Done</b><small>Back to your bubbles</small></span></button>
+        </div>
+      </div>`;
+  }
+  _gMadeFx() {
+    if (this.reduce) return;
+    this.audio?.cork?.(); setTimeout(() => this.audio?.plop?.(3), 650);
+    setTimeout(() => { const b = this.el.querySelector('.gr-gbig'); if (b) this._fizz(b, 18); try { navigator.vibrate?.([10, 40, 18]); } catch {} }, 700);
+  }
+  async _gInvite(id) {
+    const g = this.data.groups.find(x => x.id === id); if (!g) return;
+    const text = `Join ${g.name} ${g.emoji || ''} on Ocean — add me with my code ${this.code.slice(0, 3)}·${this.code.slice(3)}`;
+    if (navigator.share) { try { await navigator.share({ title: g.name, text, url: this.inviteUrl }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(`${text}\n${this.inviteUrl}`); this._pillToast(`${IC.link}<span>Invite link copied</span>`); } catch { this._toast(this.inviteUrl); }
   }
 
   /** Add a friend — one job per tab. Find a friend (opens here): one smart field (@name, their code or a
@@ -1589,7 +1725,7 @@ export class Chats {
         <div class="th-bg" aria-hidden="true"><div class="th-bay"></div><div class="th-veil"></div></div>
         <header class="th-hd c-thead">
           <button type="button" class="th-hb" data-act="back" aria-label="Back">${IC.back}</button>
-          ${f ? `<span class="al-avw">${avatar(f)}${f.online ? '<i class="al-on" aria-hidden="true"></i>' : ''}</span>` : `<span class="c-stack">${who.slice(0, 2).map(p => avatar(p, 'sm')).join('')}</span>`}
+          ${f ? `<span class="al-avw">${avatar(f)}${f.online ? '<i class="al-on" aria-hidden="true"></i>' : ''}</span>` : this.data.groups.find(x => x.id === id)?.emoji ? `<span class="al-avw">${this._gFace(this.data.groups.find(x => x.id === id))}</span>` : `<span class="c-stack">${who.slice(0, 2).map(p => avatar(p, 'sm')).join('')}</span>`}
           <span class="th-ht"><b>${esc(name)}${pinned ? `<i class="al-tag">${IC.pin}</i>` : ''}</b><small>${esc(sub)}</small></span>
           ${f ? `<button type="button" class="th-hb ghost" data-act="write" data-id="${esc(f.id)}" aria-label="Write a letter to ${esc(f.name)}">${IC.planeIc}</button>` : ''}
           <button type="button" class="th-hb ghost" data-act="thmore" aria-label="More">${IC.more}</button>
@@ -1922,6 +2058,15 @@ export class Chats {
     else if (act === 'later') { const id = a.dataset.id; (this._later ||= new Set()).add(id); const row = a.closest('.af-rq'); const done = () => { row?.remove(); const sec = this.el.querySelector('.af-inc'); if (sec && !sec.querySelector('.af-rq')) sec.remove(); }; if (row && !this.reduce) { row.classList.add('later'); setTimeout(done, 320); } else done(); this._pillToast(`<span>We'll keep it for later</span>`); }
     else if (act === 'newcode') this._newCode();
     else if (act === 'stgo') this.go(a.dataset.page);
+    else if (act === 'gpick') this._gToggle(a.dataset.id, a);
+    else if (act === 'gsug') { const x = this._gSuggest()[+a.dataset.k]; if (x) { const D = this._gd, all = x.ids.every(id => D.ids.includes(id)); if (all) D.ids = D.ids.filter(id => !x.ids.includes(id)); else x.ids.forEach(id => { if (!D.ids.includes(id)) D.ids.push(id); }); this._gRefresh(); this.audio?.plop?.(2); try { navigator.vibrate?.(6); } catch {} } }
+    else if (act === 'gnext') { if (this._gd.ids.length) this.go('groupname'); }
+    else if (act === 'gremove') { const D = this._gd; D.ids = D.ids.filter(id => id !== a.dataset.id); if (!D.ids.length) { this.back(); return; } a.classList.add('gone'); setTimeout(() => { a.remove(); const s = this.el.querySelector('.gr-sugs'); if (s) s.innerHTML = this._gNames().map(n => `<button type="button" data-act="gname" data-v="${esc(n)}">${esc(n)}</button>`).join(''); const i = this.el.querySelector('.gr-name'); if (i) i.placeholder = this._gDefaultName(); }, this.reduce ? 0 : 220); }
+    else if (act === 'gemoji' || act === 'gcolor') { const D = this._gd; if (act === 'gemoji') D.emoji = a.dataset.v; else D.color = a.dataset.v; a.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b === a))); const big = this.el.querySelector('.gr-big'); big.style.setProperty('--gc', D.color); big.querySelector('.gr-emo').textContent = D.emoji; if (!this.reduce) { big.classList.remove('wob'); void big.offsetWidth; big.classList.add('wob'); } this.audio?.plop?.(1); }
+    else if (act === 'gname') { const i = this.el.querySelector('.gr-name'); i.value = a.dataset.v; i.dispatchEvent(new Event('input')); i.focus(); }
+    else if (act === 'ghello') { const on = a.getAttribute('aria-checked') !== 'true'; a.setAttribute('aria-checked', String(on)); this._gd.hello = on; this.audio?.plop?.(on ? 2 : 0); }
+    else if (act === 'gopen') { const id = a.dataset.id; this.stack = [{ page: 'list' }]; this.go('thread', id); }
+    else if (act === 'ginvite') this._gInvite(a.dataset.id);
     else if (act === 'stbio') { if (a.getAttribute('aria-checked') !== 'true') this._bioSetup().then(() => { a.setAttribute('aria-checked', 'true'); this._toast('Face ID / fingerprint is on'); }).catch(() => this._toast("Couldn't set it up")); else { delete this.data.bio; this._save(); a.setAttribute('aria-checked', 'false'); } }
     else if (act === 'stsw') this._stToggle(a);
     else if (act === 'ststatus') this._editStatus(a);
@@ -2475,15 +2620,6 @@ export class Chats {
     }
   }
 
-  _createGroup() {
-    const name = this.el.querySelector('#c-gname').value.trim();
-    const members = [...this.el.querySelectorAll('.c-pick input:checked')].map(i => i.value);
-    if (!name || !members.length) return;
-    const g = { id: 'g' + Date.now().toString(36), name, members, at: Date.now() };
-    this.data.groups.push(g); this._save();
-    this.stack = [{ page: 'list' }, { page: 'thread', arg: g.id }];
-    this._render(true);
-  }
 
   // --- the scanner: a diving mask (BarcodeDetector where there is one; jsQR otherwise, e.g. iPhone) ----
   async _startScan() {
@@ -2765,17 +2901,6 @@ export class Chats {
   }
 }
 
-/** Group form: enable Create once there's a name and at least one member. */
-document.addEventListener('input', e => {
-  const page = e.target.closest?.('.chats.page-group'); if (!page) return;
-  const ok = page.querySelector('#c-gname').value.trim() && page.querySelector('.c-pick input:checked');
-  page.querySelector('[data-act=create]').disabled = !ok;
-});
-document.addEventListener('change', e => {
-  const page = e.target.closest?.('.chats.page-group'); if (!page) return;
-  const ok = page.querySelector('#c-gname').value.trim() && page.querySelector('.c-pick input:checked');
-  page.querySelector('[data-act=create]').disabled = !ok;
-});
 /** Set bubble lock: Next wakes up once at least one bubble is picked. */
 document.addEventListener('change', e => {
   const page = e.target.closest?.('.chats.page-lockpick'); if (!page) return;
