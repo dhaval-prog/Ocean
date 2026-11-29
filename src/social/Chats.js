@@ -860,9 +860,9 @@ export class Chats {
     return `<section class="c-wait" aria-label="Waiting for them to accept"><p class="c-sec">Waiting <b>${R.length}</b></p>
       ${R.map(r => `<div class="c-wrow" data-req="${esc(this._rkey(r))}">
         <div class="c-wacts"><button type="button" data-act="resend" data-req="${esc(this._rkey(r))}">Resend</button><button type="button" class="no" data-act="cancelreq" data-req="${esc(this._rkey(r))}">Cancel</button></div>
-        <div class="c-wfront" tabindex="0" aria-label="${esc(r.name)}, request sent ${ago(r.at)} ago. Swipe left for cancel or resend">
+        <div class="c-wfront" tabindex="0" aria-label="${esc(r.name)}, request sent ${ago(r.at) === 'now' ? 'just now' : ago(r.at) + ' ago'}. Swipe left for cancel or resend">
           <span class="c-wbottle">${IC.bottleIc}</span>
-          <span class="c-mid"><span class="c-name">${esc(r.name)}</span><span class="c-line">sent ${ago(r.at)} ago${r.via ? ' · ' + (r.via === 'map' ? 'from the map' : 'by code') : ''} · opens when they accept</span></span>
+          <span class="c-mid"><span class="c-name">${esc(r.name)}</span><span class="c-line">${ago(r.at) === 'now' ? 'sent just now' : `sent ${ago(r.at)} ago`}${r.via ? ' · ' + (r.via === 'map' ? 'from the map' : 'by code') : ''} · opens when they accept</span></span>
           <i class="c-wpulse" aria-hidden="true"></i>
         </div></div>`).join('')}</section>`;
   }
@@ -931,17 +931,47 @@ export class Chats {
     this._save();
   }
 
+  /** The scanner: you look through a diving mask under the sea (camera inside the mask), or swipe to
+   *  "My code" to show yours full screen. */
   _scan() {
+    const c = this.code;
     return `
-      <div class="c-scan">
-        <video playsinline muted></video><canvas hidden></canvas>
-        <div class="c-port" aria-hidden="true"><i class="c-port-sweep"></i><i class="c-port-ring"></i>${Array.from({ length: 12 }, (_, k) => `<b style="--a:${k * 30}deg"></b>`).join('')}</div>
-        <p class="c-scan-msg" aria-live="polite">Point the porthole at your friend's code</p>
-        <p class="c-zoom" hidden>1×</p>
-        <button type="button" class="c-round light" data-act="back" aria-label="Close the scanner">${IC.close}</button>
+      <div class="c-scan mode-scan${this.saver ? ' saver' : ''}">
+        <div class="c-sview">
+          <video playsinline muted></video><canvas hidden></canvas>
+          <div class="c-rays" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <div class="c-fog" aria-hidden="true"></div>
+          <svg class="c-mask" aria-hidden="true"><path class="m-out"/><path class="m-strap"/><path class="m-rim"/><path class="m-rim2"/><path class="m-glare"/></svg>
+          <div class="c-mbub" aria-hidden="true">${Array.from({ length: 10 }, (_, k) => `<i style="--x:${k < 5 ? 4 + k * 2 : 86 + (k - 5) * 2}%;--d:${(3 + (k * 0.73) % 3).toFixed(2)}s;--dl:-${(k * 0.61).toFixed(2)}s;--s:${4 + (k * 3) % 8}px"></i>`).join('')}</div>
+          <div class="c-track" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <i class="c-ping" aria-hidden="true"></i>
+          <div class="c-burst" aria-hidden="true"></div>
+          <p class="c-scan-msg" aria-live="polite">Look through the mask at your friend's code</p>
+          <div class="c-dark" hidden><span>It's dark down here</span><button type="button" class="c-pill" data-act="torch">${IC.torch}<span>Torch</span></button></div>
+          <div class="c-zslide" aria-label="Zoom"><svg viewBox="0 0 24 200" preserveAspectRatio="none" aria-hidden="true"><path d="M12 4 Q 20 29 12 54 T 12 104 T 12 154 T 12 196"/></svg>
+            <input type="range" min="1" max="3" step="0.05" value="1" aria-label="Zoom" aria-valuetext="1×"><b>1×</b></div>
+        </div>
+        <div class="c-mine" aria-hidden="true">
+          <div class="c-mine-card"><canvas width="300" height="300" aria-label="Your invite QR code"></canvas><span class="c-qr-logo">${IC.wave}</span></div>
+          <p class="c-mine-code">${c.slice(0, 3)} · ${c.slice(3)}</p>
+          <p class="c-mine-tip">Hold steady — let them scan it</p>
+        </div>
+        <div class="c-modes" role="tablist"><button type="button" role="tab" data-act="mode" data-mode="scan" aria-selected="true">Scan</button><button type="button" role="tab" data-act="mode" data-mode="mine" aria-selected="false">My code</button><i></i></div>
+        <button type="button" class="c-round light c-scclose" data-act="back" aria-label="Close the scanner">${IC.close}</button>
+        <p class="c-sentn" hidden></p>
         <div class="c-scanbar">
-          <button type="button" class="c-round light" data-act="torch" aria-label="Torch" aria-pressed="false" hidden>${IC.torch}</button>
-          <button type="button" class="c-pill c-upload" data-act="upload">${IC.image}<span>Upload a screenshot</span></button>
+          <button type="button" class="c-sb" data-act="upload" aria-label="Upload a screenshot of their code">${IC.image}<small>Upload</small></button>
+          <button type="button" class="c-sb big" data-act="mode" data-mode="toggle" aria-label="Show my code">${IC.scan}<small>My code</small></button>
+          <button type="button" class="c-sb" data-act="torch" aria-label="Torch" aria-pressed="false" disabled>${IC.torch}<small>Torch</small></button>
+        </div>
+        <div class="c-confirm" hidden role="dialog" aria-label="Add this friend?"></div>
+        <div class="c-nocam" hidden>
+          <svg viewBox="0 0 200 120" aria-hidden="true"><path d="M30 30 Q 30 14 50 14 Q 100 22 150 14 Q 170 14 170 30 L 170 80 Q 170 96 150 96 L 118 96 Q 100 70 82 96 L 50 96 Q 30 96 30 80 Z" fill="#cfe6ee" stroke="#173247" stroke-width="9"/><path d="M45 40h110M45 55h110M45 70h110" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".7"/><circle cx="160" cy="24" r="5" fill="#fff"/></svg>
+          <h2>The mask is fogged up</h2>
+          <p class="c-nocam-why">We can't use the camera here.</p>
+          <button type="button" class="c-primary lime" data-act="upload">${IC.image}<span>Upload a screenshot</span></button>
+          <button type="button" class="c-primary c-invite" data-act="typecode">Type the code instead</button>
+          <p class="c-tip">To use the camera: allow camera access for this site in your browser's settings (the "aA" or lock icon next to the address), then come back.</p>
         </div>
         <input type="file" accept="image/*" hidden>
       </div>`;
@@ -996,8 +1026,13 @@ export class Chats {
     else if (act === 'cancelreq') this._cancelReq(a.dataset.req);
     else if (act === 'resend') this._resend(a.dataset.req);
     else if (act === 'sayhi') { const id = a.dataset.id; (this.data.messages[id] ||= []).push({ from: 'me', text: 'Hi 👋', at: Date.now() }); this._save(); this._render(null); }
-    else if (act === 'torch') this._torch(a);
+    else if (act === 'torch') this._torch();
     else if (act === 'upload') this.el.querySelector('.c-scan input[type=file]')?.click();
+    else if (act === 'mode') this._scanMode(a.dataset.mode);
+    else if (act === 'scansend') this._scanSend(false);
+    else if (act === 'scanmore') this._scanSend(true);
+    else if (act === 'notthem') this._scanResume(false);
+    else if (act === 'typecode') { this.back(); setTimeout(() => this.el.querySelector('.c-code.six input')?.focus(), 350); }
     else if (act === 'create') this._createGroup();
     else if (act === 'write') { const id = a.dataset.id; this.close(); this.onWrite?.(id); }
   }
@@ -1239,7 +1274,7 @@ export class Chats {
   _submitCode(code) { if (this.stack.at(-1)?.page === 'add' && this._fillCode) this._fillCode(code); else this._checkCode(code); }
 
   /** Send a request: it rolls into a little bottle that bobs down into the Waiting lane. */
-  _sendRequest(p, code, via, fromEl) {
+  _sendRequest(p, code, via, fromEl, flyHtml) {
     if (this.data.requests.some(r => r.id === p.id)) return;
     const r = { key: p.id, id: p.id, name: p.name, code, via, at: Date.now(), color: p.color, initials: p.initials, city: p.city, person: p };
     this.data.requests.unshift(r); this._save();
@@ -1247,14 +1282,14 @@ export class Chats {
     this._refreshLane();
     const row = this.el.querySelector(`.c-wrow[data-req="${CSS.escape(r.key)}"]`);
     if (row && start && !this.reduce) {                                  // the bottle flies from where it started into its row
+      row.scrollIntoView?.({ block: 'center' });
       const end = row.querySelector('.c-wbottle').getBoundingClientRect(), b = document.createElement('span');
-      b.className = 'c-flybottle'; b.innerHTML = IC.bottleIc;
+      b.className = 'c-flybottle' + (flyHtml ? ' bub' : ''); b.innerHTML = flyHtml || IC.bottleIc;
       b.style.left = (start.left + start.width / 2) + 'px'; b.style.top = (start.top + start.height / 2) + 'px';
       b.style.setProperty('--tx', (end.left + end.width / 2 - start.left - start.width / 2).toFixed(0) + 'px');
       b.style.setProperty('--ty', (end.top + end.height / 2 - start.top - start.height / 2).toFixed(0) + 'px');
       row.classList.add('arriving'); this.el.appendChild(b);
       setTimeout(() => { b.remove(); row.classList.remove('arriving'); row.classList.add('landed'); }, 900);
-      row.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     }
     this.audio?.plop?.(4);
     const hint = this.el.querySelector('.c-codehint');
@@ -1410,54 +1445,251 @@ export class Chats {
     this._render(true);
   }
 
-  // --- camera scanner: a porthole (BarcodeDetector where there is one; jsQR otherwise, e.g. iPhone) ---
+  // --- the scanner: a diving mask (BarcodeDetector where there is one; jsQR otherwise, e.g. iPhone) ----
   async _startScan() {
     const root = this.el.querySelector('.c-scan'), video = root.querySelector('video'), msg = root.querySelector('.c-scan-msg');
     const file = root.querySelector('input[type=file]');
     file.addEventListener('change', () => { const f = file.files?.[0]; file.value = ''; if (f) this._scanImage(f); });
-    this._zoom = 1; this._bindPinch(root);
-    if (!navigator.mediaDevices?.getUserMedia) { msg.textContent = 'No camera here — upload a screenshot of their code, or type it.'; root.classList.add('nocam'); return; }
+    this._sc = { zoom: 1, seen: null, hits: 0, sent: 0, lastBad: 0, since: performance.now(), paused: false, torch: false, skip: new Map() };
+    this._layoutMask(); this._onScanResize ||= () => this._layoutMask(); addEventListener('resize', this._onScanResize);
+    this._bindScanGestures(root);
+    this._drawMine();
+    const noCam = why => { root.classList.add('nocam'); root.querySelector('.c-nocam').hidden = false; root.querySelector('.c-nocam-why').textContent = why; msg.textContent = ''; };
+    if (!navigator.mediaDevices?.getUserMedia) { noCam("This browser can't use a camera here."); return; }
     try {
-      this._stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-    } catch { msg.textContent = 'Camera permission was not given — upload a screenshot of their code instead.'; root.classList.add('nocam'); return; }
+      this._stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+    } catch (e) { noCam(e?.name === 'NotAllowedError' ? 'Camera permission was not given.' : 'No camera was found.'); return; }
     if (this.stack.at(-1)?.page !== 'scan') { this._stopScan(); return; }
     video.srcObject = this._stream; await video.play().catch(() => {});
     const track = this._stream.getVideoTracks()[0], caps = track.getCapabilities?.() || {};
-    this._zoomCaps = caps.zoom || null;
-    root.querySelector('[data-act=torch]').hidden = !caps.torch;
+    this._sc.track = track; this._sc.zoomCaps = caps.zoom || null; this._sc.canTorch = !!caps.torch;
+    this._sc.canFocus = (caps.focusMode || []).includes('single-shot') || (caps.focusMode || []).includes('manual');
+    root.querySelectorAll('[data-act=torch]').forEach(b => { b.disabled = !caps.torch; });
     const det = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
     const jsQR = det ? null : (await import('jsqr')).default;
     const cv = root.querySelector('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+    let lumAt = 0;
     const tick = async () => {
       if (!this._stream) return;
-      let text = null;
-      if (video.readyState >= 2 && video.videoWidth) {
+      const S = this._sc;
+      if (!S.paused && !root.classList.contains('mode-mine') && video.readyState >= 2 && video.videoWidth) {
         // look at the middle of the picture (smaller when zoomed in without a camera zoom)
-        const z = this._zoomCaps ? 1 : this._zoom, vw = video.videoWidth, vh = video.videoHeight, cw = vw / z, ch = vh / z;
+        const z = S.zoomCaps ? 1 : S.zoom, vw = video.videoWidth, vh = video.videoHeight, cw = vw / z, ch = vh / z, x0 = (vw - cw) / 2, y0 = (vh - ch) / 2;
         const w = 420, h = Math.round(w * ch / cw);
-        cv.width = w; cv.height = h; g.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, w, h);
-        if (det) { try { text = (await det.detect(cv))[0]?.rawValue || null; } catch {} }
-        else text = jsQR(g.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' })?.data || null;
+        cv.width = w; cv.height = h; g.drawImage(video, x0, y0, cw, ch, 0, 0, w, h);
+        let text = null, pts = null;
+        if (det) { try { const r = (await det.detect(cv))[0]; if (r) { text = r.rawValue; pts = r.cornerPoints; } } catch {} }
+        else { const r = jsQR(g.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' }); if (r) { text = r.data; const L = r.location; pts = [L.topLeftCorner, L.topRightCorner, L.bottomRightCorner, L.bottomLeftCorner]; } }
+        // where it is on screen: canvas → video → the (cover-fitted, maybe CSS-zoomed) video element
+        const box = pts ? this._toScreen(pts.map(p => ({ x: x0 + p.x * cw / w, y: y0 + p.y * ch / h })), video) : null;
+        this._onScanFrame(text, box);
+        if (performance.now() - lumAt > 900) { lumAt = performance.now(); this._checkDark(g, w, h); }
       }
-      if (text && this._foundText(text)) return;
-      if (text) msg.textContent = "That isn't an Ocean code";
-      this._scanT = setTimeout(tick, this.saver ? 300 : 180);
+      this._scanT = setTimeout(tick, this.saver ? 320 : 160);
     };
     tick();
   }
 
-  /** A code in the picture: the porthole snaps on with a ring, two buzzes, and back to the page, where
-   *  their bubble rises and the request bottles off. Returns false if it isn't an Ocean code. */
-  _foundText(text) {
+  /** Video pixels → screen points (object-fit: cover, plus any CSS zoom). Returns a box. */
+  _toScreen(pts, video) {
+    const r = video.getBoundingClientRect(), vw = video.videoWidth, vh = video.videoHeight;
+    const z = this._sc.zoomCaps ? 1 : this._sc.zoom, W = r.width / z, H = r.height / z;  // (getBoundingClientRect includes the CSS scale)
+    const s = Math.max(W / vw, H / vh) * z, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const P = pts.map(p => ({ x: cx + (p.x - vw / 2) * s, y: cy + (p.y - vh / 2) * s }));
+    const xs = P.map(p => p.x), ys = P.map(p => p.y), x = Math.min(...xs), y = Math.min(...ys);
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+  }
+
+  /** Every look: track the code with the frame, hint at distance, and lock on after two steady reads. */
+  _onScanFrame(text, box) {
+    const S = this._sc, root = this.el.querySelector('.c-scan'), msg = root.querySelector('.c-scan-msg'), tr = root.querySelector('.c-track');
+    if (!text || !box) {
+      S.hits = 0;
+      if (S.seen && performance.now() - S.seenAt > 700) { S.seen = null; tr.classList.remove('on', 'bad', 'me'); }
+      if (!S.seen && performance.now() - S.since > 6000 && !S.hinted) { S.hinted = true; msg.textContent = 'Move closer — fill the mask with their code'; }
+      return;
+    }
+    // the frame glides onto the code
+    const pad = 10; Object.assign(tr.style, { transform: `translate(${(box.x - pad).toFixed(1)}px, ${(box.y - pad).toFixed(1)}px)`, width: (box.w + pad * 2).toFixed(1) + 'px', height: (box.h + pad * 2).toFixed(1) + 'px' });
+    if (!tr.classList.contains('on')) { tr.classList.add('on'); this.audio?.plop?.(1); try { navigator.vibrate?.(4); } catch {} }   // a light tick: seen
+    const fresh = S.seen !== text; S.seen = text; S.seenAt = performance.now();
     const m = /[?&]invite=([A-Za-z0-9]{6})/.exec(text), code = this._clean(m ? m[1] : text);
-    if (code.length !== 6) return false;
-    this._stopScan();
-    const root = this.el.querySelector('.c-scan');
-    root?.classList.add('found'); root.querySelector('.c-scan-msg').textContent = 'Got it!';
-    try { navigator.vibrate?.([12, 40, 12]); } catch {}
-    this.audio?.ready?.();
-    setTimeout(() => { if (this.stack.at(-1)?.page !== 'scan') return; this.stack.pop(); this._render(false); setTimeout(() => this._submitCode(code), this.reduce ? 0 : 450); }, this.reduce ? 0 : 650);
-    return true;
+    if (code.length !== 6 || (!m && text.length > 6)) {                  // not an Ocean code: orange, one shake, keep looking
+      if (fresh || performance.now() - S.lastBad > 2500) { S.lastBad = performance.now(); tr.classList.remove('bad'); void tr.offsetWidth; tr.classList.add('bad'); msg.textContent = "That's a different kind of code"; try { navigator.vibrate?.([15, 30, 15]); } catch {} }
+      return;
+    }
+    if (code === this.code) {                                            // your own: a wave hello
+      if (fresh || performance.now() - S.lastBad > 2500) { S.lastBad = performance.now(); tr.classList.remove('me'); void tr.offsetWidth; tr.classList.add('me'); msg.textContent = "That's you! 👋"; }
+      return;
+    }
+    tr.classList.remove('bad', 'me');
+    const skip = S.skip.get(code);                                       // just sent (or "not them"): don't ask again
+    if (skip && (skip === 'sent' || performance.now() < skip)) { msg.textContent = skip === 'sent' ? 'Sent ✓ — point at the next one' : "Look through the mask at your friend's code"; return; }
+    const vw = this.el.querySelector('.c-sview').clientWidth, k = box.w / vw;
+    msg.textContent = k < 0.16 ? 'Move closer' : k > 0.8 ? 'A bit further' : 'Hold still…';
+    S.hits = fresh ? 1 : S.hits + 1;
+    if (S.hits >= 2) this._scanLock(code, box);
+  }
+
+  /** Locked on: bubbles burst, the fog clears, a sonar ping spreads from the code, two firm buzzes, and
+   *  the card asks: send them a request? */
+  _scanLock(code, box) {
+    const S = this._sc, root = this.el.querySelector('.c-scan'); if (S.paused) return;
+    S.paused = true; S.code = code;
+    const tr = root.querySelector('.c-track'); tr.classList.add('lock');
+    root.classList.add('found');
+    if (box) {
+      const ping = root.querySelector('.c-ping'); ping.style.left = (box.x + box.w / 2) + 'px'; ping.style.top = (box.y + box.h / 2) + 'px';
+      ping.classList.remove('go'); void ping.offsetWidth; ping.classList.add('go');
+      if (!this.reduce && !this.saver) this._bubbleBurst(box.x + box.w / 2, box.y + box.h / 2);
+    }
+    try { navigator.vibrate?.([14, 50, 14]); } catch {}
+    this.audio?.fizz?.();
+    root.querySelector('.c-scan-msg').textContent = '';
+    const p = this._personFor(code), dup = this.data.requests.some(r => r.code === code), f = this.friends.some(x => x.code === code);
+    const C = root.querySelector('.c-confirm');
+    C.innerHTML = `<div class="c-cfav">${avatar(p)}</div><h3>${esc(p.name)}</h3><p>${esc(p.city)}${dup ? ' · you already asked them' : f ? ' · already a friend' : ' · new on your ocean'}</p>
+      <div class="c-cfbtns"><button type="button" class="c-rqno" data-act="notthem">Not them</button><button type="button" class="c-rqyes" data-act="scansend" ${dup || f ? 'disabled' : ''}>Send request</button></div>
+      <button type="button" class="c-link" data-act="scanmore" ${dup || f ? 'disabled' : ''}>Send &amp; scan another</button>`;
+    C.hidden = false; C.classList.remove('in'); void C.offsetWidth; C.classList.add('in');
+    C.querySelector('.c-rqyes')?.focus({ preventScroll: true });
+  }
+
+  /** Not them: back to looking. */
+  _scanResume(sent) {
+    const S = this._sc, root = this.el.querySelector('.c-scan'); if (!S || !root) return;
+    if (S.code) S.skip.set(S.code, sent ? 'sent' : performance.now() + 4000);
+    root.querySelector('.c-confirm').hidden = true; root.classList.remove('found');
+    root.querySelector('.c-track').classList.remove('lock', 'on');
+    S.paused = false; S.seen = null; S.hits = 0; S.since = performance.now(); S.hinted = false;
+    root.querySelector('.c-scan-msg').textContent = "Look through the mask at your friend's code";
+  }
+
+  /** Send: their bubble flies back into the Add a friend page, into the Waiting lane — or (scan another)
+   *  it drops into the counter and the mask keeps looking. */
+  _scanSend(more) {
+    const S = this._sc, root = this.el.querySelector('.c-scan'); if (!S?.code) return;
+    const p = this._personFor(S.code), av = root.querySelector('.c-cfav').getBoundingClientRect();
+    this.audio?.whoosh?.();
+    if (more) {
+      this._sendRequest(p, S.code, 'code');
+      S.sent++; const n = root.querySelector('.c-sentn'); n.hidden = false; n.textContent = `${S.sent} request${S.sent > 1 ? 's' : ''} sent`;
+      n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop');
+      this._scanResume(true); return;
+    }
+    this._stopScan(); this.stack.pop(); this._render(false);
+    const ghost = document.createElement('i'); ghost.style.cssText = `position:fixed;left:${av.left}px;top:${av.top}px;width:${av.width}px;height:${av.height}px`;
+    this.el.appendChild(ghost);
+    setTimeout(() => { this._sendRequest(p, S.code, 'code', ghost, avatar(p)); ghost.remove(); }, this.reduce ? 0 : 380);
+  }
+
+  _bubbleBurst(x, y) {
+    const b = this.el.querySelector('.c-burst'); if (!b) return;
+    for (let k = 0; k < 18; k++) {
+      const i = document.createElement('i'), a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 120;
+      i.style.left = x + 'px'; i.style.top = y + 'px'; i.style.setProperty('--dx', (Math.cos(a) * d).toFixed(0) + 'px'); i.style.setProperty('--dy', (Math.sin(a) * d - 80).toFixed(0) + 'px');
+      i.style.setProperty('--s', (5 + Math.random() * 14).toFixed(0) + 'px'); i.style.animationDelay = (Math.random() * 0.15).toFixed(2) + 's';
+      b.appendChild(i); setTimeout(() => i.remove(), 1300);
+    }
+  }
+
+  /** Too dark to read: a bubble offers the torch (or asks for light). */
+  _checkDark(g, w, h) {
+    const d = g.getImageData(w / 4, h / 4, w / 2, h / 2).data; let sum = 0, n = 0;
+    for (let i = 0; i < d.length; i += 64) { sum += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; n++; }
+    const dark = sum / n < 42, el = this.el.querySelector('.c-dark'); if (!el) return;
+    if (this._sc.torch) { el.hidden = true; return; }
+    el.hidden = !dark;
+    el.querySelector('span').textContent = this._sc.canTorch ? "It's dark down here" : "It's dark down here — find some light";
+    el.querySelector('button').hidden = !this._sc.canTorch;
+  }
+
+  async _torch() {
+    const S = this._sc, t = S?.track; if (!t || !S.canTorch) return;
+    const on = !S.torch;
+    try { await t.applyConstraints({ advanced: [{ torch: on }] }); S.torch = on; } catch { return; }
+    this.el.querySelectorAll('.c-scan [data-act=torch]').forEach(b => { b.setAttribute('aria-pressed', String(on)); b.classList.toggle('on', on); });
+    if (on) this.el.querySelector('.c-dark').hidden = true;
+  }
+
+  /** Zoom (the slider, a pinch or the wheel): the camera's own zoom where it has one. Ticks at 1×, 2×, 3×. */
+  _setZoom(z) {
+    const S = this._sc; if (!S) return;
+    z = Math.max(1, Math.min(3, z));
+    if (Math.floor(z) !== Math.floor(S.zoom) || (z === 3) !== (S.zoom === 3)) { try { navigator.vibrate?.(3); } catch {} }
+    S.zoom = z;
+    const zc = S.zoomCaps, video = this.el.querySelector('.c-scan video');
+    if (zc && S.track) S.track.applyConstraints({ advanced: [{ zoom: Math.min(zc.max, Math.max(zc.min, zc.min + (z - 1) / 2 * (Math.min(zc.max, zc.min * 4) - zc.min))) }] }).catch(() => {});
+    else if (video) video.style.transform = `scale(${z})`;
+    const sl = this.el.querySelector('.c-zslide');
+    if (sl) { const inp = sl.querySelector('input'); inp.value = z; const t = z.toFixed(1).replace('.0', '') + '×'; sl.querySelector('b').textContent = t; inp.setAttribute('aria-valuetext', t); sl.style.setProperty('--zf', ((z - 1) / 2).toFixed(3)); }
+  }
+
+  /** Scan ↔ My code (the tabs, the big button, or a swipe). */
+  _scanMode(m) {
+    const root = this.el.querySelector('.c-scan'); if (!root) return;
+    const mine = m === 'toggle' ? !root.classList.contains('mode-mine') : m === 'mine';
+    root.classList.toggle('mode-mine', mine); root.classList.toggle('mode-scan', !mine);
+    root.querySelectorAll('.c-modes button').forEach(b => b.setAttribute('aria-selected', String((b.dataset.mode === 'mine') === mine)));
+    root.querySelector('.c-mine').setAttribute('aria-hidden', String(!mine));
+    const big = root.querySelector('.c-sb.big'); big.innerHTML = mine ? `${IC.scan}<small>Scan</small>` : `${IC.scan}<small>My code</small>`; big.setAttribute('aria-label', mine ? 'Back to scanning' : 'Show my code');
+    try { navigator.vibrate?.(5); } catch {}
+  }
+
+  _drawMine() {
+    const cv = this.el.querySelector('.c-mine canvas'); if (!cv) return;
+    const qr = QRCode.create(this.inviteUrl, { errorCorrectionLevel: 'H' }), n = qr.modules.size, q = 2, cell = cv.width / (n + q * 2), g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#0d2236';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.modules.data[r * n + c]) g.fillRect((c + q) * cell, (r + q) * cell, cell + 0.4, cell + 0.4);
+    const hs = cell * Math.round(n * 0.26), hx = (cv.width - hs) / 2; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(hx, hx, hs, hs, cell * 2); g.fill();
+  }
+
+  /** The mask's shape (two lenses joined over the nose), fitted to the screen. */
+  _layoutMask() {
+    const root = this.el.querySelector('.c-scan'), svg = root?.querySelector('.c-mask'); if (!svg) return;
+    const W = root.clientWidth, H = root.clientHeight, cx = W / 2, cy = H * 0.42, mw = Math.min(W * 0.92, 420), mh = mw * 0.64;
+    const x0 = cx - mw / 2, x1 = cx + mw / 2, y0 = cy - mh / 2, y1 = cy + mh / 2, r = mh * 0.36;
+    const shape = `M${x0},${y0 + r} Q${x0},${y0} ${x0 + r},${y0} Q${cx},${y0 + mh * 0.12} ${x1 - r},${y0} Q${x1},${y0} ${x1},${y0 + r} L${x1},${y1 - r * 0.8} Q${x1},${y1} ${x1 - r},${y1}
+      L${cx + mw * 0.12},${y1} Q${cx + mw * 0.04},${y0 + mh * 0.76} ${cx},${y0 + mh * 0.76} Q${cx - mw * 0.04},${y0 + mh * 0.76} ${cx - mw * 0.12},${y1} L${x0 + r},${y1} Q${x0},${y1} ${x0},${y1 - r * 0.8} Z`;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.querySelector('.m-out').setAttribute('d', `M0,0 H${W} V${H} H0 Z ${shape}`);
+    svg.querySelector('.m-rim').setAttribute('d', shape); svg.querySelector('.m-rim2').setAttribute('d', shape);
+    svg.querySelector('.m-strap').setAttribute('d', `M0,${cy - 18} H${x0} V${cy + 18} H0 Z M${x1},${cy - 18} H${W} V${cy + 18} H${x1} Z`);
+    svg.querySelector('.m-glare').setAttribute('d', `M${x0 + mw * 0.08},${y0 + mh * 0.42} Q${x0 + mw * 0.1},${y0 + mh * 0.14} ${x0 + mw * 0.3},${y0 + mh * 0.1}`);
+    const fog = root.querySelector('.c-fog'); Object.assign(fog.style, { left: x0 + 'px', top: y0 + 'px', width: mw + 'px', height: mh + 'px' });
+    root.style.setProperty('--my', y1 + 'px'); root.style.setProperty('--mt', y0 + 'px');
+  }
+
+  /** Gestures on the scanner: tap to focus (a ripple), pinch to zoom, swipe sideways for Scan / My code. */
+  _bindScanGestures(root) {
+    const pts = new Map(); let d0 = 0, z0 = 1, start = null;
+    root.querySelector('.c-zslide input').addEventListener('input', e => this._setZoom(+e.target.value));
+    root.addEventListener('pointerdown', e => {
+      if (e.target.closest('button, input, .c-confirm, .c-nocam')) return;
+      pts.set(e.pointerId, e);
+      if (pts.size === 1) start = { x: e.clientX, y: e.clientY, t: performance.now() };
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; d0 = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); z0 = this._sc?.zoom || 1; start = null; }
+    });
+    root.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e); if (pts.size === 2 && d0) { const [a, b] = [...pts.values()]; this._setZoom(z0 * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / d0); } });
+    const end = e => {
+      if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (pts.size < 2) d0 = 0;
+      if (!start || pts.size) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y, s0 = start; start = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.3) { this._scanMode(dx < 0 ? 'mine' : 'scan'); return; }
+      if (Math.hypot(dx, dy) < 10 && performance.now() - s0.t < 400 && root.classList.contains('mode-scan')) this._focusAt(e.clientX, e.clientY);
+    };
+    root.addEventListener('pointerup', end); root.addEventListener('pointercancel', e => { pts.delete(e.pointerId); start = null; d0 = 0; });
+    root.addEventListener('wheel', e => { e.preventDefault(); this._setZoom((this._sc?.zoom || 1) * (e.deltaY < 0 ? 1.08 : 0.93)); }, { passive: false });
+  }
+
+  /** Tap to focus: a little ripple where you tapped (and the camera focuses there, where it can). */
+  _focusAt(x, y) {
+    const v = this.el.querySelector('.c-sview'); if (!v) return;
+    const r = document.createElement('i'); r.className = 'c-tapfocus'; r.style.left = x + 'px'; r.style.top = y + 'px';
+    v.appendChild(r); setTimeout(() => r.remove(), 900);
+    const S = this._sc; if (!S?.track || !S.canFocus) return;
+    const b = v.getBoundingClientRect();
+    S.track.applyConstraints({ advanced: [{ pointsOfInterest: [{ x: (x - b.left) / b.width, y: (y - b.top) / b.height }], focusMode: 'single-shot' }] }).catch(() => {});
   }
 
   /** Upload a screenshot of their code (no camera, or it's on your phone already). */
@@ -1472,36 +1704,20 @@ export class Chats {
     let text = null;
     if ('BarcodeDetector' in window) { try { text = (await new window.BarcodeDetector({ formats: ['qr_code'] }).detect(c))[0]?.rawValue || null; } catch {} }
     if (!text) { const jsQR = (await import('jsqr')).default; text = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data || null; }
-    if (!(text && this._foundText(text)) && msg) msg.textContent = text ? "That isn't an Ocean code" : "Couldn't find a code in that picture";
-  }
-
-  async _torch(btn) {
-    const t = this._stream?.getVideoTracks()[0]; if (!t) return;
-    const on = btn.getAttribute('aria-pressed') !== 'true';
-    try { await t.applyConstraints({ advanced: [{ torch: on }] }); btn.setAttribute('aria-pressed', String(on)); btn.classList.toggle('on', on); } catch {}
-  }
-
-  /** Pinch in the porthole to zoom (the camera's own zoom where it has one). */
-  _bindPinch(root) {
-    const pts = new Map(); let d0 = 0, z0 = 1, hideT = 0;
-    const label = root.querySelector('.c-zoom'), video = root.querySelector('video');
-    const apply = z => {
-      this._zoom = z = Math.max(1, Math.min(4, z));
-      const zc = this._zoomCaps, t = this._stream?.getVideoTracks()[0];
-      if (zc && t) t.applyConstraints({ advanced: [{ zoom: Math.min(zc.max, Math.max(zc.min, zc.min + (z - 1) / 3 * (zc.max - zc.min))) }] }).catch(() => {});
-      else video.style.transform = `scale(${z})`;
-      label.hidden = false; label.textContent = z.toFixed(1).replace('.0', '') + '×';
-      clearTimeout(hideT); hideT = setTimeout(() => { label.hidden = true; }, 1200);
-    };
-    root.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; pts.set(e.pointerId, e); if (pts.size === 2) { const [a, b] = [...pts.values()]; d0 = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); z0 = this._zoom; } });
-    root.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e); if (pts.size === 2 && d0) { const [a, b] = [...pts.values()]; apply(z0 * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / d0); } });
-    const end = e => { pts.delete(e.pointerId); if (pts.size < 2) d0 = 0; };
-    root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
-    root.addEventListener('wheel', e => { e.preventDefault(); apply(this._zoom * (e.deltaY < 0 ? 1.1 : 0.9)); }, { passive: false });
+    const m = /[?&]invite=([A-Za-z0-9]{6})/.exec(text || ''), code = this._clean(m ? m[1] : text);
+    const nocam = this.el.querySelector('.c-scan.nocam');
+    if (!text) { if (msg) msg.textContent = "Couldn't find a code in that picture"; if (nocam) this._toast("Couldn't find a code in that picture"); return; }
+    if (code.length !== 6 || (!m && text.length > 6)) { if (msg) msg.textContent = "That's a different kind of code"; if (nocam) this._toast("That's a different kind of code"); return; }
+    if (code === this.code) { if (msg) msg.textContent = "That's you! 👋"; if (nocam) this._toast("That's you! 👋"); return; }
+    if (nocam) { nocam.querySelector('.c-nocam').hidden = true; nocam.classList.remove('nocam'); }
+    if (!this._sc) this._sc = { zoom: 1, sent: 0, skip: new Map() };
+    this._sc.paused = false;
+    this._scanLock(code, null);
   }
 
   _stopScan() {
     clearTimeout(this._scanT);
+    if (this._onScanResize) removeEventListener('resize', this._onScanResize);
     this._stream?.getTracks().forEach(t => t.stop()); this._stream = null;
   }
 }
