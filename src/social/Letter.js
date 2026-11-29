@@ -39,6 +39,9 @@ const slop = () => (COARSE ? 15 : 10);
 /** Touches starting right at the screen's side edges belong to the browser (iPhone back swipe). */
 const nearEdge = e => e.pointerType !== 'mouse' && (e.clientX < 20 || e.clientX > window.innerWidth - 20);
 
+const BUBBLES = '<span class="bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
+const waterDelay = k => `style="--d:${((k * 0.83) % 2.6).toFixed(2)}s"`;
+
 export class Letter {
   constructor({ root, seq, hint }) {
     this.root = root;
@@ -110,6 +113,41 @@ export class Letter {
 
   get recipient() { return this.recipients[this.index]; }
 
+  /** One friend's circle in the row (water ring round a photo or the coloured initials). */
+  _personHTML(p, i) {
+    const who = p.id === 'me' ? 'yourself' : p.name;
+    const extra = [p.unread ? `${p.unread} unread` : '', p.online ? 'on the ocean now' : ''].filter(Boolean).join(', ');
+    return `
+      <button type="button" class="person" data-i="${i}" aria-label="Write to ${esc(who)}${extra ? ` (${esc(extra)})` : ''}">
+        <span class="port" ${waterDelay(i + 2)}>
+          <span class="splash" aria-hidden="true"></span>
+          <span class="face" style="--c:${p.color}">
+            <span class="initials">${esc(p.initials)}</span>
+            ${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+            ${BUBBLES}
+          </span>
+          ${p.online ? `<span class="online" title="On the ocean now" aria-hidden="true"></span>` : ''}
+          ${p.unread ? `<span class="badge unread" aria-hidden="true">${p.unread > 99 ? '99+' : p.unread}</span>` : ''}
+        </span>
+        <span class="name">${esc(p.name)}</span><span class="city">${esc(p.city || '')}</span>
+      </button>`;
+  }
+
+  /** A new friend joins the row: their circle lands at the end with a splash. */
+  addFriend(p) {
+    if (this.recipients.some(r => r.id === p.id)) return;
+    this.recipients.push(p); const i = this.recipients.length - 1;
+    this.track.insertAdjacentHTML('beforeend', this._personHTML(p, i));
+    const btn = this.track.lastElementChild, port = btn.querySelector('.port');
+    btn.addEventListener('click', e => { e.stopPropagation(); if (performance.now() - this._swipedAt > 350 && !this.circles?.busy) this.select(+btn.dataset.i); });
+    port.insertAdjacentHTML('beforeend', '<span class="pulse" aria-hidden="true"></span><span class="pulse p2" aria-hidden="true"></span>');
+    this.people.push(btn); this.allPeople.push(btn);
+    this.water.add(port);
+    btn.classList.add('joined'); setTimeout(() => btn.classList.remove('joined'), 1400);
+    this.select(this.index);
+    if (this.visible) requestAnimationFrame(() => this._layoutRow());
+  }
+
   // --- people row ------------------------------------------------------------
   _buildRow(root) {
     this.row = document.createElement('div');
@@ -117,26 +155,7 @@ export class Letter {
     this.row.hidden = true;
     // each avatar sits in a circle of water (WaterRing.js) round a photo or the
     // coloured initials; extras (bottle, lanterns …) come from Circles.js
-    const bubbles = '<span class="bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
-    const water = k => `style="--d:${((k * 0.83) % 2.6).toFixed(2)}s"`;
-    const avatar = (p, i) => {
-      const who = p.id === 'me' ? 'yourself' : p.name;
-      const extra = [p.unread ? `${p.unread} unread` : '', p.online ? 'on the ocean now' : ''].filter(Boolean).join(', ');
-      return `
-      <button type="button" class="person" data-i="${i}" aria-label="Write to ${esc(who)}${extra ? ` (${esc(extra)})` : ''}">
-        <span class="port" ${water(i + 2)}>
-          <span class="splash" aria-hidden="true"></span>
-          <span class="face" style="--c:${p.color}">
-            <span class="initials">${esc(p.initials)}</span>
-            ${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
-            ${bubbles}
-          </span>
-          ${p.online ? `<span class="online" title="On the ocean now" aria-hidden="true"></span>` : ''}
-          ${p.unread ? `<span class="badge unread" aria-hidden="true">${p.unread > 99 ? '99+' : p.unread}</span>` : ''}
-        </span>
-        <span class="name">${esc(p.name)}</span><span class="city">${esc(p.city)}</span>
-      </button>`;
-    };
+    const bubbles = BUBBLES, water = waterDelay, avatar = (p, i) => this._personHTML(p, i);
     this.row.innerHTML = `
       <svg class="constellation" aria-hidden="true"></svg>
       <div class="people-track">

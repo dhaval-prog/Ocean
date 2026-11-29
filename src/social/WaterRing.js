@@ -51,6 +51,13 @@ export class WaterRings {
     });
   }
 
+  /** A new avatar joined the row: give it a ring too. */
+  add(port) {
+    const cv = document.createElement('canvas'), i = this.items.length;
+    cv.className = 'water'; cv.setAttribute('aria-hidden', 'true'); port.prepend(cv);
+    this.items.push({ port, cv, ctx: cv.getContext('2d'), w: waves(i * 7.31 + 3.7), size: 0, t: Math.random() * 50, speed: 1, calm: 1, precip: null, col: null, drops: [] });
+  }
+
   /** Take the ring colours from the sea at the current time of day ([r, g, b] 0 … 255 each). */
   setColors(hi, mid, deep, foam) { Object.assign(this.col, { hi, mid, deep, foam }); }
 

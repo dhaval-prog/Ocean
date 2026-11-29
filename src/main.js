@@ -142,7 +142,7 @@ const mapView = new MapView({
     if (chats.data.locks[id]) chats._challenge(id, { getBoundingClientRect: () => ({ left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 }) }, () => chats.go('thread', id));
     else chats.go('thread', id);
   },
-  onAddFriend: p => { chats.data.requests.push({ name: p.name, code: '', at: Date.now() }); chats._save(); },
+  onAddFriend: p => chats.request(p, 'map'),
   onOpenChange: open => {
     setFollow(!open);                                                  // the camera is the map's while it is open
     chats.btn.hidden = open || seq.mode !== 'idle';
@@ -199,12 +199,14 @@ chats.onMap = () => {
 const notes = new Notifications({
   button: document.getElementById('notify'), root: app,
   onOpenItem: n => {
-    if (FRIENDS.some(f => f.id === n.id) && n.kind !== 'request') { chats.open('list'); chats.go('thread', n.id); }
-    else { mapView._back = false; mapView.open(n.id); }                // a request: see them on the map
+    if (n.kind === 'request') { chats.open('add', { highlight: n.id }); return; }   // a request to you: its card, on top and highlighted
+    if (FRIENDS.some(f => f.id === n.id)) { chats.open('list'); chats.go('thread', n.id); }
+    else { mapView._back = false; mapView.open(n.id); }
   },
 });
 letter.onArrive = p => { notes.add({ kind: Math.random() < 0.7 ? 'plane' : 'bottle', who: p.name, id: p.id }); if (mapView.isOpen) mapView.ripple(p.id); };   // (a ripple on their marker if the map is open)
-mapView.onRequested = p => setTimeout(() => notes.add({ kind: 'accepted', who: p.name, id: p.id }), 20000);   // (demo: they accept a little later)
+// a new friend (they accepted, or you did): their circle joins the letter's row with a splash
+chats.onFriendAdded = (p, how) => { letter.addFriend(p); if (how === 'accepted') notes.add({ kind: 'accepted', who: p.name, id: p.id }); };
 
 // on the letter: a boat button (bottom left: put the letter away, back to the boat) and a chat button
 // (bottom right: the bubbles, over the letter), both like the chat button on the ocean
