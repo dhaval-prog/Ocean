@@ -2752,18 +2752,8 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .chats .dt-caus { position: absolute; inset: 0; background: url(/sea/caustics.png) 0 0 / 34% auto repeat; mix-blend-mode: soft-light; opacity: 0.55; animation: dt-caus 22s linear infinite;
   -webkit-mask-image: linear-gradient(#000 0%, rgba(0, 0, 0, 0.6) 55%, transparent 85%); mask-image: linear-gradient(#000 0%, rgba(0, 0, 0, 0.6) 55%, transparent 85%); }
 @keyframes dt-caus { to { background-position: 34% 22%; } }
-/* the turtle: body rises and dips; both front flippers row (the near one round its shoulder) */
-.chats .dt-t { position: absolute; inset: 0; transform-origin: 49% 62%; animation: dt-swim 7s ease-in-out infinite; }
-@keyframes dt-swim { 0%, 100% { transform: translate(0, 0) rotate(0deg); } 25% { transform: translate(-0.6%, -0.9%) rotate(-1.6deg); } 50% { transform: translate(-1.2%, -0.3%) rotate(-0.4deg); } 75% { transform: translate(-0.5%, 0.6%) rotate(1deg); } }
-.chats .dt-t img { position: absolute; display: block; }
-.chats .dt-body { left: 10.73%; top: 45.47%; width: 76.49%; height: 34.51%; }
-.chats .dt-fl { left: 33.29%; top: 57.97%; width: 23.64%; height: 18.03%; transform-origin: 80.5% 6%; animation: dt-row 3.5s ease-in-out infinite; }
-.chats .dt-fr { left: 70.38%; top: 60.05%; width: 15.63%; height: 15.76%; transform-origin: 14.8% 6.9%; animation: dt-rowr 3.5s ease-in-out infinite; }
-@keyframes dt-row { 0%, 100% { transform: rotate(-5deg); } 45% { transform: rotate(10deg); } }
-@keyframes dt-rowr { 0%, 100% { transform: rotate(5deg); } 45% { transform: rotate(-9deg); } }
 .chats .dt-specks i { position: absolute; bottom: -2%; width: var(--s); height: var(--s); border-radius: 50%; background: rgba(220, 255, 235, 0.55); box-shadow: 0 0 4px rgba(220, 255, 235, 0.6); animation: dt-speck var(--d) linear var(--dl) infinite; }
 @keyframes dt-speck { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 0.9; } 90% { opacity: 0.6; } 100% { transform: translate(var(--x), -60vh); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .chats .dt *, .chats .dt-t img { animation: none !important; } }
 .chats.saver .dt-caus, .chats.saver .dt-specks { display: none; }
 
 /* header, sheet, dock (the All chats parts, placed for this page) */
@@ -2846,7 +2836,3 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .chats .gx-sheet.s3 { top: calc(410px + env(safe-area-inset-top, 0px)); }
 .chats .gx-burst { top: calc(80px + env(safe-area-inset-top, 0px)); }
 @media (min-width: 600px) { .chats .dt-scene { width: 100%; } }
-@keyframes dt-row { 0%, 100% { transform: rotate(0deg); } 45% { transform: rotate(12deg); } }
-@keyframes dt-rowr { 0%, 100% { transform: rotate(0deg); } 45% { transform: rotate(-10deg); } }
-@keyframes dt-row { 0%, 100% { transform: rotate(0deg); } 45% { transform: rotate(9deg); } }
-@keyframes dt-rowr { 0%, 100% { transform: rotate(0deg); } 45% { transform: rotate(-7deg); } }

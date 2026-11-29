@@ -1244,13 +1244,11 @@ export class Chats {
     return out.slice(0, 3);
   }
 
-  /** The deep bay behind New group: sun rays sway, light ripples over everything, specks drift up and
-   *  the turtle swims — its body rising and dipping, both front flippers rowing. */
+  /** The deep bay behind New group: sun rays sway, light ripples over the water and specks drift up. */
   _gScene(cls = '') {
     const specks = Array.from({ length: 16 }, (_, k) => `<i style="left:${(k * 37 + 11) % 100}%;--d:${(9 + (k * 7) % 8).toFixed(1)}s;--dl:-${((k * 1.7) % 9).toFixed(1)}s;--s:${2 + (k * 3) % 4}px;--x:${((k % 5) - 2) * 9}px"></i>`).join('');
     return `<div class="dt ${cls}" aria-hidden="true"><div class="dt-scene">
         <div class="dt-bg"></div><div class="dt-caus"></div><div class="dt-rays"></div>
-        <div class="dt-t"><img class="dt-body" src="/sea/deep-turtle.webp" alt=""><img class="dt-fl" src="/sea/deep-flipL.webp" alt=""><img class="dt-fr" src="/sea/deep-flipR.webp" alt=""></div>
         <div class="dt-specks">${specks}</div></div></div>`;
   }
 
