@@ -35,3 +35,23 @@ export const OTHERS = [
   { id: 'leo', name: 'Leo', city: 'Paris', initials: 'LE', color: '#a9c8f0', tz: 'Europe/Paris', lat: 48.86, lon: 2.35, lastSeen: 5 },
   { id: 'aiko', name: 'Aiko', city: 'Tokyo', initials: 'AI', color: '#d7c2f0', tz: 'Asia/Tokyo', lat: 35.68, lon: 139.69, lastSeen: 1 },
 ];
+
+// Friends you've added on this device (accepted requests), kept between visits; they join FRIENDS
+// (and leave OTHERS) as the app loads. (No server yet.)
+const ADDED_KEY = 'ocean.added';
+function moveToFriends(p) {
+  if (!FRIENDS.some(f => f.id === p.id)) FRIENDS.push(p);
+  const k = OTHERS.findIndex(o => o.id === p.id); if (k >= 0) OTHERS.splice(k, 1);
+}
+try { for (const p of JSON.parse(localStorage.getItem(ADDED_KEY) || '[]')) moveToFriends(p); } catch {}
+
+/** A new friend (a request accepted either way): into FRIENDS for good. */
+export function addFriend(p) {
+  moveToFriends(p);
+  try {
+    const list = JSON.parse(localStorage.getItem(ADDED_KEY) || '[]').filter(x => x.id !== p.id);
+    const { id, name, city, initials, color, photo, online, tz, lat, lon, since, isNew } = p;
+    list.push({ id, name, city, initials, color, photo, online, tz, lat, lon, since, isNew });
+    localStorage.setItem(ADDED_KEY, JSON.stringify(list));
+  } catch {}
+}

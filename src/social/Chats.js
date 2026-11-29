@@ -9,13 +9,19 @@
 // There is no server yet: friends are the demo people, and groups, requests and messages are
 // kept on this device (localStorage).
 import QRCode from 'qrcode';
-import { ME } from './people.js';
+import { ME, OTHERS, addFriend } from './people.js';
 import { burst } from '../ui/burst.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEY = 'ocean.chats', CODE_KEY = 'ocean.inviteCode';
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';           // no 0/O, 1/I/L: easy to read aloud
 const DAY = 86400000;
+const LOOKALIKE = /[01OIL]/;                               // never in a code: flagged when typed
+// (demo) who a typed / scanned code belongs to — there is no server yet
+const CODE_PEOPLE = [['Noah', 'Lisbon', '#a9d6f0'], ['Lina', 'Cairo', '#f5c6a5'], ['Ravi', 'Delhi', '#c6e5a5'], ['Mei', 'Taipei', '#e4c0ef'], ['Omar', 'Muscat', '#f3dd95'], ['Zoe', 'Sydney', '#a5e0d6'], ['Ana', 'Porto', '#f2b8c6'], ['Kai', 'Honolulu', '#b8e0c8']];
+const VIA = { map: 'Found you on the map', code: 'Has your invite code', link: 'Opened your invite link' };
+const km = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r;
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 
 const IC = {
   plane: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M30 2L13 9.5l5 2.6L30 2zm0 0l-9.6 13.5-2.4-3.4" fill="currentColor"/><path d="M2 20c3-1 5-2 7-3.5M7 21c2-.6 3.5-1.3 5-2.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.5 3.5"/></svg>',
@@ -37,6 +43,12 @@ const IC = {
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-.9-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.4" fill="currentColor"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.4" fill="currentColor"/></svg>',
+  flip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2M20 4v4h-4M4 20v-4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  link: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  torch: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 13h6l-1 9 8-11h-6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  image: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4 17l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  contacts: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3" width="15" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="10" r="2.8" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M7.5 17.5a4.5 4.5 0 0 1 9 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  bottleIc: '<svg viewBox="0 0 24 32" aria-hidden="true"><rect x="8.5" y="1.5" width="7" height="5" rx="1.6" fill="#c28447" stroke="currentColor" stroke-width="1.6"/><path d="M9 6.5h6v3.5c0 1 4.5 3 4.5 7v9.5a3.5 3.5 0 0 1-3.5 3.5H8a3.5 3.5 0 0 1-3.5-3.5V17c0-4 4.5-6 4.5-7z" fill="rgba(159,230,214,.6)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><rect x="8.5" y="15.5" width="7" height="10" rx="2.5" fill="#fff1cf" stroke="currentColor" stroke-width="1.2"/></svg>',
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
 };
 
@@ -242,7 +254,7 @@ export class Chats {
     code = this._clean(code);
     if (code.length !== 6) return;
     this.open('add');
-    this._submitCode(code);
+    setTimeout(() => this._submitCode(code), this.reduce ? 0 : 700);
   }
 
   // --- data -----------------------------------------------------------------------------
@@ -252,7 +264,9 @@ export class Chats {
     d = d && typeof d === 'object' ? d : {};
     d.groups ||= []; d.messages ||= {}; d.locks ||= {};   // locks: chat id → { level, salt, hash } (the code itself is never stored)
     // a demo request waiting for an answer, so the dashed card has something to show
-    d.requests ||= [{ name: 'Maya', code: 'MYA4K2', at: Date.now() - 2 * DAY }];
+    d.requests ||= [{ name: 'Maya', code: 'MYA4K2', at: Date.now() - 2 * DAY, via: 'code', color: '#f2b8c6', initials: 'MA' }];
+    // requests to you (demo): from people on the map / with your link
+    d.incoming ||= [{ id: 'sara', via: 'map', at: Date.now() - 3 * 3600000, mutual: ['aarav', 'willa'] }, { id: 'leo', via: 'link', at: Date.now() - DAY, mutual: [] }];
     return d;
   }
   _save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch {} this._badge(); }
@@ -299,7 +313,7 @@ export class Chats {
   _render(forward) {
     const { page, arg } = this.stack.at(-1);
     let html = { list: () => this._list(), all: () => this._all(), settings: () => this._settings(), lockpick: () => this._lockPick(),
-      locklevel: () => this._lockLevel(), lockcode: () => this._lockCode(arg), group: () => this._group(), add: () => this._add(), thread: () => this._thread(arg), scan: () => this._scan() }[page]();
+      locklevel: () => this._lockLevel(), lockcode: () => this._lockCode(arg), group: () => this._group(), add: () => this._add(arg), thread: () => this._thread(arg), scan: () => this._scan() }[page]();
     const anim = forward == null ? '' : forward ? 'in-fwd' : 'in-back';
     // the list and the threads sit in a frosted glass sheet over the live ocean (tap the sea above it,
     // or drag the handle down, to close; drag it up for the full height); the rest are full pages
@@ -310,7 +324,8 @@ export class Chats {
          <div class="c-sheet full${forward === true && !this._noRise ? ' rise' : ''}">
            <div class="c-page ${anim}">${html}</div></div>`
       : `<div class="c-page ${anim}">${html}</div>`;
-    if (page === 'add') this._drawQR();
+    if (page === 'add') { this._drawQR(); this._wireAdd(arg); }
+    if (page === 'add' || page === 'all') this._wireLane();
     if (page === 'lockcode') this._wireLockCode();
     if (page === 'settings') this._wireBio();
     if (page === 'locklevel') this._wirePreviews();
@@ -666,9 +681,7 @@ export class Chats {
               <span class="c-mid"><span class="c-name">${esc(c.name)}</span><span class="c-line${c.unread ? ' new' : ''}">${esc(c.line)}</span></span>
               <span class="c-end"><span class="c-when">${ago(c.at)}</span>${c.unread ? `<span class="c-dot">${c.unread > 99 ? '99+' : c.unread}</span>` : ''}</span>
             </button>`).join('')}
-          ${req.map(r => `
-            <div class="c-row pending"><span class="c-av c-lock">${IC.lock}</span>
-              <span class="c-mid"><span class="c-line"><b>${esc(r.name)}</b> — chat opens when they accept your request.</span></span></div>`).join('')}
+          ${req.length ? this._laneHTML() : ''}
         </div>
       </div>
       <button type="button" class="c-sq c-sqback" data-act="back" aria-label="Back">${IC.back}</button>`;
@@ -764,31 +777,96 @@ export class Chats {
       <button type="button" class="c-fab-back" data-act="back" aria-label="Back">${IC.back}</button>`;
   }
 
-  _add() {
-    const c = this.code;
+  _add(arg) {
+    const c = this.code, inc = this._incoming(arg?.highlight), near = this._nearby();
     return `
       <div class="c-scroll pad add">
         <div class="c-bar"><button type="button" class="c-round" data-act="back" aria-label="Back">${IC.back}</button>
-          <button type="button" class="c-pill" data-act="share">${IC.share}<span>Share</span></button></div>
+          <button type="button" class="c-pill c-sharepill" data-act="share"><span class="c-shic">${IC.share}</span><span>Share</span></button></div>
         <h1 class="c-title">Add a friend</h1>
         <p class="c-sub">Let them scan your code, or type in the six characters they send you.</p>
-        <div class="c-card">
-          <span class="c-tag">Scan me</span>
-          <div class="c-qr"><canvas width="240" height="240" aria-label="Your invite QR code"></canvas><span class="c-qr-logo">${IC.wave}</span><i class="c-qr-sweep"></i></div>
-          <p class="c-card-label">Your invite code</p>
-          <p class="c-mycode"><span>${c.slice(0, 3)}</span><i>·</i><span>${c.slice(3)}</span>
-            <button type="button" class="c-copy" data-act="copy" aria-label="Copy your code">${IC.copy}</button></p>
+        ${inc.length ? `<section class="c-inreq" aria-label="Friend requests"><p class="c-sec">Wants to be friends <b>${inc.length}</b></p>
+          <div class="c-reqstack">${inc.map((r, k) => this._reqCard(r, k, arg?.highlight)).join('')}</div></section>` : ''}
+        <div class="c-flip" data-act="flip">
+          <div class="c-flipin">
+            <div class="c-card front">
+              <span class="c-tag">Scan me</span>
+              <button type="button" class="c-qr" data-act="bright" aria-label="Show your QR code bigger for scanning"><canvas width="240" height="240" aria-label="Your invite QR code"></canvas><span class="c-qr-logo">${IC.wave}</span><i class="c-qr-sweep"></i></button>
+              <p class="c-card-label">Your invite code</p>
+              <p class="c-mycode"><span>${c.slice(0, 3)}</span><i>·</i><span>${c.slice(3)}</span>
+                <button type="button" class="c-copy" data-act="copy" aria-label="Copy your code"><span class="cc-a">${IC.copy}</span><span class="cc-b">${IC.check}</span></button></p>
+              <button type="button" class="c-handle" data-act="copyname" aria-label="Copy your Ocean name ${esc(this.handle)}">${esc(this.handle)}</button>
+              <span class="c-fliphint" aria-hidden="true">${IC.flip}</span>
+            </div>
+            <div class="c-card back" aria-hidden="true">
+              <p class="c-card-label">Your invite link</p>
+              <p class="c-linkrow"><span class="c-linktxt">${esc(this.inviteUrl.replace(/^https?:\/\//, ''))}</span>
+                <button type="button" class="c-copy" data-act="copylink" aria-label="Copy your invite link"><span class="cc-a">${IC.link}</span><span class="cc-b">${IC.check}</span></button></p>
+              <p class="c-card-label">What they'll see</p>
+              <div class="c-preview">${avatar(ME)}<span><b>${esc(ME.name)} invited you to Ocean</b><small>Tap to add · code ${c.slice(0, 3)}·${c.slice(3)}</small></span></div>
+              <span class="c-fliphint" aria-hidden="true">${IC.flip}</span>
+            </div>
+          </div>
         </div>
         <div class="c-or"><span>or add theirs</span></div>
-        <div class="c-code" role="group" aria-label="Their six-character code">
-          ${Array.from({ length: 6 }, (_, i) => `<input inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="1" aria-label="Character ${i + 1}" data-i="${i}">`).join('')}
+        <div class="c-found" aria-hidden="true"></div>
+        <div class="c-code six" role="group" aria-label="Their six-character code">
+          ${Array.from({ length: 6 }, (_, i) => `<span class="c-box"><i class="c-water" aria-hidden="true"></i><input inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="1" enterkeyhint="go" aria-label="Character ${i + 1} of 6" data-i="${i}"></span>`).join('')}
+          <svg class="c-link6" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M4 10 Q 16 2 28 10 T 52 10 T 76 10 T 100 10 T 124 10 T 148 10 T 172 10 T 196 10 T 220 10 T 244 10 T 268 10 T 296 10"/></svg>
         </div>
-        <p class="c-codehint" aria-live="polite">Type the six characters your friend sent you.</p>
+        <p class="c-codehint" role="status" aria-live="polite">Type the six characters your friend sent you.</p>
+        <div class="c-lanewrap">${this.data.requests.length ? this._laneHTML() : ''}</div>
+        ${near.length ? `<section class="c-near" aria-label="Nearby on the ocean"><p class="c-sec">Nearby on the ocean</p>
+          <div class="c-nearrow">${near.map(p => `<div class="c-np" data-id="${esc(p.id)}">${avatar(p)}<b>${esc(p.name)}</b><small>${p.km < 1 ? '< 1' : Math.round(p.km).toLocaleString()} km</small>
+            <button type="button" class="c-npadd" data-act="nearadd" data-id="${esc(p.id)}" aria-label="Add ${esc(p.name)}">Add</button></div>`).join('')}</div></section>` : ''}
         <div class="c-grow"></div>
         <button type="button" class="c-primary lime" data-act="scan">${IC.scan}<span>Scan their code</span></button>
+        <button type="button" class="c-primary c-invite" data-act="invite">${IC.contacts}<span>Invite from contacts</span></button>
+        <p class="c-invnote">They'll get a message with your link — it opens Ocean with your code already filled in.</p>
         <button type="button" class="c-link" data-act="home">Go to my space →</button>
       </div>`;
   }
+
+  get handle() { return '@' + ME.name.toLowerCase().replace(/[^a-z0-9]/g, '') + '.sea'; }
+
+  /** Requests to you, the highlighted one (from the bell) first. */
+  _incoming(hl) {
+    const list = (this.data.incoming || []).map(r => ({ ...r, p: OTHERS.find(o => o.id === r.id) || this.friends.find(f => f.id === r.id) })).filter(r => r.p && !this.friends.some(f => f.id === r.id));
+    if (hl) list.sort((a, b) => (b.id === hl) - (a.id === hl));
+    return list;
+  }
+  _reqCard(r, k, hl) {
+    const p = r.p, mut = (r.mutual || []).map(id => this.friends.find(f => f.id === id)).filter(Boolean);
+    return `<div class="c-rq${r.id === hl ? ' hl' : ''}" data-rq="${esc(r.id)}" style="--k:${k}" ${k ? 'aria-hidden="true"' : ''}>
+      <i class="c-rqwave" aria-hidden="true"></i>
+      <div class="c-rqtop">${avatar(p)}<span class="c-mid"><span class="c-name">${esc(p.name)}</span><span class="c-line">${esc(p.city || '')} · ${ago(r.at)}</span></span></div>
+      <p class="c-rqvia">${esc(VIA[r.via] || '')}</p>
+      ${mut.length ? `<p class="c-rqmut"><span class="c-stack">${mut.slice(0, 3).map(m => avatar(m, 'sm')).join('')}</span>${mut.length === 1 ? `Friends with ${esc(mut[0].name)}` : `${mut.length} friends in common: ${mut.map(m => esc(m.name)).join(', ')}`}</p>` : '<p class="c-rqmut">No friends in common yet</p>'}
+      <div class="c-rqbtns"><button type="button" class="c-rqno" data-act="decline" data-id="${esc(r.id)}">Decline</button><button type="button" class="c-rqyes" data-act="accept" data-id="${esc(r.id)}">Accept</button></div>
+      <span class="c-rqswipe" aria-hidden="true">Swipe → accept · ← decline</span>
+    </div>`;
+  }
+
+  /** People near you on the map who aren't friends (or asked) yet. */
+  _nearby() {
+    const asked = new Set([...this.data.requests.map(r => r.id), ...(this.data.incoming || []).map(r => r.id)]);
+    return OTHERS.filter(p => !asked.has(p.id) && !this.friends.some(f => f.id === p.id) && p.lat != null)
+      .map(p => ({ ...p, km: km(ME, p) })).sort((a, b) => a.km - b.km).slice(0, 8);
+  }
+
+  /** Requests you sent: each a little bottle bobbing in the Waiting lane (swipe one for Cancel / Resend). */
+  _laneHTML() {
+    const R = this.data.requests;
+    return `<section class="c-wait" aria-label="Waiting for them to accept"><p class="c-sec">Waiting <b>${R.length}</b></p>
+      ${R.map(r => `<div class="c-wrow" data-req="${esc(this._rkey(r))}">
+        <div class="c-wacts"><button type="button" data-act="resend" data-req="${esc(this._rkey(r))}">Resend</button><button type="button" class="no" data-act="cancelreq" data-req="${esc(this._rkey(r))}">Cancel</button></div>
+        <div class="c-wfront" tabindex="0" aria-label="${esc(r.name)}, request sent ${ago(r.at)} ago. Swipe left for cancel or resend">
+          <span class="c-wbottle">${IC.bottleIc}</span>
+          <span class="c-mid"><span class="c-name">${esc(r.name)}</span><span class="c-line">sent ${ago(r.at)} ago${r.via ? ' · ' + (r.via === 'map' ? 'from the map' : 'by code') : ''} · opens when they accept</span></span>
+          <i class="c-wpulse" aria-hidden="true"></i>
+        </div></div>`).join('')}</section>`;
+  }
+  _rkey(r) { return r.key || r.id || r.code || r.name; }
 
   _thread(id) {
     const f = this.friends.find(x => x.id === id), g = this.data.groups.find(x => x.id === id);
@@ -797,7 +875,7 @@ export class Chats {
     const sub = f ? (f.city || '') + (f.online ? ' · on the ocean now' : '') : `You, ${who.map(p => p.name).join(', ')}`;
     const msgs = this.data.messages[id] || [];
     // a friend's thread starts with the letters you've swapped (demo): paper planes, and a bottle from Kenji
-    const letters = f ? [
+    const letters = f?.isNew ? [{ sys: true, text: `You and ${esc(name)} are friends now 🎉`, at: f.since || Date.now() }] : f ? [
       ...(f.lastLetter ? [{ from: f.id, letter: true, kind: f.id === 'kenji' ? 'bottle' : 'plane', text: f.lastLetter, at: Date.now() - (f.lastWrote || 1) * DAY - 3 * 3600000 }] : []),
       { from: 'me', letter: true, kind: 'plane', text: 'A letter on the waves', at: Date.now() - (f.lastWrote || 1) * DAY },
     ] : [{ sys: true, text: `${esc(name)} was created`, at: g?.at || Date.now() }];
@@ -827,6 +905,7 @@ export class Chats {
         <button type="button" class="c-round" data-act="back" aria-label="Back">${IC.back}</button>
         ${f ? `<button type="button" class="c-round" data-act="write" data-id="${f.id}" aria-label="Write a letter to ${esc(f.name)}">${IC.planeIc}</button>` : ''}
       </div>
+      ${f?.isNew && !msgs.length ? `<button type="button" class="c-sayhi" data-act="sayhi" data-id="${esc(f.id)}">Say hi 👋</button>` : ''}
       <form class="c-compose" data-thread="${esc(id)}">
         <input class="c-input" name="t" type="text" maxlength="500" placeholder="Message${f ? '' : ' the group'}…" autocomplete="off" aria-label="Message">
         <button type="submit" class="c-send" aria-label="Send">${IC.send}</button>
@@ -856,9 +935,15 @@ export class Chats {
     return `
       <div class="c-scan">
         <video playsinline muted></video><canvas hidden></canvas>
-        <div class="c-scan-frame"><i></i></div>
-        <p class="c-scan-msg" aria-live="polite">Point the camera at your friend's code</p>
+        <div class="c-port" aria-hidden="true"><i class="c-port-sweep"></i><i class="c-port-ring"></i>${Array.from({ length: 12 }, (_, k) => `<b style="--a:${k * 30}deg"></b>`).join('')}</div>
+        <p class="c-scan-msg" aria-live="polite">Point the porthole at your friend's code</p>
+        <p class="c-zoom" hidden>1×</p>
         <button type="button" class="c-round light" data-act="back" aria-label="Close the scanner">${IC.close}</button>
+        <div class="c-scanbar">
+          <button type="button" class="c-round light" data-act="torch" aria-label="Torch" aria-pressed="false" hidden>${IC.torch}</button>
+          <button type="button" class="c-pill c-upload" data-act="upload">${IC.image}<span>Upload a screenshot</span></button>
+        </div>
+        <input type="file" accept="image/*" hidden>
       </div>`;
   }
 
@@ -899,8 +984,20 @@ export class Chats {
     else if (act === 'letter') this._popButton(a, () => { this.close(); this.onLetter?.(); });
     else if (act === 'group') this.go('group');
     else if (act === 'scan') this.go('scan');
-    else if (act === 'copy') this._copy();
-    else if (act === 'share') this._share();
+    else if (act === 'copy') this._copy(a, this.code, 'Code copied');
+    else if (act === 'copylink') this._copy(a, this.inviteUrl, 'Link copied');
+    else if (act === 'copyname') this._copy(a, this.handle, 'Name copied');
+    else if (act === 'share') this._share(a);
+    else if (act === 'invite') this._share();
+    else if (act === 'bright') this._brighten();
+    else if (act === 'flip') this._flip();
+    else if (act === 'accept' || act === 'decline') this._answer(a.dataset.id, act === 'accept');
+    else if (act === 'nearadd') this._nearAdd(a);
+    else if (act === 'cancelreq') this._cancelReq(a.dataset.req);
+    else if (act === 'resend') this._resend(a.dataset.req);
+    else if (act === 'sayhi') { const id = a.dataset.id; (this.data.messages[id] ||= []).push({ from: 'me', text: 'Hi 👋', at: Date.now() }); this._save(); this._render(null); }
+    else if (act === 'torch') this._torch(a);
+    else if (act === 'upload') this.el.querySelector('.c-scan input[type=file]')?.click();
     else if (act === 'create') this._createGroup();
     else if (act === 'write') { const id = a.dataset.id; this.close(); this.onWrite?.(id); }
   }
@@ -973,63 +1070,334 @@ export class Chats {
     this.el.appendChild(t); setTimeout(() => t.remove(), 2200);
   }
 
-  async _copy() {
-    try { await navigator.clipboard.writeText(this.code); this._toast('Code copied'); }
-    catch { this._toast(`Your code: ${this.code}`); }
+  /** Copy: a shine wipes across, the icon turns into a tick, a "Copied" bubble floats up and pops. */
+  async _copy(btn, text, msg) {
+    let ok = true;
+    try { await navigator.clipboard.writeText(text); } catch { ok = false; }
+    if (!ok) { this._toast(text); return; }
+    try { navigator.vibrate?.(6); } catch {}
+    this.audio?.plop?.(1);
+    const shine = btn?.closest('.c-mycode, .c-linkrow') || btn;
+    shine?.classList.remove('shine'); void shine?.offsetWidth; shine?.classList.add('shine');
+    btn?.classList.add('done'); setTimeout(() => btn?.classList.remove('done'), 1500);
+    if (!btn || this.reduce) { this._toast(msg); return; }
+    const r = btn.getBoundingClientRect(), b = document.createElement('span');
+    b.className = 'c-copied'; b.textContent = 'Copied'; b.setAttribute('role', 'status');
+    b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = r.top + 'px';
+    this.el.appendChild(b); setTimeout(() => b.remove(), 1300);
   }
 
-  async _share() {
+  /** Share: the icon folds into a little paper plane that flies off, then the share sheet. */
+  async _share(btn) {
+    if (btn && !this.reduce) {
+      const ic = btn.querySelector('.c-shic');
+      if (ic) { ic.innerHTML = IC.planeIc; btn.classList.remove('flying'); void btn.offsetWidth; btn.classList.add('flying'); }
+      await new Promise(r => setTimeout(r, 480));
+      setTimeout(() => { if (ic) ic.innerHTML = IC.share; btn.classList.remove('flying'); }, 300);
+    }
     const text = `Add me on Ocean — my code is ${this.code.slice(0, 3)}·${this.code.slice(3)}`;
     if (navigator.share) { try { await navigator.share({ title: 'Ocean', text, url: this.inviteUrl }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(`${text}\n${this.inviteUrl}`); this._toast('Invite link copied'); } catch { this._toast(this.inviteUrl); }
   }
 
+  /** Tap the QR: it fills the width on white so it scans easily; tap again to put it back. */
+  _brighten() {
+    const cv = this.el.querySelector('.c-qr canvas'); if (!cv) return;
+    const o = document.createElement('div'); o.className = 'c-bright'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Your QR code, big');
+    o.innerHTML = `<div class="c-bright-card"><img alt="Your invite QR code" src="${cv.toDataURL()}"><span class="c-qr-logo">${IC.wave}</span></div><p>Hold steady — let them scan it</p><small>Tap anywhere to close</small>`;
+    o.addEventListener('click', e => { e.stopPropagation(); o.classList.add('out'); setTimeout(() => o.remove(), this.reduce ? 0 : 220); });
+    this.el.appendChild(o);
+    try { navigator.vibrate?.(5); } catch {}
+  }
+
+  /** Tap the card: it flips over to show your link and what they'll see. */
+  _flip() {
+    const f = this.el.querySelector('.c-flip'); if (!f) return;
+    const on = !f.classList.contains('flipped'); f.classList.toggle('flipped', on);
+    f.querySelector('.front').setAttribute('aria-hidden', String(on)); f.querySelector('.back').setAttribute('aria-hidden', String(!on));
+    this.audio?.crease?.(1);
+  }
+
+  /** Your QR stamps itself onto the card like a ripple: squares appear from the middle outward, the
+   *  wave logo lands in the centre last, and the card then floats (rocks gently). */
   async _drawQR() {
     const cv = this.el.querySelector('.c-qr canvas'); if (!cv) return;
     const qr = QRCode.create(this.inviteUrl, { errorCorrectionLevel: 'H' });   // H: the logo in the middle doesn't hurt it
     const n = qr.modules.size, data = qr.modules.data, q = 2, cell = cv.width / (n + q * 2);
     const g = cv.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#121a0c';
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
     const finder = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
-      if (!data[r * n + c] || finder(r, c)) continue;
-      g.fillRect((c + q) * cell, (r + q) * cell, cell + 0.4, cell + 0.4);
-    }
-    for (const [r, c] of [[0, 0], [0, n - 7], [n - 7, 0]]) {             // rounded finder squares
-      const x = (c + q) * cell, y = (r + q) * cell, s = 7 * cell;
-      g.beginPath(); g.roundRect(x, y, s, s, cell * 1.6); g.roundRect(x + cell, y + cell, s - 2 * cell, s - 2 * cell, cell); g.fill('evenodd');
+    const mid = (n - 1) / 2, holeS = cell * Math.round(n * 0.26), hx = (cv.width - holeS) / 2;
+    const items = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (data[r * n + c] && !finder(r, c)) items.push({ d: Math.hypot(r - mid, c - mid), r, c });
+    for (const [r, c] of [[0, 0], [0, n - 7], [n - 7, 0]]) items.push({ d: Math.hypot(r + 3 - mid, c + 3 - mid), r, c, f: true });
+    items.sort((a, b) => a.d - b.d);
+    const drawOne = it => {
+      g.fillStyle = '#121a0c';
+      if (!it.f) { g.fillRect((it.c + q) * cell, (it.r + q) * cell, cell + 0.4, cell + 0.4); return; }
+      const x = (it.c + q) * cell, y = (it.r + q) * cell, S = 7 * cell;              // rounded finder squares
+      g.beginPath(); g.roundRect(x, y, S, S, cell * 1.6); g.roundRect(x + cell, y + cell, S - 2 * cell, S - 2 * cell, cell); g.fill('evenodd');
       g.beginPath(); g.roundRect(x + 2 * cell, y + 2 * cell, 3 * cell, 3 * cell, cell * 0.8); g.fill();
-    }
-    const holeS = cell * Math.round(n * 0.26), hx = (cv.width - holeS) / 2;
-    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(hx, hx, holeS, holeS, cell * 2); g.fill();
+    };
+    const hole = () => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(hx, hx, holeS, holeS, cell * 2); g.fill(); };
+    const card = this.el.querySelector('.c-flip'), logo = this.el.querySelector('.c-qr-logo');
     this._wireCode();
+    if (this.reduce) { items.forEach(drawOne); hole(); card?.classList.add('stamped'); return; }
+    logo?.classList.add('waiting');
+    const t0 = performance.now(), dur = 700, maxD = items.at(-1).d;
+    let k = 0;
+    const step = now => {
+      if (!cv.isConnected) return;
+      const reach = Math.min(1, (now - t0) / dur) * maxD;
+      while (k < items.length && items[k].d <= reach) drawOne(items[k++]);
+      hole();
+      if (k < items.length) requestAnimationFrame(step);
+      else { logo?.classList.remove('waiting'); logo?.classList.add('land'); card?.classList.add('stamped'); }
+    };
+    setTimeout(() => requestAnimationFrame(step), 260);                // (after the card has risen)
   }
 
+  /** Their code: six boxes that fill with a little water as you type; the next one glows. Paste a code
+   *  or an invite link and all six fill in a quick ripple. Tap anywhere on the row to type. */
   _wireCode() {
-    const boxes = [...this.el.querySelectorAll('.c-code input')];
+    const wrap = this.el.querySelector('.c-code.six'); if (!wrap) return;
+    const boxes = [...wrap.querySelectorAll('input')];
     const value = () => boxes.map(b => b.value).join('');
-    const check = () => { boxes.forEach(b => b.classList.toggle('filled', !!b.value)); const v = value(); if (v.length === 6) this._submitCode(v); };
+    const sync = () => {
+      const k = boxes.findIndex(b => !b.value);
+      boxes.forEach((b, i) => { const s = b.parentNode; s.classList.toggle('filled', !!b.value); s.classList.toggle('next', i === k); s.classList.toggle('odd', LOOKALIKE.test(b.value)); s.classList.remove('sink'); });
+      wrap.classList.remove('bad');
+    };
+    const check = () => { sync(); const v = value(); if (v.length === 6) this._checkCode(v); };
+    const fill = (str, from = 0) => {                                  // a paste: a quick left-to-right ripple
+      const ch = [...str].slice(0, 6 - from);
+      ch.forEach((c, j) => setTimeout(() => {
+        const b = boxes[from + j]; b.value = c; b.parentNode.classList.remove('drop'); void b.offsetWidth; b.parentNode.classList.add('drop'); this.audio?.plop?.(j % 3); sync();
+        if (j === ch.length - 1) { (boxes[Math.min(5, from + ch.length)]).focus({ preventScroll: true }); check(); }
+      }, this.reduce ? 0 : j * 60));
+    };
+    const fromText = t => { const m = /[?&]invite=([A-Za-z0-9]{6})/.exec(t || ''); return this._clean(m ? m[1] : t); };
+    this._fillCode = v => { boxes.forEach(b => { b.value = ''; }); sync(); fill(v, 0); };
     boxes.forEach((b, i) => {
       b.addEventListener('input', () => {
         const v = this._clean(b.value);
-        if (v.length > 1) { [...v].forEach((ch, k) => { if (boxes[i + k]) boxes[i + k].value = ch; }); boxes[Math.min(5, i + v.length)].focus(); }
-        else { b.value = v; if (v && boxes[i + 1]) boxes[i + 1].focus(); }
+        if (v.length > 1) { b.value = ''; fill(v, i); return; }          // (autofill / a fast paste)
+        b.value = v;
+        if (v) { this.audio?.plop?.(i % 3); try { navigator.vibrate?.(3); } catch {} if (boxes[i + 1]) boxes[i + 1].focus({ preventScroll: true }); }
         check();
       });
-      b.addEventListener('keydown', e => { if (e.key === 'Backspace' && !b.value && boxes[i - 1]) { boxes[i - 1].value = ''; boxes[i - 1].focus(); check(); } });
-      b.addEventListener('paste', e => { const v = this._clean(e.clipboardData?.getData('text')); if (v) { e.preventDefault(); [...v].forEach((ch, k) => { if (boxes[k]) boxes[k].value = ch; }); boxes[Math.min(5, v.length)].focus(); check(); } });
+      b.addEventListener('keydown', e => { if (e.key === 'Backspace' && !b.value && boxes[i - 1]) { boxes[i - 1].value = ''; boxes[i - 1].focus(); sync(); } });
+      b.addEventListener('paste', e => { const v = fromText(e.clipboardData?.getData('text')); if (v) { e.preventDefault(); fill(v, 0); } });
     });
+    // a big hit area: tapping anywhere on the row types into the next empty box
+    wrap.addEventListener('pointerdown', e => { if (e.target.tagName === 'INPUT') return; e.preventDefault(); (boxes.find(b => !b.value) || boxes[5]).focus(); });
+    sync();
   }
 
-  _submitCode(code) {
+  /** All six in: the boxes link up with a wave while it checks. Right → their bubble rises above the
+   *  boxes; wrong → the boxes wobble, the wrong characters sink, and the hint says why. */
+  _checkCode(code, how = 'code') {
+    const wrap = this.el.querySelector('.c-code.six'), hint = this.el.querySelector('.c-codehint');
+    const say = (msg, kind) => { if (!hint) { this._toast(msg); return; } hint.textContent = msg; hint.className = 'c-codehint ' + (kind || ''); hint.setAttribute('role', kind === 'bad' ? 'alert' : 'status'); };
+    if (!wrap) {                                                        // (not on the page: just send it)
+      if (code === this.code || LOOKALIKE.test(code) || this.data.requests.some(r => r.code === code)) { this._toast(code === this.code ? "That's your own code" : "That code didn't work"); return; }
+      this._sendRequest(this._personFor(code), code, 'code'); this._toast('Request sent!'); return;
+    }
+    if (this._checking) return; this._checking = true;
+    wrap.classList.add('checking'); say('Checking…');
+    setTimeout(() => {
+      this._checking = false; wrap.classList.remove('checking');
+      const boxes = [...wrap.querySelectorAll('.c-box')];
+      const odd = [...code].map((c, i) => LOOKALIKE.test(c) ? i : -1).filter(i => i >= 0);
+      let err = null, sink = [];
+      if (code === this.code) { err = "That's your own code — send it to a friend instead."; sink = [0, 1, 2, 3, 4, 5]; }
+      else if (odd.length) { err = `Ocean codes never use O, 0, I, 1 or L — check character ${odd.map(i => i + 1).join(' and ')}.`; sink = odd; }
+      else if (this.data.requests.some(r => r.code === code)) { err = "You've already asked them — they're in Waiting below."; sink = [0, 1, 2, 3, 4, 5]; }
+      else if (this.friends.some(f => f.code === code)) { err = "You're already friends."; sink = [0, 1, 2, 3, 4, 5]; }
+      if (err) {
+        wrap.classList.remove('bad'); void wrap.offsetWidth; wrap.classList.add('bad');
+        sink.forEach(i => boxes[i].classList.add('sink'));
+        say(err, 'bad'); try { navigator.vibrate?.([20, 40, 20]); } catch {}
+        return;
+      }
+      const p = this._personFor(code);
+      this.audio?.ready?.(); try { navigator.vibrate?.(12); } catch {}
+      say(`Found ${p.name} in ${p.city}!`, 'ok');
+      const f = this.el.querySelector('.c-found');
+      f.innerHTML = `${avatar(p)}<b>${esc(p.name)}</b>`; f.classList.remove('up'); void f.offsetWidth; f.classList.add('up');
+      setTimeout(() => this._sendRequest(p, code, how, f), this.reduce ? 200 : 900);
+    }, this.reduce ? 100 : 650);
+  }
+
+  /** (demo) Who a code belongs to: always the same person for the same code. */
+  _personFor(code) {
+    const h = [...code].reduce((a, c) => a + c.charCodeAt(0) * 7, 0), [name, city, color] = CODE_PEOPLE[h % CODE_PEOPLE.length];
+    return { id: 'c-' + code.toLowerCase(), name, city, color, initials: name.slice(0, 2).toUpperCase(), code };
+  }
+
+  /** (kept for the invite link) */
+  _submitCode(code) { if (this.stack.at(-1)?.page === 'add' && this._fillCode) this._fillCode(code); else this._checkCode(code); }
+
+  /** Send a request: it rolls into a little bottle that bobs down into the Waiting lane. */
+  _sendRequest(p, code, via, fromEl) {
+    if (this.data.requests.some(r => r.id === p.id)) return;
+    const r = { key: p.id, id: p.id, name: p.name, code, via, at: Date.now(), color: p.color, initials: p.initials, city: p.city, person: p };
+    this.data.requests.unshift(r); this._save();
+    const start = fromEl?.getBoundingClientRect();
+    this._refreshLane();
+    const row = this.el.querySelector(`.c-wrow[data-req="${CSS.escape(r.key)}"]`);
+    if (row && start && !this.reduce) {                                  // the bottle flies from where it started into its row
+      const end = row.querySelector('.c-wbottle').getBoundingClientRect(), b = document.createElement('span');
+      b.className = 'c-flybottle'; b.innerHTML = IC.bottleIc;
+      b.style.left = (start.left + start.width / 2) + 'px'; b.style.top = (start.top + start.height / 2) + 'px';
+      b.style.setProperty('--tx', (end.left + end.width / 2 - start.left - start.width / 2).toFixed(0) + 'px');
+      b.style.setProperty('--ty', (end.top + end.height / 2 - start.top - start.height / 2).toFixed(0) + 'px');
+      row.classList.add('arriving'); this.el.appendChild(b);
+      setTimeout(() => { b.remove(); row.classList.remove('arriving'); row.classList.add('landed'); }, 900);
+      row.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    }
+    this.audio?.plop?.(4);
     const hint = this.el.querySelector('.c-codehint');
-    const say = (msg, kind) => { if (hint) { hint.textContent = msg; hint.className = 'c-codehint ' + kind; } else this._toast(msg); };
-    if (code === this.code) { say("That's your own code — send it to a friend instead.", 'bad'); return; }
-    if (this.data.requests.some(r => r.code === code)) { say('You already asked them — waiting for them to accept.', 'bad'); return; }
-    this.data.requests.push({ name: `${code.slice(0, 3)}·${code.slice(3)}`, code, at: Date.now() });
-    this._save();
-    say('Request sent! The chat opens when they accept.', 'ok');
-    setTimeout(() => { if (this.isOpen && this.stack.at(-1)?.page === 'add') { this.stack = [{ page: 'list' }]; this._render(false); } }, 1500);
+    if (hint && via !== 'map') { hint.textContent = `Request sent to ${p.name}! The chat opens when they accept.`; hint.className = 'c-codehint ok'; }
+    if (via !== 'map') setTimeout(() => { const w = this.el.querySelector('.c-code.six'); if (w) { w.querySelectorAll('input').forEach(i => { i.value = ''; }); w.querySelectorAll('.c-box').forEach(x => x.classList.remove('filled', 'drop')); w.querySelector('.c-box')?.classList.add('next'); } this.el.querySelector('.c-found')?.classList.remove('up'); }, 600);
+    this.onRequested?.(p, via);
+    // (demo) they accept a little later
+    clearTimeout(this._acceptT?.[r.key]); (this._acceptT ||= {})[r.key] = setTimeout(() => this._theyAccepted(r.key), via === 'map' ? 20000 : 12000);
+  }
+
+  /** From the map's Add friend (or the Nearby strip). */
+  request(p, via = 'map', fromEl) { this._sendRequest({ id: p.id, name: p.name, city: p.city, color: p.color, initials: p.initials, photo: p.photo, online: p.online, tz: p.tz, lat: p.lat, lon: p.lon }, '', via, fromEl); }
+
+  _refreshLane() {
+    const w = this.el.querySelector('.c-lanewrap');
+    if (w) w.innerHTML = this.data.requests.length ? this._laneHTML() : '';
+    else if (this.stack.at(-1)?.page === 'all') { this._render(null); return; }
+    this._wireLane();
+  }
+
+  _cancelReq(key) {
+    const row = this.el.querySelector(`.c-wrow[data-req="${CSS.escape(key)}"]`);
+    clearTimeout(this._acceptT?.[key]);
+    const done = () => { this.data.requests = this.data.requests.filter(r => this._rkey(r) !== key); this._save(); this._refreshLane(); };
+    if (row && !this.reduce) { row.classList.add('sinking'); setTimeout(done, 380); } else done();
+    try { navigator.vibrate?.(8); } catch {}
+  }
+  _resend(key) {
+    const r = this.data.requests.find(x => this._rkey(x) === key); if (!r) return;
+    r.at = Date.now(); this._save(); this._refreshLane();
+    const row = this.el.querySelector(`.c-wrow[data-req="${CSS.escape(key)}"]`); row?.classList.add('nudged');
+    this._toast(`Nudged ${r.name} again`); this.audio?.plop?.(2);
+  }
+
+  /** (demo) Someone you asked said yes: their bottle uncorks with a fizz of bubbles, their circle joins
+   *  your friends row with a splash, and (if you're here) their chat opens with "Say hi 👋" ready. */
+  _theyAccepted(key) {
+    const r = this.data.requests.find(x => this._rkey(x) === key); if (!r) return;
+    const base = r.person || OTHERS.find(o => o.id === r.id) || { id: r.id || 'c-' + (r.code || r.name).toLowerCase(), name: r.name, color: r.color, initials: r.initials, city: r.city };
+    const p = { ...base, isNew: true, since: Date.now(), code: r.code || undefined };
+    const row = this.el.querySelector(`.c-wrow[data-req="${CSS.escape(key)}"]`), here = this.isOpen && !!row;
+    const finish = () => {
+      this.data.requests = this.data.requests.filter(x => this._rkey(x) !== key); this._save();
+      this._befriend(p, 'accepted');
+      if (here && ['add', 'all'].includes(this.stack.at(-1)?.page)) this.go('thread', p.id); else if (this.isOpen) this._refreshLane();
+    };
+    this.audio?.cork?.();
+    if (row && !this.reduce) { row.classList.add('uncork'); this._fizz(row.querySelector('.c-wbottle')); try { navigator.vibrate?.([10, 40, 20]); } catch {} setTimeout(finish, 1100); }
+    else finish();
+  }
+
+  /** A burst of little bubbles out of an element (an uncorked bottle, an accepted card). */
+  _fizz(el, n = 14) {
+    if (!el || this.reduce) return;
+    const r = el.getBoundingClientRect();
+    for (let k = 0; k < n; k++) {
+      const d = document.createElement('i'); d.className = 'c-fizz';
+      d.style.left = (r.left + r.width / 2) + 'px'; d.style.top = (r.top + r.height * 0.2) + 'px';
+      d.style.setProperty('--dx', ((Math.random() - 0.5) * 120).toFixed(0) + 'px'); d.style.setProperty('--dy', (-50 - Math.random() * 90).toFixed(0) + 'px');
+      d.style.setProperty('--s', (4 + Math.random() * 9).toFixed(0) + 'px'); d.style.animationDelay = (Math.random() * 0.2).toFixed(2) + 's';
+      d.style.background = ['#9fe6d6', '#ffd36b', '#f2b8c6', '#a9d6f0', '#fff'][k % 5];
+      this.el.appendChild(d); setTimeout(() => d.remove(), 1200);
+    }
+  }
+
+  /** Friends now: kept on this device, into the chats and the letter's row (the app does the row). */
+  _befriend(p, how) {
+    if (this.friends.some(f => f.id === p.id)) return;
+    addFriend({ ...p, isNew: true, since: p.since || Date.now() });
+    this.data.incoming = (this.data.incoming || []).filter(x => x.id !== p.id); this._save();
+    this.onFriendAdded?.(this.friends.find(f => f.id === p.id) || p, how);
+  }
+
+  /** A request to you: accept (a green wave, then a splash into your row) or decline (it sinks away). */
+  _answer(id, yes) {
+    const card = this.el.querySelector(`.c-rq[data-rq="${CSS.escape(id)}"]`);
+    const r = (this.data.incoming || []).find(x => x.id === id); if (!r) return;
+    const p = OTHERS.find(o => o.id === id);
+    const done = () => {
+      if (yes && p) this._befriend({ ...p, since: Date.now() }, 'accepted-by-me');
+      else { this.data.incoming = this.data.incoming.filter(x => x.id !== id); this._save(); }
+      if (yes && p) { this.go('thread', p.id); return; }
+      this._render(null);
+    };
+    try { navigator.vibrate?.(yes ? [10, 40, 18] : 8); } catch {}
+    if (yes) { this.audio?.cork?.(); this._fizz(card); } else this.audio?.plop?.(0);
+    if (card && !this.reduce) { card.classList.add(yes ? 'yes' : 'no'); setTimeout(done, yes ? 650 : 450); } else done();
+  }
+
+  /** Nearby on the ocean: Add → "Sent ✓" with a little wake behind it. */
+  _nearAdd(btn) {
+    const p = OTHERS.find(o => o.id === btn.dataset.id); if (!p) return;
+    btn.textContent = 'Sent ✓'; btn.disabled = true; btn.classList.add('sent');
+    this.request(p, 'map', btn);
+  }
+
+  /** Swipe gestures on this page: request cards (right accept / left decline), the flip card, and
+   *  the bell's highlighted request scrolled into view. */
+  _wireAdd(arg) {
+    const top = () => this.el.querySelector('.c-rq');
+    let d = null;
+    const sc = this.el.querySelector('.c-scroll.add'); if (!sc) return;
+    sc.addEventListener('pointerdown', e => {
+      const c = e.target.closest('.c-rq'); if (!c || c !== top() || e.target.closest('button')) return;
+      d = { id: e.pointerId, x: e.clientX, y: e.clientY, c, moved: false };
+    });
+    sc.addEventListener('pointermove', e => {
+      if (!d || e.pointerId !== d.id) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (!d.moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) { d.moved = true; d.c.setPointerCapture?.(e.pointerId); d.c.style.transition = 'none'; }
+      if (d.moved) { d.c.style.transform = `translateX(${dx}px) rotate(${dx / 22}deg)`; d.c.style.setProperty('--sw', Math.max(-1, Math.min(1, dx / 120)).toFixed(2)); }
+    });
+    const up = e => {
+      if (!d || e.pointerId !== d.id) return;
+      const dx = e.clientX - d.x, c = d.c, moved = d.moved; d = null;
+      c.style.transition = ''; c.style.transform = ''; c.style.removeProperty('--sw');
+      if (moved && Math.abs(dx) > 100) this._answer(c.dataset.rq, dx > 0);
+    };
+    sc.addEventListener('pointerup', up); sc.addEventListener('pointercancel', up);
+    if (arg?.highlight) setTimeout(() => this.el.querySelector('.c-rq.hl')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 400);
+  }
+
+  /** Waiting lane: swipe a row left to show Cancel / Resend. */
+  _wireLane() {
+    for (const f of this.el.querySelectorAll('.c-wfront')) {
+      if (f._wired) continue; f._wired = true;
+      let d = null;
+      f.addEventListener('pointerdown', e => { d = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: f._open ? -150 : 0, moved: false }; });
+      f.addEventListener('pointermove', e => {
+        if (!d || e.pointerId !== d.id) return;
+        const dx = e.clientX - d.x;
+        if (!d.moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - d.y)) { d.moved = true; f.setPointerCapture?.(e.pointerId); f.style.transition = 'none'; }
+        if (d.moved) f.style.transform = `translateX(${Math.max(-170, Math.min(0, d.x0 + dx))}px)`;
+      });
+      const up = e => {
+        if (!d || e.pointerId !== d.id) return;
+        const dx = e.clientX - d.x, moved = d.moved, x = d.x0 + dx; d = null; f.style.transition = '';
+        if (!moved) { if (f._open) { f._open = false; f.style.transform = ''; } return; }
+        f._open = x < -60; f.style.transform = f._open ? 'translateX(-150px)' : '';
+      };
+      f.addEventListener('pointerup', up); f.addEventListener('pointercancel', up);
+      f.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'Enter') { f._open = !f._open; f.style.transform = f._open ? 'translateX(-150px)' : ''; } });
+    }
   }
 
   _createGroup() {
@@ -1042,37 +1410,94 @@ export class Chats {
     this._render(true);
   }
 
-  // --- camera scanner (BarcodeDetector where there is one; jsQR otherwise, e.g. iPhone) --------
+  // --- camera scanner: a porthole (BarcodeDetector where there is one; jsQR otherwise, e.g. iPhone) ---
   async _startScan() {
-    const video = this.el.querySelector('.c-scan video'), msg = this.el.querySelector('.c-scan-msg');
-    if (!navigator.mediaDevices?.getUserMedia) { msg.textContent = 'No camera here — type their code instead.'; return; }
+    const root = this.el.querySelector('.c-scan'), video = root.querySelector('video'), msg = root.querySelector('.c-scan-msg');
+    const file = root.querySelector('input[type=file]');
+    file.addEventListener('change', () => { const f = file.files?.[0]; file.value = ''; if (f) this._scanImage(f); });
+    this._zoom = 1; this._bindPinch(root);
+    if (!navigator.mediaDevices?.getUserMedia) { msg.textContent = 'No camera here — upload a screenshot of their code, or type it.'; root.classList.add('nocam'); return; }
     try {
       this._stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-    } catch { msg.textContent = 'Camera permission was not given — type their code instead.'; return; }
+    } catch { msg.textContent = 'Camera permission was not given — upload a screenshot of their code instead.'; root.classList.add('nocam'); return; }
     if (this.stack.at(-1)?.page !== 'scan') { this._stopScan(); return; }
     video.srcObject = this._stream; await video.play().catch(() => {});
+    const track = this._stream.getVideoTracks()[0], caps = track.getCapabilities?.() || {};
+    this._zoomCaps = caps.zoom || null;
+    root.querySelector('[data-act=torch]').hidden = !caps.torch;
     const det = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
     const jsQR = det ? null : (await import('jsqr')).default;
-    const cv = this.el.querySelector('.c-scan canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+    const cv = root.querySelector('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
     const tick = async () => {
       if (!this._stream) return;
       let text = null;
-      if (video.readyState >= 2) {
-        if (det) { try { text = (await det.detect(video))[0]?.rawValue || null; } catch {} }
-        else {
-          const w = 360, h = Math.round(w * video.videoHeight / video.videoWidth) || 360;
-          cv.width = w; cv.height = h; g.drawImage(video, 0, 0, w, h);
-          text = jsQR(g.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' })?.data || null;
-        }
+      if (video.readyState >= 2 && video.videoWidth) {
+        // look at the middle of the picture (smaller when zoomed in without a camera zoom)
+        const z = this._zoomCaps ? 1 : this._zoom, vw = video.videoWidth, vh = video.videoHeight, cw = vw / z, ch = vh / z;
+        const w = 420, h = Math.round(w * ch / cw);
+        cv.width = w; cv.height = h; g.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, w, h);
+        if (det) { try { text = (await det.detect(cv))[0]?.rawValue || null; } catch {} }
+        else text = jsQR(g.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' })?.data || null;
       }
-      if (text) {
-        const m = /[?&]invite=([A-Za-z0-9]{6})/.exec(text), code = this._clean(m ? m[1] : text);
-        if (code.length === 6) { this._stopScan(); this.stack.pop(); this._render(false); this._submitCode(code); return; }
-        msg.textContent = "That isn't an Ocean code";
-      }
-      this._scanT = setTimeout(tick, 180);
+      if (text && this._foundText(text)) return;
+      if (text) msg.textContent = "That isn't an Ocean code";
+      this._scanT = setTimeout(tick, this.saver ? 300 : 180);
     };
     tick();
+  }
+
+  /** A code in the picture: the porthole snaps on with a ring, two buzzes, and back to the page, where
+   *  their bubble rises and the request bottles off. Returns false if it isn't an Ocean code. */
+  _foundText(text) {
+    const m = /[?&]invite=([A-Za-z0-9]{6})/.exec(text), code = this._clean(m ? m[1] : text);
+    if (code.length !== 6) return false;
+    this._stopScan();
+    const root = this.el.querySelector('.c-scan');
+    root?.classList.add('found'); root.querySelector('.c-scan-msg').textContent = 'Got it!';
+    try { navigator.vibrate?.([12, 40, 12]); } catch {}
+    this.audio?.ready?.();
+    setTimeout(() => { if (this.stack.at(-1)?.page !== 'scan') return; this.stack.pop(); this._render(false); setTimeout(() => this._submitCode(code), this.reduce ? 0 : 450); }, this.reduce ? 0 : 650);
+    return true;
+  }
+
+  /** Upload a screenshot of their code (no camera, or it's on your phone already). */
+  async _scanImage(f) {
+    const msg = this.el.querySelector('.c-scan-msg');
+    if (msg) msg.textContent = 'Looking for a code…';
+    const img = new Image(); img.src = URL.createObjectURL(f);
+    try { await img.decode(); } catch { if (msg) msg.textContent = "Couldn't open that picture"; return; }
+    const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+    let text = null;
+    if ('BarcodeDetector' in window) { try { text = (await new window.BarcodeDetector({ formats: ['qr_code'] }).detect(c))[0]?.rawValue || null; } catch {} }
+    if (!text) { const jsQR = (await import('jsqr')).default; text = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data || null; }
+    if (!(text && this._foundText(text)) && msg) msg.textContent = text ? "That isn't an Ocean code" : "Couldn't find a code in that picture";
+  }
+
+  async _torch(btn) {
+    const t = this._stream?.getVideoTracks()[0]; if (!t) return;
+    const on = btn.getAttribute('aria-pressed') !== 'true';
+    try { await t.applyConstraints({ advanced: [{ torch: on }] }); btn.setAttribute('aria-pressed', String(on)); btn.classList.toggle('on', on); } catch {}
+  }
+
+  /** Pinch in the porthole to zoom (the camera's own zoom where it has one). */
+  _bindPinch(root) {
+    const pts = new Map(); let d0 = 0, z0 = 1, hideT = 0;
+    const label = root.querySelector('.c-zoom'), video = root.querySelector('video');
+    const apply = z => {
+      this._zoom = z = Math.max(1, Math.min(4, z));
+      const zc = this._zoomCaps, t = this._stream?.getVideoTracks()[0];
+      if (zc && t) t.applyConstraints({ advanced: [{ zoom: Math.min(zc.max, Math.max(zc.min, zc.min + (z - 1) / 3 * (zc.max - zc.min))) }] }).catch(() => {});
+      else video.style.transform = `scale(${z})`;
+      label.hidden = false; label.textContent = z.toFixed(1).replace('.0', '') + '×';
+      clearTimeout(hideT); hideT = setTimeout(() => { label.hidden = true; }, 1200);
+    };
+    root.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; pts.set(e.pointerId, e); if (pts.size === 2) { const [a, b] = [...pts.values()]; d0 = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); z0 = this._zoom; } });
+    root.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e); if (pts.size === 2 && d0) { const [a, b] = [...pts.values()]; apply(z0 * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / d0); } });
+    const end = e => { pts.delete(e.pointerId); if (pts.size < 2) d0 = 0; };
+    root.addEventListener('pointerup', end); root.addEventListener('pointercancel', end);
+    root.addEventListener('wheel', e => { e.preventDefault(); apply(this._zoom * (e.deltaY < 0 ? 1.1 : 0.9)); }, { passive: false });
   }
 
   _stopScan() {
