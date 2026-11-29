@@ -44,6 +44,7 @@ const IC = {
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-.9-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.4" fill="currentColor"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.4" fill="currentColor"/></svg>',
+  anchor: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.6" r="2.1" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 6.7V21M7.5 10h9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M4 13.5c.4 4.2 3.8 7.5 8 7.5s7.6-3.3 8-7.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M2.6 15.4L4 13.2l2.1 1.6M21.4 15.4L20 13.2l-2.1 1.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   buoy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h8l-1.5-9h-5z" fill="#ff8f70" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.2 14.5h5.6" stroke="#fff" stroke-width="2"/><path d="M12 11V4M12 4l4 2-4 2" fill="#ffd36b" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   zz: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13 4h5l-5 6h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   shellIc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5L3.6 9.4A9.6 9.6 0 0 1 12 3.5a9.6 9.6 0 0 1 8.4 5.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 20.5V3.6M12 20.5L7.4 4.6M12 20.5l4.6-15.9M12 20.5L4.4 7.4M12 20.5l7.6-13.1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
@@ -705,16 +706,16 @@ export class Chats {
       <div class="c-bay" aria-hidden="true"><div class="cb-img"></div><div class="cb-caus a"></div><div class="cb-caus b"></div>
         ${[[22, 0, 46, 0], [62, 1, 58, -21], [40, 2, 52, -38]].map(([x, k, d, dl]) => `<div class="cb-t" style="left:${x}%;--d:${d}s;--dl:${dl}s"><img class="sh" src="/sea/turtle${k}.png" alt=""><img src="/sea/turtle${k}.png" alt=""></div>`).join('')}</div>
       <header class="c-top">
-        <button type="button" class="c-round" data-act="back" aria-label="Back">${IC.back}</button>
         <h1>All chats</h1>
-        ${req.length ? `<button type="button" class="c-waitpill" data-act="waitall" aria-label="${req.length} waiting for them to accept">${conchIcon()}<span>${req.length} waiting</span><i aria-hidden="true">›</i></button>` : ''}
+        ${req.length ? `<button type="button" class="c-waitpill" data-act="waitall" aria-label="${req.length} waiting for them to accept">${IC.anchor}<span>${req.length} waiting</span><i aria-hidden="true">›</i></button>` : ''}
       </header>
       <div class="c-scroll c-allsc">
         <label class="c-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L20 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
           <input type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off" value="${esc(this._allQuery || '')}"></label>
         <div class="c-chips" role="tablist" aria-label="Show">${chip('all', 'All')}${chip('unread', 'Unread')}${chip('letters', 'Letters')}${chip('groups', 'Groups')}${chip('locked', 'Locked')}</div>
         <div class="c-list">${this._allRows(true)}</div>
-      </div>`;
+      </div>
+      <button type="button" class="c-sq c-sqback" data-act="back" aria-label="Back">${IC.back}</button>`;
   }
 
   /** The rows for the current filter and search (pinned first). */
@@ -734,7 +735,7 @@ export class Chats {
       const line = c.locked ? '<span class="c-lockline">' + IC.lock + 'Locked — tap to open</span>'
         : c.unread && !(this.data.messages[c.id] || []).length ? `<span class="c-lic">${Array.from({ length: Math.min(3, c.unread) }, () => `<i>${kindIc}</i>`).join('')}</span><b>${c.unread} ${c.unread > 1 ? 'letters' : 'letter'}</b> for you`
         : !(this.data.messages[c.id] || []).length && c.kind === 'friend' ? `<span class="c-lic out"><i>${kindIc}</i></span>You threw a letter` : esc(c.line);
-      const av = c.kind === 'group' ? `<span class="c-stack">${c.who.slice(0, 2).map(p => avatar(p, 'sm')).join('')}</span>` : `<span class="c-avw">${avatar(f)}${f.online ? `<i class="c-boat" aria-hidden="true">${IC.boat}</i>` : ''}</span>`;
+      const av = c.kind === 'group' ? `<span class="c-stack">${c.who.slice(0, 2).map(p => avatar(p, 'sm')).join('')}</span>` : `<span class="c-avw">${avatar(f)}${f.online ? `<i class="c-online" aria-hidden="true"></i>` : ''}</span>`;
       const label = `${c.name}${c.unread ? `, ${c.unread} unread` : ''}${f?.online ? ', on the ocean now' : ''}${c.locked ? ', locked' : ''}${c.pinned ? ', pinned' : ''}${c.muted ? ', muted' : ''}`;
       return `<div class="c-srow${arrive ? ' arrive' : ''}" data-row="${c.id}" style="--i:${i}">
         <div class="c-sacts" aria-hidden="true">
