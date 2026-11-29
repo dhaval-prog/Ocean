@@ -2519,3 +2519,6 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .chats .af-rqs > *, .chats .af-rq .af-nm { min-width: 0; }
 .chats .af-rq { gap: 10px; } .chats .af-ok { padding: 10px 14px; }
 .chats .af .c-codehint, .chats .af .c-codehint.ok, .chats .af .c-codehint.bad { background: none; box-shadow: none; animation: none; }
+/* the thread header: keep clear of the status bar / notch (beats the old sheet-mode header rules) */
+.chats.page-thread .th-hd.c-thead { padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px; background: rgba(251, 252, 252, 0.86); backdrop-filter: blur(20px); border-bottom: 1px solid rgba(16, 35, 47, 0.06); }
+.chats.page-thread .th-msgs { top: calc(58px + env(safe-area-inset-top, 0px)); }
