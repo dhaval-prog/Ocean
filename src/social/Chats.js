@@ -44,6 +44,8 @@ const IC = {
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-.9-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.4" fill="currentColor"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.4" fill="currentColor"/></svg>',
+  shellIc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5L3.6 9.4A9.6 9.6 0 0 1 12 3.5a9.6 9.6 0 0 1 8.4 5.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 20.5V3.6M12 20.5L7.4 4.6M12 20.5l4.6-15.9M12 20.5L4.4 7.4M12 20.5l7.6-13.1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
+  starIc: '<svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0 -44 L10 -14 L42 -14 L16 6 L26 38 L0 18 L-26 38 L-16 6 L-42 -14 L-10 -14 Z" fill="#f7a991" stroke="#e2735a" stroke-width="5" stroke-linejoin="round"/><circle r="4" fill="#fff" opacity=".7"/><circle cx="0" cy="-24" r="3" fill="#fff" opacity=".7"/><circle cx="22" cy="-7" r="3" fill="#fff" opacity=".7"/><circle cx="-22" cy="-7" r="3" fill="#fff" opacity=".7"/><circle cx="14" cy="20" r="3" fill="#fff" opacity=".7"/><circle cx="-14" cy="20" r="3" fill="#fff" opacity=".7"/></svg>',
   flip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2M20 4v4h-4M4 20v-4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   link: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   torch: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 13h6l-1 9 8-11h-6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
@@ -232,9 +234,11 @@ export class Chats {
     const cur = this.stack.at(-1), prev = this.stack.at(-2);
     // a chat opened from its bubble shrinks back into that spot and turns into its (now small) bubble again
     if (cur?.page === 'thread' && prev?.page === 'list' && this._origin?.id === cur.arg && !this.reduce) { this._shrinkBack(); return; }
-    if (this.stack.at(-1)?.page === 'scan') this._stopScan();
+    const fromScan = this.stack.at(-1)?.page === 'scan';
+    if (fromScan) this._stopScan();
     if (this.stack.length <= 1) { this.close(); return; }
     this.stack.pop();
+    if (fromScan && this.stack.at(-1)?.page === 'add') { this._surface(); return; }
     this._render(false);
   }
 
@@ -790,14 +794,17 @@ export class Chats {
   }
 
   _add(arg) {
+    if (this._calm == null) { let v = null; try { v = localStorage.getItem('ocean.calm'); } catch {} this._calm = v == null ? this.reduce : v === '1'; }
     const c = this.code, inc = this._incoming(arg?.highlight), near = this._nearby();
     return `
       <div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
-      <div class="c-scroll pad add">
+      ${this.reduce || arg?.surface ? '' : `<div class="c-tidein" aria-hidden="true"><div class="c-tidewall"><svg viewBox="0 0 390 60" preserveAspectRatio="none"><path d="M0 30 Q 48 0 97 30 T 195 30 T 292 30 T 390 30 V60 H0 Z"/></svg><i></i></div></div>`}
+      <div class="c-scroll pad add${this._calm ? ' calm' : ''}">
         <div class="c-bar"><button type="button" class="c-round" data-act="back" aria-label="Back">${IC.back}</button>
-          <button type="button" class="c-pill c-sharepill" data-act="share"><span class="c-shic">${IC.share}</span><span>Share</span></button></div>
+          <span class="c-barright"><button type="button" class="c-round c-calmbtn" data-act="calm" aria-pressed="${!!this._calm}" aria-label="Calm mode: hide the shells and coral">${IC.shellIc}</button>
+          <button type="button" class="c-pill c-sharepill" data-act="share"><span class="c-shic">${IC.share}</span><span>Share</span></button></span></div>
         <h1 class="c-title">Add a friend</h1>
-        <p class="c-sub">Let them scan your code, or type in the six characters they send you.</p>
+        <p class="c-sub">Share your code or add theirs.</p>
         ${inc.length ? `<section class="c-inreq" aria-label="Friend requests"><p class="c-sec">Wants to be friends <b>${inc.length}</b></p>
           <div class="c-reqstack">${inc.map((r, k) => this._reqCard(r, k, arg?.highlight)).join('')}</div></section>` : ''}
         <div class="c-flip" data-act="flip">
@@ -805,10 +812,11 @@ export class Chats {
           <svg class="c-carddeco" viewBox="0 0 340 420" preserveAspectRatio="xMidYMin meet" aria-hidden="true">${ART_DEFS}${star(-8, 96, 0.5, -20, '#7fc0e8', '#3d7fc4', '#e3f4ff')}${spiral(334, 22, 0.4, 30, '#fde8ef', '#f2a7bf', '#d86b90')}${scallop(-2, 330, 0.36, -30, '#fff1dc', '#f2b06e', '#cf8440')}${star(340, 250, 0.3, 14, '#f7a991', '#e2735a', '#fff0ea')}</svg>
           <div class="c-flipin">
             <div class="c-card front">
-              <button type="button" class="c-qr" data-act="bright" aria-label="Show your QR code bigger for scanning"><canvas width="240" height="240" aria-label="Your invite QR code"></canvas><span class="c-qr-logo pearl"><svg viewBox="-20 -20 40 40" aria-hidden="true">${ART_DEFS}${pearl(15)}</svg></span><i class="c-qr-sweep"></i></button>
+              <div class="c-qr" data-act="bright" role="button" tabindex="0" aria-label="Show your QR code bigger for scanning"><canvas width="240" height="240" aria-label="Your invite QR code"></canvas><i class="c-qr-sweep"></i>
+                <button type="button" class="c-qr-logo pearl" data-act="copy" aria-label="Copy your code"><svg viewBox="-20 -20 40 40" aria-hidden="true">${ART_DEFS}${pearl(15)}</svg></button></div>
               <p class="c-card-label">Your invite code</p>
-              <p class="c-mycode"><span>${c.slice(0, 3)}</span><i>·</i><span>${c.slice(3)}</span>
-                <button type="button" class="c-copy" data-act="copy" aria-label="Copy your code"><span class="cc-a">${IC.copy}</span><span class="cc-b">${IC.check}</span></button></p>
+              <p class="c-mycode"><span>${c.slice(0, 3)}</span><i>·</i><span>${c.slice(3)}</span></p>
+              <p class="c-pearlhint">Tap the pearl to copy</p>
               <button type="button" class="c-handle" data-act="copyname" aria-label="Copy your Ocean name ${esc(this.handle)}">${esc(this.handle)}</button>
               <span class="c-fliphint" aria-hidden="true">${IC.flip}</span>
             </div>
@@ -817,7 +825,7 @@ export class Chats {
               <p class="c-linkrow"><span class="c-linktxt">${esc(this.inviteUrl.replace(/^https?:\/\//, ''))}</span>
                 <button type="button" class="c-copy" data-act="copylink" aria-label="Copy your invite link"><span class="cc-a">${IC.link}</span><span class="cc-b">${IC.check}</span></button></p>
               <p class="c-card-label">What they'll see</p>
-              <div class="c-preview">${avatar(ME)}<span><b>${esc(ME.name)} invited you to Ocean</b><small>Tap to add · code ${c.slice(0, 3)}·${c.slice(3)}</small></span></div>
+              <div class="c-preview"><span class="c-pvbottle">${IC.bottleIc}</span><span><b>${esc(ME.name)} sent you a message in a bottle</b><small>Tap to add · code ${c.slice(0, 3)}·${c.slice(3)}</small></span></div>
               <span class="c-fliphint" aria-hidden="true">${IC.flip}</span>
             </div>
           </div>
@@ -825,14 +833,13 @@ export class Chats {
         <div class="c-or"><span>or add theirs</span></div>
         <div class="c-found" aria-hidden="true"></div>
         <div class="c-code six" role="group" aria-label="Their six-character code">
-          ${Array.from({ length: 6 }, (_, i) => `<span class="c-box"><i class="c-water" aria-hidden="true"></i><input inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="1" enterkeyhint="go" aria-label="Character ${i + 1} of 6" data-i="${i}"></span>`).join('')}
+          ${Array.from({ length: 6 }, (_, i) => `<span class="c-box" style="--i:${i}"><i class="c-water" aria-hidden="true"></i><input inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="1" enterkeyhint="go" aria-label="Character ${i + 1} of 6" data-i="${i}"></span>`).join('')}
           <svg class="c-link6" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M4 10 Q 16 2 28 10 T 52 10 T 76 10 T 100 10 T 124 10 T 148 10 T 172 10 T 196 10 T 220 10 T 244 10 T 268 10 T 296 10"/></svg>
         </div>
         <p class="c-codehint" role="status" aria-live="polite">Type the six characters your friend sent you.</p>
         <div class="c-lanewrap">${this.data.requests.length ? this._laneHTML() : ''}</div>
-        ${near.length ? `<section class="c-near" aria-label="Nearby on the ocean"><p class="c-sec">Nearby on the ocean</p>
-          <div class="c-nearrow">${near.map(p => `<div class="c-np" data-id="${esc(p.id)}">${avatar(p)}<b>${esc(p.name)}</b><small>${p.km < 1 ? '< 1' : Math.round(p.km).toLocaleString()} km</small>
-            <button type="button" class="c-npadd" data-act="nearadd" data-id="${esc(p.id)}" aria-label="Add ${esc(p.name)}">Add</button></div>`).join('')}</div></section>` : ''}
+        ${near.length ? `<section class="c-near" aria-label="Nearby on the ocean"><p class="c-sec">Nearby on the ocean <small>tap to add</small></p>
+          <div class="c-pool">${this._poolHTML(near)}</div></section>` : ''}
         <div class="c-grow"></div>
         <button type="button" class="c-primary lime" data-act="scan">${IC.scan}<span>Scan their code</span></button>
         <button type="button" class="c-primary c-invite" data-act="invite">${IC.contacts}<span>Invite from contacts</span></button>
@@ -840,6 +847,18 @@ export class Chats {
         <button type="button" class="c-link" data-act="home">Go to my space →</button>
         <div class="c-floor" aria-hidden="true">${TIDE_FLOOR()}</div>
       </div>`;
+  }
+
+  /** Nearby people as little bubbles bobbing in the tide pool — closer ones bigger. */
+  _poolHTML(near) {
+    const spots = [[18, 30], [62, 18], [40, 64], [82, 56], [10, 78], [70, 86], [30, 10], [90, 22]];
+    const max = Math.max(...near.map(p => p.km)), min = Math.min(...near.map(p => p.km));
+    return near.map((p, i) => {
+      const k = max === min ? 1 : 1 - (Math.log(p.km + 1) - Math.log(min + 1)) / (Math.log(max + 1) - Math.log(min + 1));
+      const sz = Math.round(44 + 26 * k), [x, y] = spots[i % spots.length];
+      return `<button type="button" class="c-pb" data-act="nearadd" data-id="${esc(p.id)}" style="left:${x}%;top:${y}%;--sz:${sz}px;--bd:${(3 + (i * 0.7) % 2.5).toFixed(2)}s;--bdl:-${(i * 0.9).toFixed(1)}s" aria-label="Add ${esc(p.name)}, ${p.km < 1 ? 'under 1' : Math.round(p.km)} km away">
+        ${avatar(p)}<b>${esc(p.name)}</b><small>${p.km < 1 ? '< 1' : Math.round(p.km).toLocaleString()} km</small><i class="c-pbsent">Sent ✓</i></button>`;
+    }).join('');
   }
 
   get handle() { return '@' + ME.name.toLowerCase().replace(/[^a-z0-9]/g, '') + '.sea'; }
@@ -853,7 +872,8 @@ export class Chats {
   _reqCard(r, k, hl) {
     const p = r.p, mut = (r.mutual || []).map(id => this.friends.find(f => f.id === id)).filter(Boolean);
     return `<div class="c-rq${r.id === hl ? ' hl' : ''}" data-rq="${esc(r.id)}" style="--k:${k}" ${k ? 'aria-hidden="true"' : ''}>
-      <i class="c-rqwave" aria-hidden="true"></i>
+      <i class="c-rqwave" aria-hidden="true"></i><i class="c-rqtide" aria-hidden="true"></i>
+      <svg class="c-rqshell" viewBox="-50 -50 100 100" aria-hidden="true">${ART_DEFS}${scallop(0, 0, 0.95, 0, '#fde0e7', '#ee86a6', '#d65f86')}</svg>
       <div class="c-rqtop">${avatar(p)}<span class="c-mid"><span class="c-name">${esc(p.name)}</span><span class="c-line">${esc(p.city || '')} · ${ago(r.at)}</span></span></div>
       <p class="c-rqvia">${esc(VIA[r.via] || '')}</p>
       ${mut.length ? `<p class="c-rqmut"><span class="c-stack">${mut.slice(0, 3).map(m => avatar(m, 'sm')).join('')}</span>${mut.length === 1 ? `Friends with ${esc(mut[0].name)}` : `${mut.length} friends in common: ${mut.map(m => esc(m.name)).join(', ')}`}</p>` : '<p class="c-rqmut">No friends in common yet</p>'}
@@ -873,7 +893,7 @@ export class Chats {
   _laneHTML() {
     const R = this.data.requests;
     return `<section class="c-wait" aria-label="Waiting for them to accept"><p class="c-sec">Waiting <b>${R.length}</b></p>
-      ${R.map(r => `<div class="c-wrow" data-req="${esc(this._rkey(r))}">
+      ${R.map(r => `<div class="c-wrow" data-req="${esc(this._rkey(r))}" style="--rk:${(-((this._rkey(r).length * 0.37) % 2.8)).toFixed(2)}s">
         <div class="c-wacts"><button type="button" data-act="resend" data-req="${esc(this._rkey(r))}">Resend</button><button type="button" class="no" data-act="cancelreq" data-req="${esc(this._rkey(r))}">Cancel</button></div>
         <div class="c-wfront" tabindex="0" aria-label="${esc(r.name)}, request sent ${ago(r.at) === 'now' ? 'just now' : ago(r.at) + ' ago'}. Swipe left for cancel or resend">
           <span class="c-wbottle">${conchIcon()}</span>
@@ -996,6 +1016,8 @@ export class Chats {
   _click(e) {
     const lt = e.target.closest('[data-letter]');
     if (lt) { this._showLetter(+lt.dataset.letter); return; }
+    const sa = e.target.closest('.c-carddeco .sa-item, .c-floor .sa-item');
+    if (sa) { this._wiggle(sa); return; }                               // a shell / starfish: it wiggles (just for fun)
     const a = e.target.closest('[data-act]'), chat = e.target.closest('[data-chat]'), bub = e.target.closest('.c-bub');
     if (bub) {                                                          // a bubble bursts, and its screen grows out of it
       const page = chat ? 'thread' : bub.dataset.act;
@@ -1028,7 +1050,8 @@ export class Chats {
     else if (act === 'boat') this._popButton(a, () => { this.close(); this.onBoat?.(); });
     else if (act === 'letter') this._popButton(a, () => { this.close(); this.onLetter?.(); });
     else if (act === 'group') this.go('group');
-    else if (act === 'scan') this.go('scan');
+    else if (act === 'scan') this._dive();
+    else if (act === 'calm') this._toggleCalm(a);
     else if (act === 'copy') this._copy(a, this.code, 'Code copied');
     else if (act === 'copylink') this._copy(a, this.inviteUrl, 'Link copied');
     else if (act === 'copyname') this._copy(a, this.handle, 'Name copied');
@@ -1120,6 +1143,37 @@ export class Chats {
     this.el.appendChild(t); setTimeout(() => t.remove(), 2200);
   }
 
+  /** Tap a shell or a starfish: it wiggles, with a soft clack. */
+  _wiggle(g) {
+    if (this.reduce) return;
+    g.classList.remove('wig'); void g.getBBox?.(); requestAnimationFrame(() => g.classList.add('wig'));
+    setTimeout(() => g.classList.remove('wig'), 700);
+    this.audio?.plop?.(Math.floor(Math.random() * 3)); try { navigator.vibrate?.(4); } catch {}
+  }
+
+  /** Calm mode: hide the shells and coral (remembered; on by default with reduced motion). */
+  _toggleCalm(btn) {
+    this._calm = !this._calm; try { localStorage.setItem('ocean.calm', this._calm ? '1' : '0'); } catch {}
+    this.el.querySelector('.c-scroll.add')?.classList.toggle('calm', this._calm); this.el.classList.toggle('calm', this._calm);
+    btn.setAttribute('aria-pressed', String(this._calm));
+    this._toast(this._calm ? 'Calm mode — shells tucked away' : 'Shells are back');
+  }
+
+  /** Scan their code: the page sinks under the water (blurs, goes deep blue) and the mask fades in. */
+  _dive() {
+    if (this.reduce || this.stack.at(-1)?.page !== 'add') { this.go('scan'); return; }
+    this.el.classList.add('diving'); this.audio?.whoosh?.();
+    setTimeout(() => { this.el.classList.remove('diving'); this.stack.push({ page: 'scan' }); this._render(null); this.el.classList.add('mask-in'); setTimeout(() => this.el.classList.remove('mask-in'), 600); }, 340);
+  }
+  /** Out of the scanner: back up to the surface (the page un-blurs from deep blue). */
+  _surface() {
+    this.stack.at(-1).arg = { ...(this.stack.at(-1).arg || {}), surface: true };
+    this._render(null);
+    this.stack.at(-1).arg = { ...this.stack.at(-1).arg, surface: false };
+    if (this.reduce) return;
+    this.el.classList.add('surfacing'); setTimeout(() => this.el.classList.remove('surfacing'), 650);
+  }
+
   /** Copy: a shine wipes across, the icon turns into a tick, a "Copied" bubble floats up and pops. */
   async _copy(btn, text, msg) {
     let ok = true;
@@ -1127,7 +1181,7 @@ export class Chats {
     if (!ok) { this._toast(text); return; }
     try { navigator.vibrate?.(6); } catch {}
     this.audio?.plop?.(1);
-    const shine = btn?.closest('.c-mycode, .c-linkrow') || btn;
+    const shine = btn?.closest('.c-mycode, .c-linkrow') || (btn?.classList.contains('pearl') ? this.el.querySelector('.c-mycode') : btn);
     shine?.classList.remove('shine'); void shine?.offsetWidth; shine?.classList.add('shine');
     btn?.classList.add('done'); setTimeout(() => btn?.classList.remove('done'), 1500);
     if (!btn || this.reduce) { this._toast(msg); return; }
@@ -1141,7 +1195,7 @@ export class Chats {
   async _share(btn) {
     if (btn && !this.reduce) {
       const ic = btn.querySelector('.c-shic');
-      if (ic) { ic.innerHTML = IC.planeIc; btn.classList.remove('flying'); void btn.offsetWidth; btn.classList.add('flying'); }
+      if (ic) { ic.innerHTML = IC.bottleIc; btn.classList.remove('flying'); void btn.offsetWidth; btn.classList.add('flying'); }
       await new Promise(r => setTimeout(r, 480));
       setTimeout(() => { if (ic) ic.innerHTML = IC.share; btn.classList.remove('flying'); }, 300);
     }
@@ -1162,11 +1216,19 @@ export class Chats {
 
   /** Tap the card: it flips over to show your link and what they'll see. */
   _flip() {
-    const f = this.el.querySelector('.c-flip'); if (!f) return;
-    const on = !f.classList.contains('flipped'); f.classList.toggle('flipped', on);
-    f.querySelector('.front').setAttribute('aria-hidden', String(on)); f.querySelector('.back').setAttribute('aria-hidden', String(!on));
+    const f = this.el.querySelector('.c-flip'); if (!f || this._flipping) return;
+    const on = !f.classList.contains('flipped'), lid = f.querySelector('.c-lid');
+    const turn = () => {
+      f.classList.toggle('flipped', on);
+      f.querySelector('.front').setAttribute('aria-hidden', String(on)); f.querySelector('.back').setAttribute('aria-hidden', String(!on));
+    };
     this.audio?.crease?.(1);
+    if (this.reduce || !lid) { turn(); return; }
+    this._flipping = true; lid.classList.remove('shut'); void lid.getBBox?.(); lid.classList.add('shut');   // the lid closes over it…
+    setTimeout(turn, 260);                                                // …it turns over inside…
+    setTimeout(() => { lid.classList.remove('shut'); this._flipping = false; }, 820);   // …and opens again
   }
+
 
   /** Your QR stamps itself onto the card like a ripple: squares appear from the middle outward, the
    *  wave logo lands in the centre last, and the card then floats (rocks gently). */
@@ -1202,9 +1264,9 @@ export class Chats {
       while (k < items.length && items[k].d <= reach) drawOne(items[k++]);
       hole();
       if (k < items.length) requestAnimationFrame(step);
-      else { logo?.classList.remove('waiting'); logo?.classList.add('land'); card?.classList.add('stamped'); }
+      else { logo?.classList.remove('waiting'); logo?.classList.add('land'); card?.classList.add('stamped'); setTimeout(() => this.audio?.plop?.(3), 120); }
     };
-    setTimeout(() => requestAnimationFrame(step), 260);                // (after the card has risen)
+    setTimeout(() => requestAnimationFrame(step), this.el.querySelector('.c-tidein') ? 700 : 260);   // (after the tide's gone out and the card has risen)
   }
 
   /** Their code: six boxes that fill with a little water as you type; the next one glows. Paste a code
@@ -1239,6 +1301,14 @@ export class Chats {
       b.addEventListener('keydown', e => { if (e.key === 'Backspace' && !b.value && boxes[i - 1]) { boxes[i - 1].value = ''; boxes[i - 1].focus(); sync(); } });
       b.addEventListener('paste', e => { const v = fromText(e.clipboardData?.getData('text')); if (v) { e.preventDefault(); fill(v, 0); } });
     });
+    // typing: keep the boxes and the hint just above the keyboard, and let the shells fade back
+    const sc = this.el.querySelector('.c-scroll.add'), hint = this.el.querySelector('.c-codehint');
+    wrap.addEventListener('focusin', () => {
+      sc?.classList.add('typing');
+      const fit = () => hint?.scrollIntoView({ block: 'end', behavior: this.reduce ? 'auto' : 'smooth' });
+      setTimeout(fit, 300); window.visualViewport?.addEventListener('resize', fit, { once: true });
+    });
+    wrap.addEventListener('focusout', () => setTimeout(() => { if (!wrap.contains(document.activeElement)) sc?.classList.remove('typing'); }, 50));
     // a big hit area: tapping anywhere on the row types into the next empty box
     wrap.addEventListener('pointerdown', e => { if (e.target.tagName === 'INPUT') return; e.preventDefault(); (boxes.find(b => !b.value) || boxes[5]).focus(); });
     sync();
@@ -1266,7 +1336,8 @@ export class Chats {
       else if (this.friends.some(f => f.code === code)) { err = "You're already friends."; sink = [0, 1, 2, 3, 4, 5]; }
       if (err) {
         wrap.classList.remove('bad'); void wrap.offsetWidth; wrap.classList.add('bad');
-        sink.forEach(i => boxes[i].classList.add('sink'));
+        sink.forEach(i => boxes[i].classList.add('sink'));                // the water drains out of them, with a gurgle
+        [0, 120, 260].forEach((t, k) => setTimeout(() => this.audio?.plop?.(k), t));
         say(err, 'bad'); try { navigator.vibrate?.([20, 40, 20]); } catch {}
         return;
       }
@@ -1275,6 +1346,7 @@ export class Chats {
       say(`Found ${p.name} in ${p.city}!`, 'ok');
       const f = this.el.querySelector('.c-found');
       f.innerHTML = `${avatar(p)}<b>${esc(p.name)}</b>`; f.classList.remove('up'); void f.offsetWidth; f.classList.add('up');
+      this._fizz(wrap, 10);                                               // up out of the water, with a splash
       setTimeout(() => this._sendRequest(p, code, how, f), this.reduce ? 200 : 900);
     }, this.reduce ? 100 : 650);
   }
@@ -1325,6 +1397,19 @@ export class Chats {
     this._wireLane();
   }
 
+  /** Held a waiting conch: the sea in your ear, and how long ago with a Nudge. */
+  _conchTip(row) {
+    if (!row) return;
+    const key = row.dataset.req, r = this.data.requests.find(x => this._rkey(x) === key); if (!r) return;
+    this.el.querySelector('.c-wtip')?.remove();
+    const t = document.createElement('div'); t.className = 'c-wtip'; t.setAttribute('role', 'status');
+    t.innerHTML = `<span>${ago(r.at) === 'now' ? 'Sent just now' : `Sent ${ago(r.at)} ago`} · nudge?</span><button type="button" data-act="resend" data-req="${esc(key)}">Nudge</button>`;
+    row.appendChild(t); row.classList.add('held');
+    this.audio?.whoosh?.(); try { navigator.vibrate?.(8); } catch {}
+    const off = e => { if (e && t.contains(e.target)) return; t.remove(); row.classList.remove('held'); removeEventListener('pointerdown', off, true); };
+    setTimeout(() => addEventListener('pointerdown', off, true), 0); setTimeout(off, 4000);
+  }
+
   _cancelReq(key) {
     const row = this.el.querySelector(`.c-wrow[data-req="${CSS.escape(key)}"]`);
     clearTimeout(this._acceptT?.[key]);
@@ -1352,7 +1437,15 @@ export class Chats {
       if (here && ['add', 'all'].includes(this.stack.at(-1)?.page)) this.go('thread', p.id); else if (this.isOpen) this._refreshLane();
     };
     this.audio?.cork?.();
-    if (row && !this.reduce) { row.classList.add('uncork'); this._fizz(row.querySelector('.c-wbottle')); try { navigator.vibrate?.([10, 40, 20]); } catch {} setTimeout(finish, 1100); }
+    if (row && !this.reduce) {
+      row.classList.add('uncork'); this._fizz(row.querySelector('.c-wbottle')); try { navigator.vibrate?.([10, 40, 20]); } catch {}
+      const c = row.querySelector('.c-wbottle').getBoundingClientRect(), s = document.createElement('span');
+      s.className = 'c-crawl'; s.innerHTML = `${IC.starIc}${avatar(p, 'sm')}`;
+      s.style.left = (c.left + c.width / 2) + 'px'; s.style.top = (c.top + c.height / 2) + 'px';
+      s.style.setProperty('--tx', (innerWidth / 2 - c.left - c.width / 2).toFixed(0) + 'px'); s.style.setProperty('--ty', (40 - c.top).toFixed(0) + 'px');
+      setTimeout(() => this.el.appendChild(s), 350); setTimeout(() => s.remove(), 2100);
+      setTimeout(finish, 1900);
+    }
     else finish();
   }
 
@@ -1396,8 +1489,9 @@ export class Chats {
 
   /** Nearby on the ocean: Add → "Sent ✓" with a little wake behind it. */
   _nearAdd(btn) {
-    const p = OTHERS.find(o => o.id === btn.dataset.id); if (!p) return;
-    btn.textContent = 'Sent ✓'; btn.disabled = true; btn.classList.add('sent');
+    const p = OTHERS.find(o => o.id === btn.dataset.id); if (!p || btn.disabled) return;
+    if (btn.classList.contains('c-pb')) { btn.classList.add('sent'); btn.disabled = true; btn.setAttribute('aria-label', `Request sent to ${p.name}`); }
+    else { btn.textContent = 'Sent ✓'; btn.disabled = true; btn.classList.add('sent'); }
     this.request(p, 'map', btn);
   }
 
@@ -1425,6 +1519,8 @@ export class Chats {
     };
     sc.addEventListener('pointerup', up); sc.addEventListener('pointercancel', up);
     if (arg?.highlight) setTimeout(() => this.el.querySelector('.c-rq.hl')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 400);
+    this.el.querySelector('.c-qr')?.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('c-qr')) { e.preventDefault(); this._brighten(); } });
+    if (this._calm) this.el.classList.add('calm');
   }
 
   /** Waiting lane: swipe a row left to show Cancel / Resend. */
@@ -1447,6 +1543,11 @@ export class Chats {
       };
       f.addEventListener('pointerup', up); f.addEventListener('pointercancel', up);
       f.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'Enter') { f._open = !f._open; f.style.transform = f._open ? 'translateX(-150px)' : ''; } });
+      // hold the conch: hear the sea, and a little "sent … · nudge?" bubble
+      const conchEl = f.querySelector('.c-wbottle'); let holdT = 0;
+      conchEl?.addEventListener('pointerdown', () => { clearTimeout(holdT); holdT = setTimeout(() => this._conchTip(f.closest('.c-wrow')), 480); });
+      const cancel = () => clearTimeout(holdT);
+      conchEl?.addEventListener('pointerup', cancel); conchEl?.addEventListener('pointerleave', cancel); f.addEventListener('pointermove', e => { if (d?.moved) cancel(); });
     }
   }
 
@@ -1592,10 +1693,13 @@ export class Chats {
       n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop');
       this._scanResume(true); return;
     }
-    this._stopScan(); this.stack.pop(); this._render(false);
-    const ghost = document.createElement('i'); ghost.style.cssText = `position:fixed;left:${av.left}px;top:${av.top}px;width:${av.width}px;height:${av.height}px`;
+    this._stopScan(); this.stack.pop(); this._surface();
+    const ghost = document.createElement('i'); ghost.style.cssText = `position:fixed;left:${innerWidth / 2 - 28}px;top:-60px;width:56px;height:56px`;
     this.el.appendChild(ghost);
-    setTimeout(() => { this._sendRequest(p, S.code, 'code', ghost, avatar(p)); ghost.remove(); }, this.reduce ? 0 : 380);
+    setTimeout(() => {
+      this._sendRequest(p, S.code, 'code', ghost, avatar(p)); ghost.remove();
+      setTimeout(() => this._fizz(this.el.querySelector(`.c-wrow[data-req="${CSS.escape(p.id)}"] .c-wbottle`), 12), 900);   // splash
+    }, this.reduce ? 0 : 520);
   }
 
   _bubbleBurst(x, y) {
