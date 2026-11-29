@@ -908,7 +908,7 @@ export class Letter {
     if (mode === 'fold') { this.text.blur(); this._toggleTray(false); this.seq.paint(this._composition()); this._shaped = true; }
     if (mode === 'plane' || mode === 'bottle') { this._closeMenu(); this._coachOff(); this._offerUnsend(); }   // thrown: a moment to take it back   // everything on the letter goes onto the paper as it folds
     if (!writing && this.el && !this.el.hidden) { this.el.hidden = true; this.text.blur(); }
-    if (!rowOn && this.visible) {
+    if (!rowOn && this.visible && !this._peek) {                 // (not the compose screen's row: it stays)
       this.visible = false;
       this.row.hidden = true;
       document.body.classList.remove('writing');

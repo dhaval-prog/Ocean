@@ -253,10 +253,10 @@ export class SinkSequence {
   flick(sx, sy) { this.send(sy < 0 ? 'plane' : 'bottle'); }   // up: paper plane, down: bottle
 
   _cardTarget() {
-    // sits below the avatar row: ~58% of the height, centred well below the middle
+    // sits between the avatar row and the bottom buttons: ~55% of the height, a little below the middle
     const c = this.camera, tf = Math.tan(THREE.MathUtils.degToRad(c.fov) / 2);
-    const D = Math.max(PH / (2 * tf * 0.58), PW / (2 * tf * c.aspect * 0.86));
-    const down = 2 * D * tf * 0.115;
+    const D = Math.max(PH / (2 * tf * 0.55), PW / (2 * tf * c.aspect * 0.86));
+    const down = 2 * D * tf * 0.065;
     const p = new V3(0, -down, -D).applyQuaternion(c.quaternion).add(c.position);
     return { p, q: c.quaternion.clone(), D };
   }

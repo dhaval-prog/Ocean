@@ -93,7 +93,6 @@ const funnelPos = new THREE.Vector3();
 // click the boat: it sinks, a paper flies up and onto the screen; flick it back to get the boat back
 const seqHint = document.getElementById('seq-hint');
 let chats = null, letterNav = null, compose = null;
-let wantSea = null;                                   // the compose picker wants a picture of the sea (for its glass)
 const sunTint = new THREE.Color(), white = new THREE.Color(1, 1, 1);   // the chats screen and the letter's boat / chat buttons (created below)
 const seq = new SinkSequence({
   scene, camera, dom: renderer.domElement, boat, ocean,
@@ -104,7 +103,7 @@ const seq = new SinkSequence({
     if (mode !== 'idle') marker.hide();
     letter?.onMode(mode);                              // writing overlay, people row, guide text
     if (chats) chats.btn.hidden = mode !== 'idle' || chats.isOpen;   // the chat button only on the calm ocean
-    if (letterNav) { letterNav.hidden = !['card', 'held', 'shaping'].includes(mode); letterNav.querySelector('.ln-pill').hidden = mode !== 'card'; }   // boat + chat buttons while writing, and while it's folded / rolled; "Bottle instead" on the flat letter (its place: the hint's)
+    if (letterNav) { letterNav.hidden = !['card', 'held', 'shaping'].includes(mode); letterNav.querySelector('.ln-bottle').hidden = mode !== 'card'; }   // boat + chat buttons while writing, and while it's folded / rolled; a bottle (switch to the camera) on the flat letter (its place: the hint's)
   },
 });
 // the letter on the paper + who it's for (people row at the top)
@@ -178,8 +177,7 @@ compose = new Compose({
   audio: { whoosh: () => ambience.whoosh(), rustle: () => ambience.rustle(), cork: () => ambience.cork(), fizz: () => ambience.fizz() },
   saver: () => !hqGraphics,
   light: () => ({ color: sunTint.copy(skyNow).lerp(white, 0.55), light: ocean.light }),
-  backdrop: cb => { wantSea = cb; needFrame = true; },
-  onPlane: () => seq.openNow(),
+  onPlane: () => { const go = () => { if (seq.mode === 'idle') seq.openNow(); else if (seq.mode === 'reform') setTimeout(go, 100); }; go(); },   // (after the boat is back up, if it was just put away)
   onChats: (x, y) => chats.openFrom(x, y),
   onOpenChange: open => { chats.btn.hidden = open || seq.mode !== 'idle'; },
   onBottleSent: ({ id, name, photo, video, caption }) => {
@@ -211,7 +209,7 @@ mapView.onRequested = p => setTimeout(() => notes.add({ kind: 'accepted', who: p
 letterNav = document.createElement('div');
 letterNav.className = 'letter-nav'; letterNav.hidden = true;
 letterNav.innerHTML = `<button type="button" class="ln-btn" data-nav="boat" aria-label="Back to the boat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5h18l-2.6 4.5H5.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M7 14.5V10h7v4.5M9.5 10V7.5h2.5V10M16.5 14.5V8.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/><path d="M2.5 21.5c2-.9 3.5-.9 5.5 0s3.5.9 5.5 0 3.5-.9 5.5 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
-  <button type="button" class="ln-pill" data-nav="bottle">Bottle instead</button>
+  <button type="button" class="ln-bottle" data-nav="bottle" aria-label="Send a bottle instead"><svg viewBox="0 0 48 64" aria-hidden="true"><g class="lb-cork"><rect x="17" y="3" width="14" height="10" rx="3" fill="#c28447" stroke="#1d2f6b" stroke-width="2.6"/></g><path d="M18 13h12v7c0 2 9 6 9 14v20a7 7 0 0 1-7 7H16a7 7 0 0 1-7-7V34c0-8 9-12 9-14z" fill="rgba(159,230,214,.75)" stroke="#1d2f6b" stroke-width="3" stroke-linejoin="round"/><rect x="17" y="31" width="14" height="22" rx="5" fill="#fff1cf" stroke="#1d2f6b" stroke-width="2"/><path d="M17 42h14" stroke="#d04f3a" stroke-width="2.6"/><path d="M14 30v16" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/></svg></button>
   <button type="button" class="ln-btn" data-nav="chats" aria-label="Chats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5a7.5 7 0 0 1 15 0 7.5 7 0 0 1-10.6 6.4L4 19.5l1.4-3.7A6.8 6.8 0 0 1 4 11.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.6 11.5h.01M11.5 11.5h.01M14.4 11.5h.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>`;
 app.appendChild(letterNav);
 for (const t of ['pointerdown', 'pointerup']) letterNav.addEventListener(t, e => e.stopPropagation());
@@ -219,9 +217,7 @@ letterNav.addEventListener('click', e => {
   const b = e.target.closest('[data-nav]'); if (!b) return;
   e.stopPropagation(); letter.text.blur();
   if (b.dataset.nav === 'bottle') {
-    if (letter.hasContent() && !b.classList.contains('ask')) { b.classList.add('ask'); b.textContent = 'Keep the letter & switch?'; setTimeout(() => { b.classList.remove('ask'); b.textContent = 'Bottle instead'; }, 3000); return; }
-    b.classList.remove('ask'); b.textContent = 'Bottle instead';
-    if (seq.putAway()) letter.keepDraft = true;
+    if (seq.putAway()) letter.keepDraft = true;                     // the letter waits as a draft
     compose.cam.open(letter.recipient);
     return;
   }
@@ -813,11 +809,6 @@ renderer.setAnimationLoop(() => {
   ambience.update(ocean.storm, L.night, W.rain, W.wind, weather.hail);
 
   post.render(dt);
-  if (wantSea) {                                       // read it now, in the same task as the draw
-    const cb = wantSea, src = renderer.domElement, c = document.createElement("canvas"); wantSea = null;
-    c.width = 360; c.height = Math.round(360 * src.height / src.width);
-    const g = c.getContext('2d'); g.filter = 'blur(3px) saturate(1.1) brightness(0.95)'; g.drawImage(src, 0, 0, c.width, c.height); cb(c);
-  }
   quality.tick(dt);
 });
 
