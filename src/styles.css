@@ -1744,3 +1744,63 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .chats .c-qr canvas { position: absolute; left: 7%; top: 7%; width: 86%; height: 86%; }
 .chats .c-qr .c-qr-logo { left: 50%; top: 50%; }
 .chats .c-qr-sweep { left: 7%; right: 7%; }
+
+/* ===== Add a friend: tide pool ===== */
+.chats.page-add { background: #eef8f7; }
+.chats.page-add .c-tide { position: absolute; inset: 0; pointer-events: none; }
+.chats.page-add .c-tide svg { width: 100%; height: 100%; display: block; }
+.chats.page-add .c-scroll { position: relative; }
+.chats.page-add .c-title { color: #0f3a54; }
+.chats.page-add .add .c-sub { color: #5b7488; }
+.chats.page-add .c-round, .chats.page-add .c-sharepill { background: rgba(255, 255, 255, 0.85); box-shadow: 0 2px 8px rgba(40, 90, 110, 0.12); }
+/* the oyster: its lid opens above your code; the card is the lower shell */
+.chats.page-add .c-flip { margin-top: 84px; }
+.chats.page-add .c-lid { position: absolute; left: 50%; top: -70px; width: 280px; transform: translateX(-50%) rotate(-4deg); transform-origin: 50% 92%; filter: drop-shadow(0 6px 8px rgba(40, 80, 100, 0.18)); z-index: 0; }
+.chats.page-add .c-lid { animation: tp-lid 0.8s cubic-bezier(.3, 1.4, .5, 1) 0.35s both; }
+@keyframes tp-lid { from { transform: translateX(-50%) translateY(64px) scaleY(0.12) rotate(0); } 60% { transform: translateX(-50%) rotate(-7deg); } }
+.chats.page-add .c-carddeco { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
+.chats.page-add .c-flipin { z-index: 1; }
+.chats.page-add .c-card { background: linear-gradient(#ffffff, #eef1f7); color: #0f3a54; border-radius: 30px 30px 150px 150px / 30px 30px 110px 110px;
+  box-shadow: 0 12px 28px rgba(40, 90, 110, 0.18), inset 0 -6px 0 #dfe3ee; padding-bottom: 34px; }
+.chats.page-add .c-card-label { color: #7d96ab; }
+.chats.page-add .c-mycode { color: #2f6fa8; } .chats.page-add .c-mycode i { color: #7d96ab; }
+.chats.page-add .c-copy { background: rgba(47, 111, 168, 0.1); color: #2f6fa8; } .chats.page-add .c-copy .cc-b { color: #2f6fa8; }
+.chats.page-add .c-handle { color: #0f3a54; border-color: rgba(47, 111, 168, 0.4); }
+.chats.page-add .c-fliphint { background: rgba(47, 111, 168, 0.1); color: #2f6fa8; }
+.chats.page-add .c-linkrow { background: rgba(47, 111, 168, 0.08); } .chats.page-add .c-linktxt { color: #2f6fa8; }
+.chats.page-add .c-preview { box-shadow: 0 4px 12px rgba(40, 90, 110, 0.18); }
+.chats.page-add .c-qr { box-shadow: 0 0 0 1px rgba(15, 58, 84, 0.06), 0 4px 14px rgba(40, 90, 110, 0.12); }
+.chats.page-add .c-qr-sweep { background: linear-gradient(to bottom, transparent, rgba(143, 211, 232, 0.5) 80%, rgba(143, 211, 232, 0.9)); }
+/* the pearl in the middle of the code, with a gleam now and then */
+.chats .c-qr-logo.pearl { width: 21%; border-radius: 50%; background: #fff; overflow: hidden; }
+.chats .c-qr-logo.pearl svg { width: 100%; height: 100%; display: block; }
+.chats .c-qr-logo.pearl::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.9) 50%, transparent 65%); transform: translateX(-120%); animation: tp-gleam 4.5s ease-in-out 1.6s infinite; }
+@keyframes tp-gleam { 0%, 70% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+/* the rest of the page in tide-pool blues (the water boxes stay as they are) */
+.chats.page-add .c-or { color: #6b8597; } .chats.page-add .c-or::before, .chats.page-add .c-or::after { background: rgba(47, 111, 168, 0.2); }
+.chats.page-add .c-box { background: rgba(255, 255, 255, 0.6); }
+.chats.page-add .c-box.filled { background: #fff; }
+.chats.page-add .c-box.next { border-color: #0f3a54; box-shadow: 0 0 0 4px rgba(143, 211, 232, 0.75); animation-name: tp-glow; }
+@keyframes tp-glow { 50% { box-shadow: 0 0 0 7px rgba(143, 211, 232, 0.35); } }
+.chats.page-add .c-codehint { border-color: rgba(47, 111, 168, 0.3); color: #4d6a80; }
+.chats.page-add .c-codehint.ok { border-color: #3d7fc4; background: rgba(255, 255, 255, 0.7); color: #2f6fa8; }
+.chats.page-add .add .c-sec { color: #0f3a54; } .chats.page-add .add .c-sec b, .chats.page-all .c-wait .c-sec b { background: #2f6fa8; color: #fff; }
+.chats.page-add .c-primary.lime { background: #2f6fa8; color: #fff; border-color: #0f3a54; box-shadow: 4px 4px 0 #0f3a54; }
+.chats.page-add .c-invite { background: rgba(255, 255, 255, 0.8); }
+.chats.page-add .c-link { color: #0f3a54; } .chats.page-add .c-invnote { color: #5b7488; }
+.chats.page-add .c-rqyes, .chats.page-add .c-npadd { background: #0f3a54; color: #8fe6f5; }
+.chats.page-add .c-rqvia { background: #e4f3f6; color: #2f6fa8; }
+.chats.page-add .c-np { background: rgba(255, 255, 255, 0.7); }
+.chats .c-wfront { border-color: rgba(47, 111, 168, 0.35); }
+.chats.page-add .c-wfront { background: rgba(255, 255, 255, 0.6); }
+.chats .c-wpulse { background: #3d7fc4; animation-name: tp-pulse; }
+@keyframes tp-pulse { 0% { box-shadow: 0 0 0 0 rgba(61, 127, 196, 0.6); } 100% { box-shadow: 0 0 0 12px rgba(61, 127, 196, 0); } }
+.chats .c-wbottle svg, .chats .c-flybottle svg { width: 100%; height: 100%; }
+/* the sandy floor at the bottom of the page */
+.chats.page-add .c-floor { margin: 18px -24px calc(-18px - env(safe-area-inset-bottom, 0px)); line-height: 0; pointer-events: none; }
+.chats.page-add .c-floor svg { width: 100%; height: auto; display: block; }
+.chats.page-add .c-floor .sa-coral { transform-box: fill-box; transform-origin: 50% 100%; animation: tp-sway 5s ease-in-out infinite; }
+.chats.page-add .c-floor .sa-coral:nth-of-type(2n) { animation-duration: 6.2s; animation-direction: reverse; }
+@keyframes tp-sway { 50% { rotate: 3deg; } }
+@media (prefers-reduced-motion: reduce) { .chats.page-add .c-lid, .chats .c-qr-logo.pearl::after, .chats.page-add .c-floor .sa-coral { animation: none !important; } }
+.chats.page-add .c-wfront, .chats .c-wfront { background: #f7fbfb; } .chats.page-all .c-wfront { background: #fbf8ef; }

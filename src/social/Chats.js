@@ -11,6 +11,7 @@
 import QRCode from 'qrcode';
 import { ME, OTHERS, addFriend } from './people.js';
 import { burst } from '../ui/burst.js';
+import { ART_DEFS, scallop, star, spiral, conch, dollar, coral, wash, oysterLid, pearl, conchIcon } from './shellArt.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEY = 'ocean.chats', CODE_KEY = 'ocean.inviteCode';
@@ -66,6 +67,17 @@ function avatar(p, size = '') {
   const inner = p.photo ? `<img src="${esc(p.photo)}" alt="" draggable="false">` : esc(p.initials || p.name.slice(0, 2).toUpperCase());
   return `<span class="c-av ${size}" style="--av:${esc(p.color || '#cfd6c0')}">${inner}</span>`;
 }
+
+/** Add a friend, tide pool: a soft aqua wash with shells and starfish at the edges (behind the page)… */
+const TIDE_BG = () => `<svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">${ART_DEFS}
+  ${wash(80, 140, 140, 90, '#bfe8e6', 0.6)}${wash(330, 430, 120, 160, '#c9e6f7', 0.55)}${wash(120, 760, 180, 90, '#cdeee3', 0.6)}${wash(360, 80, 80, 60, '#fde3ea', 0.5)}
+</svg>`;
+/** …and a sandy floor with coral and shells at the very bottom of the page. */
+const TIDE_FLOOR = () => `<svg viewBox="0 0 390 150" preserveAspectRatio="xMidYMax meet">${ART_DEFS}
+  <path d="M0 150 V58 Q60 34 130 50 Q210 70 280 44 Q340 24 390 46 V150 Z" fill="#e3efe0" filter="url(#sa-wc2)" opacity=".95"/>
+  ${coral(26, 76, 0.95, '#f49a7e', 3)}${coral(70, 86, 0.62, '#f7c3a8', 8, 4)}${coral(330, 76, 1.0, '#ee86a6', 6)}${coral(372, 90, 0.66, '#f9b7c8', 12, 4)}
+  ${scallop(124, 106, 0.5, -12, '#fde0e7', '#ee86a6', '#d65f86')}${star(200, 118, 0.5, 20, '#9fd7ef', '#4b9fd1', '#e7f8ff')}${spiral(266, 112, 0.42, 0, '#fff1dc', '#f2b06e', '#cf8440')}
+  ${conch(160, 76, 0.42, -70, '#d7f0fb', '#6fb2dc', '#3c77a6')}${dollar(236, 76, 0.34, 0, '#f3f7ee', '#c3dcc2', '#7fa88a')}</svg>`;
 
 export class Chats {
   /**
@@ -780,6 +792,7 @@ export class Chats {
   _add(arg) {
     const c = this.code, inc = this._incoming(arg?.highlight), near = this._nearby();
     return `
+      <div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
       <div class="c-scroll pad add">
         <div class="c-bar"><button type="button" class="c-round" data-act="back" aria-label="Back">${IC.back}</button>
           <button type="button" class="c-pill c-sharepill" data-act="share"><span class="c-shic">${IC.share}</span><span>Share</span></button></div>
@@ -788,10 +801,11 @@ export class Chats {
         ${inc.length ? `<section class="c-inreq" aria-label="Friend requests"><p class="c-sec">Wants to be friends <b>${inc.length}</b></p>
           <div class="c-reqstack">${inc.map((r, k) => this._reqCard(r, k, arg?.highlight)).join('')}</div></section>` : ''}
         <div class="c-flip" data-act="flip">
+          <svg class="c-lid" viewBox="-70 -64 140 80" aria-hidden="true">${ART_DEFS}${oysterLid()}</svg>
+          <svg class="c-carddeco" viewBox="0 0 340 420" preserveAspectRatio="xMidYMin meet" aria-hidden="true">${ART_DEFS}${star(-8, 96, 0.5, -20, '#7fc0e8', '#3d7fc4', '#e3f4ff')}${spiral(334, 22, 0.4, 30, '#fde8ef', '#f2a7bf', '#d86b90')}${scallop(-2, 330, 0.36, -30, '#fff1dc', '#f2b06e', '#cf8440')}${star(340, 250, 0.3, 14, '#f7a991', '#e2735a', '#fff0ea')}</svg>
           <div class="c-flipin">
             <div class="c-card front">
-              <span class="c-tag">Scan me</span>
-              <button type="button" class="c-qr" data-act="bright" aria-label="Show your QR code bigger for scanning"><canvas width="240" height="240" aria-label="Your invite QR code"></canvas><span class="c-qr-logo">${IC.wave}</span><i class="c-qr-sweep"></i></button>
+              <button type="button" class="c-qr" data-act="bright" aria-label="Show your QR code bigger for scanning"><canvas width="240" height="240" aria-label="Your invite QR code"></canvas><span class="c-qr-logo pearl"><svg viewBox="-20 -20 40 40" aria-hidden="true">${ART_DEFS}${pearl(15)}</svg></span><i class="c-qr-sweep"></i></button>
               <p class="c-card-label">Your invite code</p>
               <p class="c-mycode"><span>${c.slice(0, 3)}</span><i>·</i><span>${c.slice(3)}</span>
                 <button type="button" class="c-copy" data-act="copy" aria-label="Copy your code"><span class="cc-a">${IC.copy}</span><span class="cc-b">${IC.check}</span></button></p>
@@ -824,6 +838,7 @@ export class Chats {
         <button type="button" class="c-primary c-invite" data-act="invite">${IC.contacts}<span>Invite from contacts</span></button>
         <p class="c-invnote">They'll get a message with your link — it opens Ocean with your code already filled in.</p>
         <button type="button" class="c-link" data-act="home">Go to my space →</button>
+        <div class="c-floor" aria-hidden="true">${TIDE_FLOOR()}</div>
       </div>`;
   }
 
@@ -861,7 +876,7 @@ export class Chats {
       ${R.map(r => `<div class="c-wrow" data-req="${esc(this._rkey(r))}">
         <div class="c-wacts"><button type="button" data-act="resend" data-req="${esc(this._rkey(r))}">Resend</button><button type="button" class="no" data-act="cancelreq" data-req="${esc(this._rkey(r))}">Cancel</button></div>
         <div class="c-wfront" tabindex="0" aria-label="${esc(r.name)}, request sent ${ago(r.at) === 'now' ? 'just now' : ago(r.at) + ' ago'}. Swipe left for cancel or resend">
-          <span class="c-wbottle">${IC.bottleIc}</span>
+          <span class="c-wbottle">${conchIcon()}</span>
           <span class="c-mid"><span class="c-name">${esc(r.name)}</span><span class="c-line">${ago(r.at) === 'now' ? 'sent just now' : `sent ${ago(r.at)} ago`}${r.via ? ' · ' + (r.via === 'map' ? 'from the map' : 'by code') : ''} · opens when they accept</span></span>
           <i class="c-wpulse" aria-hidden="true"></i>
         </div></div>`).join('')}</section>`;
@@ -1284,7 +1299,7 @@ export class Chats {
     if (row && start && !this.reduce) {                                  // the bottle flies from where it started into its row
       row.scrollIntoView?.({ block: 'center' });
       const end = row.querySelector('.c-wbottle').getBoundingClientRect(), b = document.createElement('span');
-      b.className = 'c-flybottle' + (flyHtml ? ' bub' : ''); b.innerHTML = flyHtml || IC.bottleIc;
+      b.className = 'c-flybottle' + (flyHtml ? ' bub' : ''); b.innerHTML = flyHtml || conchIcon();
       b.style.left = (start.left + start.width / 2) + 'px'; b.style.top = (start.top + start.height / 2) + 'px';
       b.style.setProperty('--tx', (end.left + end.width / 2 - start.left - start.width / 2).toFixed(0) + 'px');
       b.style.setProperty('--ty', (end.top + end.height / 2 - start.top - start.height / 2).toFixed(0) + 'px');
