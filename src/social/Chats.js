@@ -282,6 +282,7 @@ export class Chats {
     // a demo request waiting for an answer, so the dashed card has something to show
     d.requests ||= [{ name: 'Maya', code: 'MYA4K2', at: Date.now() - 2 * DAY, via: 'code', color: '#f2b8c6', initials: 'MA' }];
     // requests to you (demo): from people on the map / with your link
+    { const seen = new Set(); d.requests = d.requests.filter(r => { const k = (r.name || '').toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); }   // (older versions could ask the same person twice)
     d.incoming ||= [{ id: 'sara', via: 'map', at: Date.now() - 3 * 3600000, mutual: ['aarav', 'willa'] }, { id: 'leo', via: 'link', at: Date.now() - DAY, mutual: [] }];
     return d;
   }
@@ -884,23 +885,59 @@ export class Chats {
 
   /** People near you on the map who aren't friends (or asked) yet. */
   _nearby() {
-    const asked = new Set([...this.data.requests.map(r => r.id), ...(this.data.incoming || []).map(r => r.id)]);
-    return OTHERS.filter(p => !asked.has(p.id) && !this.friends.some(f => f.id === p.id) && p.lat != null)
+    const asked = new Set([...this.data.requests.map(r => r.id), ...(this.data.incoming || []).map(r => r.id)]), askedNames = new Set(this.data.requests.map(r => r.name.toLowerCase()));
+    return OTHERS.filter(p => !asked.has(p.id) && !askedNames.has(p.name.toLowerCase()) && !this.friends.some(f => f.id === p.id) && p.lat != null)
       .map(p => ({ ...p, km: km(ME, p) })).sort((a, b) => a.km - b.km).slice(0, 8);
   }
 
-  /** Requests you sent: each a little bottle bobbing in the Waiting lane (swipe one for Cancel / Resend). */
+  /** Requests you sent: one compact card — their faces in a little stack, who hasn't answered yet, how
+   *  many went out today — with See all (a sheet with each one) and Nudge all. */
   _laneHTML() {
-    const R = this.data.requests;
-    return `<section class="c-wait" aria-label="Waiting for them to accept"><p class="c-sec">Waiting <b>${R.length}</b></p>
-      ${R.map(r => `<div class="c-wrow" data-req="${esc(this._rkey(r))}" style="--rk:${(-((this._rkey(r).length * 0.37) % 2.8)).toFixed(2)}s">
-        <div class="c-wacts"><button type="button" data-act="resend" data-req="${esc(this._rkey(r))}">Resend</button><button type="button" class="no" data-act="cancelreq" data-req="${esc(this._rkey(r))}">Cancel</button></div>
-        <div class="c-wfront" tabindex="0" aria-label="${esc(r.name)}, request sent ${ago(r.at) === 'now' ? 'just now' : ago(r.at) + ' ago'}. Swipe left for cancel or resend">
-          <span class="c-wbottle">${conchIcon()}</span>
-          <span class="c-mid"><span class="c-name">${esc(r.name)}</span><span class="c-line">${ago(r.at) === 'now' ? 'sent just now' : `sent ${ago(r.at)} ago`}${r.via ? ' · ' + (r.via === 'map' ? 'from the map' : 'by code') : ''} · opens when they accept</span></span>
-          <i class="c-wpulse" aria-hidden="true"></i>
-        </div></div>`).join('')}</section>`;
+    const R = this.data.requests; if (!R.length) return '';
+    const today = R.filter(r => Date.now() - r.at < DAY).length, oldest = Math.min(...R.map(r => r.at)), names = R.slice(0, 3).map(r => `<b>${esc(r.name)}</b>`);
+    const line = R.length === 1 ? `${names[0]} hasn't answered yet` : R.length <= 3 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)} haven't answered yet` : `${names.join(', ')} and ${R.length - 3} more haven't answered yet`;
+    const oldTxt = ago(oldest) === 'now' ? 'just now' : `${ago(oldest)} ago`;
+    return `<section class="c-wait" aria-label="Waiting for them to accept"><p class="c-sec">Waiting <b class="c-wn">${R.length}</b></p>
+      <div class="c-wcard">
+        <div class="c-wstack">${R.slice(0, 6).map((r, k) => `<span class="c-wst" data-req="${esc(this._rkey(r))}" style="--k:${k}">${avatar(r.person || r)}</span>`).join('')}${R.length > 6 ? `<span class="c-wst more" style="--k:6">+${R.length - 6}</span>` : ''}
+          <span class="c-wconch" role="button" tabindex="0" aria-label="Hold to hear the sea">${conchIcon()}</span></div>
+        <p class="c-wline">${line}</p>
+        <div class="c-wmeter" role="img" aria-label="${today} of ${R.length} sent today"><i style="width:${Math.round(today / R.length * 100)}%"></i></div>
+        <p class="c-wsub">${today} sent today · oldest ${oldTxt}</p>
+        <div class="c-wbtns"><button type="button" data-act="waitall">See all</button><button type="button" class="pri" data-act="nudgeall">Nudge all</button></div>
+      </div></section>`;
   }
+  /** One row of the See all sheet: swipe left for Nudge / Cancel; the ring fills over a week of waiting. */
+  _waitRow(r) {
+    const k = this._rkey(r), t = ago(r.at) === 'now' ? 'sent just now' : `sent ${ago(r.at)} ago`, pct = Math.min(100, (Date.now() - r.at) / (7 * DAY) * 100);
+    return `<div class="c-wrow" data-req="${esc(k)}">
+      <div class="c-wacts"><button type="button" data-act="resend" data-req="${esc(k)}">Nudge</button><button type="button" class="no" data-act="cancelreq" data-req="${esc(k)}">Cancel</button></div>
+      <div class="c-wfront" tabindex="0" aria-label="${esc(r.name)}, ${t}. Swipe left to nudge or cancel">${avatar(r.person || r)}
+        <span class="c-mid"><span class="c-name">${esc(r.name)}</span><span class="c-line">${t}${r.nudged ? ` · nudged ${ago(r.nudged) === 'now' ? 'just now' : ago(r.nudged) + ' ago'}` : r.via ? ' · ' + (r.via === 'map' ? 'from the map' : 'by code') : ''}</span></span>
+        <span class="c-wring" style="--p:${pct.toFixed(1)}" title="Waiting ${Math.round(pct / 100 * 7)} of 7 days"></span></div></div>`;
+  }
+  /** See all: a sheet rises with everyone you're waiting on. */
+  _waitSheet(open = true) {
+    let sh = this.el.querySelector('.c-wsheet');
+    if (!open) { if (sh) { sh.classList.add('out'); setTimeout(() => sh.remove(), this.reduce ? 0 : 260); } return; }
+    const R = this.data.requests;
+    if (!R.length) { this._waitSheet(false); return; }
+    if (!sh) {
+      sh = document.createElement('div'); sh.className = 'c-wsheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-label', 'Waiting for them to accept');
+      sh.innerHTML = `<div class="c-wsback" data-act="waitclose"></div><div class="c-wspanel"><div class="c-wsgrab" aria-hidden="true"></div><h3>Waiting <b></b></h3><p class="c-wshint">Swipe left on someone to nudge or cancel</p><div class="c-wslist"></div></div>`;
+      this.el.appendChild(sh);
+      // drag the panel down to close
+      const panel = sh.querySelector('.c-wspanel'); let d = null;
+      panel.addEventListener('pointerdown', e => { if (e.target.closest('.c-wrow, button')) return; d = { id: e.pointerId, y: e.clientY }; panel.style.transition = 'none'; });
+      panel.addEventListener('pointermove', e => { if (d && e.pointerId === d.id) panel.style.transform = `translateY(${Math.max(0, e.clientY - d.y)}px)`; });
+      const up = e => { if (!d || e.pointerId !== d.id) return; const dy = e.clientY - d.y; d = null; panel.style.transition = ''; panel.style.transform = ''; if (dy > 80) this._waitSheet(false); };
+      panel.addEventListener('pointerup', up); panel.addEventListener('pointercancel', up);
+    }
+    sh.querySelector('h3 b').textContent = R.length;
+    sh.querySelector('.c-wslist').innerHTML = R.map(r => this._waitRow(r)).join('');
+    this._wireLane();
+  }
+
   _rkey(r) { return r.key || r.id || r.code || r.name; }
 
   _thread(id) {
@@ -1062,6 +1099,9 @@ export class Chats {
     else if (act === 'accept' || act === 'decline') this._answer(a.dataset.id, act === 'accept');
     else if (act === 'nearadd') this._nearAdd(a);
     else if (act === 'cancelreq') this._cancelReq(a.dataset.req);
+    else if (act === 'waitall') this._waitSheet(true);
+    else if (act === 'waitclose') this._waitSheet(false);
+    else if (act === 'nudgeall') this._nudgeAll();
     else if (act === 'resend') this._resend(a.dataset.req);
     else if (act === 'sayhi') { const id = a.dataset.id; (this.data.messages[id] ||= []).push({ from: 'me', text: 'Hi 👋', at: Date.now() }); this._save(); this._render(null); }
     else if (act === 'torch') this._torch();
@@ -1362,15 +1402,15 @@ export class Chats {
 
   /** Send a request: it rolls into a little bottle that bobs down into the Waiting lane. */
   _sendRequest(p, code, via, fromEl, flyHtml) {
-    if (this.data.requests.some(r => r.id === p.id)) return;
+    if (this.data.requests.some(r => r.id === p.id || r.name.toLowerCase() === p.name.toLowerCase())) return;
     const r = { key: p.id, id: p.id, name: p.name, code, via, at: Date.now(), color: p.color, initials: p.initials, city: p.city, person: p };
     this.data.requests.unshift(r); this._save();
     const start = fromEl?.getBoundingClientRect();
     this._refreshLane();
-    const row = this.el.querySelector(`.c-wrow[data-req="${CSS.escape(r.key)}"]`);
-    if (row && start && !this.reduce) {                                  // the bottle flies from where it started into its row
-      row.scrollIntoView?.({ block: 'center' });
-      const end = row.querySelector('.c-wbottle').getBoundingClientRect(), b = document.createElement('span');
+    const row = this.el.querySelector(`.c-wst[data-req="${CSS.escape(r.key)}"]`);
+    if (row && start && !this.reduce) {                                  // it flies from where it started to the front of the stack
+      row.closest('.c-wcard')?.scrollIntoView?.({ block: 'center' });
+      const end = row.getBoundingClientRect(), b = document.createElement('span');
       b.className = 'c-flybottle' + (flyHtml ? ' bub' : ''); b.innerHTML = flyHtml || conchIcon();
       b.style.left = (start.left + start.width / 2) + 'px'; b.style.top = (start.top + start.height / 2) + 'px';
       b.style.setProperty('--tx', (end.left + end.width / 2 - start.left - start.width / 2).toFixed(0) + 'px');
@@ -1392,36 +1432,46 @@ export class Chats {
 
   _refreshLane() {
     const w = this.el.querySelector('.c-lanewrap');
-    if (w) w.innerHTML = this.data.requests.length ? this._laneHTML() : '';
-    else if (this.stack.at(-1)?.page === 'all') { this._render(null); return; }
+    if (w) w.innerHTML = this._laneHTML();
+    else if (this.stack.at(-1)?.page === 'all') { const open = !!this.el.querySelector('.c-wsheet'); this._render(null); if (open) this._waitSheet(); return; }
+    if (this.el.querySelector('.c-wsheet')) this._waitSheet();
     this._wireLane();
   }
 
-  /** Held a waiting conch: the sea in your ear, and how long ago with a Nudge. */
-  _conchTip(row) {
-    if (!row) return;
-    const key = row.dataset.req, r = this.data.requests.find(x => this._rkey(x) === key); if (!r) return;
+  /** Held the conch: the sea in your ear, and a Nudge all. */
+  _conchTip(card) {
+    if (!card) return;
     this.el.querySelector('.c-wtip')?.remove();
-    const t = document.createElement('div'); t.className = 'c-wtip'; t.setAttribute('role', 'status');
-    t.innerHTML = `<span>${ago(r.at) === 'now' ? 'Sent just now' : `Sent ${ago(r.at)} ago`} · nudge?</span><button type="button" data-act="resend" data-req="${esc(key)}">Nudge</button>`;
-    row.appendChild(t); row.classList.add('held');
+    const n = this.data.requests.length, t = document.createElement('div'); t.className = 'c-wtip'; t.setAttribute('role', 'status');
+    t.innerHTML = `<span>${n} waiting · nudge them all?</span><button type="button" data-act="nudgeall">Nudge all</button>`;
+    card.appendChild(t); card.classList.add('held');
     this.audio?.whoosh?.(); try { navigator.vibrate?.(8); } catch {}
-    const off = e => { if (e && t.contains(e.target)) return; t.remove(); row.classList.remove('held'); removeEventListener('pointerdown', off, true); };
+    const off = e => { if (e && t.contains(e.target)) return; t.remove(); card.classList.remove('held'); removeEventListener('pointerdown', off, true); };
     setTimeout(() => addEventListener('pointerdown', off, true), 0); setTimeout(off, 4000);
   }
 
   _cancelReq(key) {
-    const row = this.el.querySelector(`.c-wrow[data-req="${CSS.escape(key)}"]`);
+    const row = this.el.querySelector(`.c-wsheet .c-wrow[data-req="${CSS.escape(key)}"]`), st = this.el.querySelector(`.c-wst[data-req="${CSS.escape(key)}"]`);
     clearTimeout(this._acceptT?.[key]);
     const done = () => { this.data.requests = this.data.requests.filter(r => this._rkey(r) !== key); this._save(); this._refreshLane(); };
-    if (row && !this.reduce) { row.classList.add('sinking'); setTimeout(done, 380); } else done();
+    if (!this.reduce) { row?.classList.add('sinking'); st?.classList.add('sinking'); setTimeout(done, 380); } else done();
     try { navigator.vibrate?.(8); } catch {}
+  }
+  _hop(keys) {
+    if (this.reduce) return;
+    keys.forEach((k, i) => setTimeout(() => { const e = this.el.querySelector(`.c-wst[data-req="${CSS.escape(k)}"]`); if (e) { e.classList.remove('hop'); void e.offsetWidth; e.classList.add('hop'); } }, i * 90));
   }
   _resend(key) {
     const r = this.data.requests.find(x => this._rkey(x) === key); if (!r) return;
-    r.at = Date.now(); this._save(); this._refreshLane();
-    const row = this.el.querySelector(`.c-wrow[data-req="${CSS.escape(key)}"]`); row?.classList.add('nudged');
+    r.nudged = Date.now(); this._save(); this._refreshLane(); this._hop([key]);
     this._toast(`Nudged ${r.name} again`); this.audio?.plop?.(2);
+  }
+  /** Nudge all: everyone gets a fresh nudge; the faces hop one after another. */
+  _nudgeAll() {
+    const R = this.data.requests; if (!R.length) return;
+    R.forEach(r => { r.nudged = Date.now(); }); this._save(); this._refreshLane(); this._hop(R.map(r => this._rkey(r)));
+    this.audio?.whoosh?.(); try { navigator.vibrate?.([8, 40, 8]); } catch {}
+    this._toast(R.length === 1 ? `Nudged ${R[0].name}` : `Nudged ${R.length} friends`);
   }
 
   /** (demo) Someone you asked said yes: their bottle uncorks with a fizz of bubbles, their circle joins
@@ -1430,23 +1480,18 @@ export class Chats {
     const r = this.data.requests.find(x => this._rkey(x) === key); if (!r) return;
     const base = r.person || OTHERS.find(o => o.id === r.id) || { id: r.id || 'c-' + (r.code || r.name).toLowerCase(), name: r.name, color: r.color, initials: r.initials, city: r.city };
     const p = { ...base, isNew: true, since: Date.now(), code: r.code || undefined };
-    const row = this.el.querySelector(`.c-wrow[data-req="${CSS.escape(key)}"]`), here = this.isOpen && !!row;
+    const st = this.el.querySelector(`.c-wst[data-req="${CSS.escape(key)}"]`), here = this.isOpen && !!this.el.querySelector('.c-wcard');
     const finish = () => {
       this.data.requests = this.data.requests.filter(x => this._rkey(x) !== key); this._save();
       this._befriend(p, 'accepted');
-      if (here && ['add', 'all'].includes(this.stack.at(-1)?.page)) this.go('thread', p.id); else if (this.isOpen) this._refreshLane();
+      if (here && ['add', 'all'].includes(this.stack.at(-1)?.page)) { this._waitSheet(false); this.go('thread', p.id); } else if (this.isOpen) this._refreshLane();
     };
     this.audio?.cork?.();
-    if (row && !this.reduce) {
-      row.classList.add('uncork'); this._fizz(row.querySelector('.c-wbottle')); try { navigator.vibrate?.([10, 40, 20]); } catch {}
-      const c = row.querySelector('.c-wbottle').getBoundingClientRect(), s = document.createElement('span');
-      s.className = 'c-crawl'; s.innerHTML = `${IC.starIc}${avatar(p, 'sm')}`;
-      s.style.left = (c.left + c.width / 2) + 'px'; s.style.top = (c.top + c.height / 2) + 'px';
-      s.style.setProperty('--tx', (innerWidth / 2 - c.left - c.width / 2).toFixed(0) + 'px'); s.style.setProperty('--ty', (40 - c.top).toFixed(0) + 'px');
-      setTimeout(() => this.el.appendChild(s), 350); setTimeout(() => s.remove(), 2100);
-      setTimeout(finish, 1900);
-    }
-    else finish();
+    if (st && !this.reduce) {                                             // their face pops out of the stack with a splash; the count ticks down
+      st.classList.add('popout'); this._fizz(st, 16); try { navigator.vibrate?.([10, 40, 20]); } catch {}
+      const n = this.el.querySelector('.c-wn'); if (n) { n.textContent = Math.max(0, this.data.requests.length - 1); n.classList.remove('tick'); void n.offsetWidth; n.classList.add('tick'); }
+      setTimeout(finish, 1000);
+    } else finish();
   }
 
   /** A burst of little bubbles out of an element (an uncorked bottle, an accepted card). */
@@ -1538,16 +1583,18 @@ export class Chats {
       const up = e => {
         if (!d || e.pointerId !== d.id) return;
         const dx = e.clientX - d.x, moved = d.moved, x = d.x0 + dx; d = null; f.style.transition = '';
-        if (!moved) { if (f._open) { f._open = false; f.style.transform = ''; } return; }
+        if (!moved) { f._open = !f._open; f.style.transform = f._open ? 'translateX(-150px)' : ''; return; }   // (a tap opens it too)
         f._open = x < -60; f.style.transform = f._open ? 'translateX(-150px)' : '';
       };
       f.addEventListener('pointerup', up); f.addEventListener('pointercancel', up);
       f.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'Enter') { f._open = !f._open; f.style.transform = f._open ? 'translateX(-150px)' : ''; } });
-      // hold the conch: hear the sea, and a little "sent … · nudge?" bubble
-      const conchEl = f.querySelector('.c-wbottle'); let holdT = 0;
-      conchEl?.addEventListener('pointerdown', () => { clearTimeout(holdT); holdT = setTimeout(() => this._conchTip(f.closest('.c-wrow')), 480); });
-      const cancel = () => clearTimeout(holdT);
-      conchEl?.addEventListener('pointerup', cancel); conchEl?.addEventListener('pointerleave', cancel); f.addEventListener('pointermove', e => { if (d?.moved) cancel(); });
+    }
+    const conch = this.el.querySelector('.c-wconch');                 // hold the card's conch: hear the sea, and Nudge all
+    if (conch && !conch._wired) {
+      conch._wired = true; let holdT = 0;
+      conch.addEventListener('pointerdown', () => { clearTimeout(holdT); holdT = setTimeout(() => this._conchTip(conch.closest('.c-wcard')), 480); });
+      const cancel = () => clearTimeout(holdT); conch.addEventListener('pointerup', cancel); conch.addEventListener('pointerleave', cancel);
+      conch.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._conchTip(conch.closest('.c-wcard')); } });
     }
   }
 
@@ -1698,7 +1745,7 @@ export class Chats {
     this.el.appendChild(ghost);
     setTimeout(() => {
       this._sendRequest(p, S.code, 'code', ghost, avatar(p)); ghost.remove();
-      setTimeout(() => this._fizz(this.el.querySelector(`.c-wrow[data-req="${CSS.escape(p.id)}"] .c-wbottle`), 12), 900);   // splash
+      setTimeout(() => this._fizz(this.el.querySelector(`.c-wst[data-req="${CSS.escape(p.id)}"]`), 12), 900);   // splash
     }, this.reduce ? 0 : 520);
   }
 
