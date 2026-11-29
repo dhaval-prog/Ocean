@@ -44,6 +44,13 @@ const IC = {
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-.9-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.4" fill="currentColor"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.4" fill="currentColor"/></svg>',
+  more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3.5" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+  up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  camera: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3.3" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>',
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" fill="currentColor"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5h3v13H8zM13 5.5h3v13h-3z" fill="currentColor"/></svg>',
   write: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L19.5 7.5a2.1 2.1 0 0 0-3-3L5 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
   reply: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6L4 12l6 6M4.5 12H14a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6l-1 5.5 3.5 3.5v1.5h-11V12.5L10 9z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 14v6.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
@@ -367,7 +374,7 @@ export class Chats {
     if (page === 'locklevel') this._wirePreviews();
     if (page === 'list') requestAnimationFrame(() => this._layoutBubbles()); else this._bubs = null;
     if (page === 'scan') this._startScan();
-    if (page === 'thread') { const m = this.el.querySelector('.c-msgs'); if (m) m.scrollTop = m.scrollHeight; }
+    if (page === 'thread') { const m = this.el.querySelector('.c-msgs'); if (m) m.scrollTop = m.scrollHeight; this._wireThread(); }
   }
 
   /** The bubbles screen: every chat a glass bubble drifting on the sea (bigger = more waiting),
@@ -883,7 +890,7 @@ export class Chats {
     const v = this.el.querySelector('.al-lv'); if (!v) { after?.(); return; }
     const id = v.dataset.id, wasUnread = v._wasUnread;
     v.classList.add('out');
-    setTimeout(() => { v.remove(); if (wasUnread) { this._markRead(id); this._allRefresh(); } after?.(); }, this.reduce ? 0 : 220);
+    setTimeout(() => { v.remove(); if (wasUnread) { this._markRead(id); this._allRefresh(); if (this.stack.at(-1)?.page === 'thread') this._threadRedraw(); } after?.(); }, this.reduce ? 0 : 220);
   }
 
   /** A small pill at the top: "Pinned · Undo". */
@@ -1177,48 +1184,190 @@ export class Chats {
 
   _rkey(r) { return r.key || r.id || r.code || r.name; }
 
+  /** A chat — calm and readable: a light header (their face, where and what time it is there, Write a
+   *  letter, ⋯), letters as cards (Read letter opens the letter view), grouped bubbles with day
+   *  separators, Seen, reactions and replies; a message box with + (Letter · Bottle · Photo · Voice). */
   _thread(id) {
     const f = this.friends.find(x => x.id === id), g = this.data.groups.find(x => x.id === id);
     const who = f ? [f] : (g?.members || []).map(m => this.friends.find(x => x.id === m)).filter(Boolean);
     const name = f ? f.name : g?.name || 'Chat';
-    const sub = f ? (f.city || '') + (f.online ? ' · on the ocean now' : '') : `You, ${who.map(p => p.name).join(', ')}`;
     const msgs = this.data.messages[id] || [];
-    // a friend's thread starts with the letters you've swapped (demo): paper planes, and a bottle from Kenji
-    const letters = f?.isNew ? [{ sys: true, text: `You and ${esc(name)} are friends now 🎉`, at: f.since || Date.now() }] : f ? [
-      ...(f.lastLetter ? [{ from: f.id, letter: true, kind: f.id === 'kenji' ? 'bottle' : 'plane', text: f.lastLetter, at: Date.now() - (f.lastWrote || 1) * DAY - 3 * 3600000 }] : []),
-      { from: 'me', letter: true, kind: 'plane', text: 'A letter on the waves', at: Date.now() - (f.lastWrote || 1) * DAY },
-    ] : [{ sys: true, text: `${esc(name)} was created`, at: g?.at || Date.now() }];
-    const all = [...letters, ...msgs].sort((a, b) => a.at - b.at);
+    const letters = f?.isNew ? [{ sys: true, text: `You and ${name} are friends now 🎉`, at: f.since || Date.now() }] : f ? [
+      ...(f.lastLetter ? [{ from: f.id, letter: true, kind: f.id === 'kenji' ? 'bottle' : 'plane', text: f.lastLetter, at: Date.now() - (f.lastWrote || 1) * DAY - 3 * 3600000, demo: true }] : []),
+      { from: 'me', letter: true, kind: 'plane', text: 'A letter on the waves', at: Date.now() - (f.lastWrote || 1) * DAY, demo: true },
+    ] : [{ sys: true, text: `${name} was created`, at: g?.at || Date.now() }];
+    const all = [...letters, ...msgs.map((m, mi) => ({ ...m, mi }))].sort((a, b) => a.at - b.at);
     this._threadLetters = all.filter(m => m.letter); this._threadWho = name;
     const person = id2 => this.friends.find(x => x.id === id2);
+    const hm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const dayOf = t => { const d = new Date(t), n = new Date(), k = Math.round((new Date(n.toDateString()) - new Date(d.toDateString())) / DAY);
+      return k === 0 ? 'Today' : k === 1 ? 'Yesterday' : k < 7 ? d.toLocaleDateString([], { weekday: 'long' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' }); };
+    let there = '';
+    if (f?.tz) { try { const t = new Date(), h = +t.toLocaleString('en-US', { timeZone: f.tz, hour: 'numeric', hour12: false }) % 24; there = `${h >= 6 && h < 19 ? '☀️' : '🌙'} ${t.toLocaleTimeString([], { timeZone: f.tz, hour: 'numeric', minute: '2-digit' })} there`; } catch {} }
+    const sub = f ? [f.city, there].filter(Boolean).join(' · ') : `You, ${who.map(p => p.name).join(', ')}`;
+    // items, with day separators and runs of bubbles from the same person
+    let out = '', lastDay = '', lastMine = -1;
+    all.forEach((m, k) => { if (!m.sys && !m.letter && m.from === 'me') lastMine = k; });
+    all.forEach((m, k) => {
+      const day = dayOf(m.at); if (day !== lastDay) { out += `<p class="th-day">${day}</p>`; lastDay = day; }
+      if (m.sys) { out += `<p class="th-sys">${esc(m.text)}</p>`; return; }
+      const mine = m.from === 'me';
+      if (m.letter) {
+        const bottle = m.kind === 'bottle', li = this._threadLetters.indexOf(m), media = m.photo ? `<img class="th-lmedia" src="${m.photo}" alt="">` : '';
+        if (!mine) { const fresh = f?.unread && m.demo;
+          out += `<div class="th-lt in"><button type="button" class="th-lc${fresh ? ' fresh' : ''}" ${f ? `data-lv="${esc(f.id)}"` : `data-letter="${li}"`}><i class="th-fl" aria-hidden="true"></i>${fresh ? '<i class="th-ldot" aria-hidden="true"></i>' : ''}
+            <span class="th-lb"><small>${bottle ? 'Bottle' : 'Letter'}${person(m.from) && !f ? ` from ${esc(person(m.from).name)}` : ''} · ${ago(m.at) === 'now' ? 'just now' : ago(m.at) + ' ago'}</small>${media}${m.text ? `<p>“${esc(m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text)}”</p>` : ''}<span class="th-rd">Read ${bottle ? 'bottle' : 'letter'}</span></span></button></div>`; }
+        else out += `<div class="th-lt out"><button type="button" class="th-lc mine" data-letter="${li}"><span class="th-lb"><small>${bottle ? IC.bottle : IC.planeIc}${bottle ? 'You sent a bottle' : 'You threw a paper plane'} · ${ago(m.at) === 'now' ? 'just now' : ago(m.at) + ' ago'}</small>${media}${m.text ? `<p>“${esc(m.text)}”</p>` : ''}
+          <span class="th-st">${IC.check}${f && (f.online || m.demo) ? `Read by ${esc(f.name)}` : 'Delivered'}</span></span></button></div>`;
+        return;
+      }
+      const prev = all[k - 1], next = all[k + 1], same = o => o && !o.sys && !o.letter && o.from === m.from && Math.abs(o.at - m.at) < 5 * 60000 && dayOf(o.at) === day;
+      const pos = same(prev) ? (same(next) ? 'mid' : 'last') : (same(next) ? 'first' : 'solo');
+      const from = !f && !mine && (pos === 'first' || pos === 'solo') ? `<span class="th-from">${esc(person(m.from)?.name || '')}</span>` : '';
+      const body = m.voice ? `<span class="th-voice"><button type="button" class="th-play" data-act="thplay" data-mi="${m.mi}" aria-label="Play the voice note">${IC.play}</button><span class="th-wave" aria-hidden="true">${Array.from({ length: 18 }, (_, j) => `<i style="height:${(5 + Math.abs(Math.sin(j * 1.7 + (m.dur || 3))) * 14).toFixed(0)}px"></i>`).join('')}</span><em>${Math.max(1, Math.round(m.dur || 1))}s</em></span>`
+        : m.photo ? `<img class="th-photo" src="${m.photo}" alt="Photo">${m.text ? `<span class="th-text">${esc(m.text)}</span>` : ''}` : `<span class="th-text">${esc(m.text)}</span>`;
+      out += `<div class="th-m ${mine ? 'me' : 'them'} ${pos}${m.photo ? ' media' : ''}${k === lastMine && this._riseLast ? ' rise' : ''}" ${m.mi != null ? `data-mi="${m.mi}"` : ''} tabindex="0" aria-label="${esc((mine ? 'You' : person(m.from)?.name || name) + ', ' + hm(m.at) + ': ' + (m.voice ? 'voice note' : m.photo ? 'photo' : m.text))}">
+        ${from}${m.reply ? `<span class="th-rq"><b>${esc(m.reply.who)}</b>${esc(m.reply.text)}</span>` : ''}${body}<span class="th-time">${hm(m.at)}</span>${m.react ? `<span class="th-rx">${m.react}</span>` : ''}</div>`;
+      if (k === lastMine && f) out += `<p class="th-seen">${f.online ? `Seen ${hm(m.at + 60000)}` : 'Delivered'}</p>`;
+    });
+    this._riseLast = false;
+    const pinned = (this.data.pins || []).includes(id);
     return `
-      <header class="c-thead">
-        ${f ? avatar(f) : `<span class="c-stack">${who.slice(0, 2).map(p => avatar(p, 'sm')).join('')}</span>`}
-        <span class="c-mid"><span class="c-name">${esc(name)}</span><span class="c-line">${esc(sub)}</span></span>
-      </header>
-      <div class="c-msgs">
-        ${all.map(m => {
-          if (m.sys) return `<p class="c-sys">${m.text}</p>`;
-          const mine = m.from === 'me', from = !f && !mine ? `<span class="c-from">${esc(person(m.from)?.name || '')}</span>` : '';
-          if (m.letter) {                                               // a letter: a paper plane or a bottle; tap to read it
-            const bottle = m.kind === 'bottle';
-            return `<button type="button" class="c-msg ${mine ? 'me' : 'them'} c-lmsg" data-letter="${this._threadLetters.indexOf(m)}">${from}
-              <span class="c-lic">${bottle ? IC.bottle : IC.planeIc}</span>
-              <span class="c-ltxt"><b>${bottle ? (mine ? 'You sent a bottle' : 'A bottle for you') : (mine ? 'You threw a paper plane' : 'A paper plane for you')}</b><small>Tap to read</small></span>
-              <span class="c-at">${ago(m.at)}</span></button>`;
-          }
-          return `<div class="c-msg ${mine ? 'me' : 'them'}">${from}<span class="c-text">${esc(m.text)}</span><span class="c-at">${ago(m.at)}</span></div>`;
-        }).join('')}
-      </div>
-      <div class="c-tools">
-        <button type="button" class="c-round" data-act="back" aria-label="Back">${IC.back}</button>
-        ${f ? `<button type="button" class="c-round" data-act="write" data-id="${f.id}" aria-label="Write a letter to ${esc(f.name)}">${IC.planeIc}</button>` : ''}
-      </div>
-      ${f?.isNew && !msgs.length ? `<button type="button" class="c-sayhi" data-act="sayhi" data-id="${esc(f.id)}">Say hi 👋</button>` : ''}
-      <form class="c-compose" data-thread="${esc(id)}">
-        <input class="c-input" name="t" type="text" maxlength="500" placeholder="Message${f ? '' : ' the group'}…" autocomplete="off" aria-label="Message">
-        <button type="submit" class="c-send" aria-label="Send">${IC.send}</button>
-      </form>`;
+      <div class="th">
+        <div class="th-bg" aria-hidden="true"><div class="th-bay"></div><div class="th-veil"></div></div>
+        <header class="th-hd c-thead">
+          <button type="button" class="th-hb" data-act="back" aria-label="Back">${IC.back}</button>
+          ${f ? `<span class="al-avw">${avatar(f)}${f.online ? '<i class="al-on" aria-hidden="true"></i>' : ''}</span>` : `<span class="c-stack">${who.slice(0, 2).map(p => avatar(p, 'sm')).join('')}</span>`}
+          <span class="th-ht"><b>${esc(name)}${pinned ? `<i class="al-tag">${IC.pin}</i>` : ''}</b><small>${esc(sub)}</small></span>
+          ${f ? `<button type="button" class="th-hb ghost" data-act="write" data-id="${esc(f.id)}" aria-label="Write a letter to ${esc(f.name)}">${IC.planeIc}</button>` : ''}
+          <button type="button" class="th-hb ghost" data-act="thmore" aria-label="More">${IC.more}</button>
+        </header>
+        <div class="th-msgs c-msgs" role="log" aria-label="Messages">${out}<div class="th-typing" hidden aria-label="${esc(name)} is typing"><i></i><i></i><i></i></div></div>
+        ${f?.isNew && !msgs.length ? `<button type="button" class="c-sayhi" data-act="sayhi" data-id="${esc(f.id)}">Say hi 👋</button>` : ''}
+        <div class="th-tray" hidden>
+          ${f ? `<button type="button" data-act="write" data-id="${esc(f.id)}"><span class="pri">${IC.planeIc}</span><b>Letter</b></button><button type="button" data-act="thbottle"><span>${IC.bottle}</span><b>Bottle</b></button>` : ''}
+          <button type="button" data-act="thphoto"><span>${IC.camera}</span><b>Photo</b></button><button type="button" data-act="thmic"><span>${IC.mic}</span><b>Voice</b></button></div>
+        <div class="th-quote" hidden><i></i><span><b></b><small></small></span><button type="button" data-act="thnoreply" aria-label="Cancel the reply">${IC.close}</button></div>
+        <form class="c-compose th-cp" data-thread="${esc(id)}">
+          <button type="button" class="th-plus" data-act="thplus" aria-label="More ways to send" aria-expanded="false">${IC.plus}</button>
+          <input class="c-input" name="t" type="text" maxlength="500" placeholder="Message ${esc(f ? f.name : 'the group')}" autocomplete="off" aria-label="Message">
+          <button type="button" class="th-mic" data-act="thmic" aria-label="Record a voice note">${IC.mic}</button>
+          <button type="submit" class="th-send" aria-label="Send" hidden>${IC.up}</button>
+        </form>
+        <input class="th-file" type="file" accept="image/*" hidden>
+      </div>`;
+  }
+
+  /** Thread gestures: tap a bubble for its time, swipe it right to reply, hold it for reactions. */
+  _wireThread() {
+    const th = this.el.querySelector('.th'); if (!th) return;
+    const id = th.querySelector('.th-cp').dataset.thread, inp = th.querySelector('.c-input'), send = th.querySelector('.th-send'), mic = th.querySelector('.th-mic');
+    const sync = () => { const on = !!inp.value.trim(); send.hidden = !on; mic.hidden = on; };
+    inp.addEventListener('input', sync); sync();
+    if (this._reply) this._showReply();
+    th.querySelector('.th-file').addEventListener('change', e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) this._sendPhoto(id, f); });
+    for (const b of th.querySelectorAll('.th-m')) {
+      let d = null, holdT = 0;
+      b.addEventListener('pointerdown', e => { d = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, t: performance.now() }; holdT = setTimeout(() => { if (d && !d.moved) { d = null; this._bubbleFocus(b); } }, 450); });
+      b.addEventListener('pointermove', e => {
+        if (!d || e.pointerId !== d.id) return;
+        const dx = e.clientX - d.x, dy = e.clientY - d.y;
+        if (!d.moved && Math.hypot(dx, dy) > 8) { clearTimeout(holdT); if (dx > 0 && Math.abs(dx) > Math.abs(dy)) { d.moved = true; b.setPointerCapture?.(e.pointerId); b.style.transition = 'none'; } else { d = null; return; } }
+        if (d.moved) { const x = Math.min(70, dx * 0.6); b.style.transform = `translateX(${x}px)`; b.classList.toggle('replying', x > 40); }
+      });
+      const up = e => {
+        clearTimeout(holdT); if (!d || e.pointerId !== d.id) return;
+        const moved = d.moved, quick = performance.now() - d.t < 400, dx = e.clientX - d.x; d = null;
+        b.style.transition = ''; b.style.transform = ''; b.classList.remove('replying');
+        if (moved) { if (dx * 0.6 > 40) this._replyTo(b); return; }
+        if (quick) b.classList.toggle('showtime');
+      };
+      b.addEventListener('pointerup', up); b.addEventListener('pointercancel', () => { clearTimeout(holdT); d = null; b.style.transform = ''; b.classList.remove('replying'); });
+      b.addEventListener('contextmenu', e => { e.preventDefault(); this._bubbleFocus(b); });
+      b.addEventListener('keydown', e => { if (e.key === 'Enter') this._bubbleFocus(b); });
+    }
+  }
+
+  _threadMsg(b) { const th = this.el.querySelector('.th'), id = th?.querySelector('.th-cp').dataset.thread, mi = b?.dataset.mi; return mi == null ? null : { id, m: (this.data.messages[id] || [])[+mi] }; }
+
+  /** Reply: a "Replying to …" strip over the message box. */
+  _replyTo(b) {
+    const mine = b.classList.contains('me'), text = b.querySelector('.th-text')?.textContent || (b.querySelector('.th-voice') ? 'Voice note' : 'Photo');
+    this._reply = { who: mine ? 'You' : (this.el.querySelector('.th-ht b')?.textContent || ''), text: text.slice(0, 80) };
+    this._showReply(); this.el.querySelector('.c-input')?.focus(); try { navigator.vibrate?.(6); } catch {}
+  }
+  _showReply() {
+    const q = this.el.querySelector('.th-quote'); if (!q) return;
+    q.hidden = !this._reply; if (!this._reply) return;
+    q.querySelector('b').textContent = `Replying to ${this._reply.who}`; q.querySelector('small').textContent = this._reply.text;
+  }
+
+  /** Hold a bubble: it lifts out, the rest blurs; ocean reactions above, Reply / Copy / Answer with a letter below. */
+  _bubbleFocus(b) {
+    const th = this.el.querySelector('.th'); if (!th || th.querySelector('.th-focus')) return;
+    const r = b.getBoundingClientRect(), hr = th.getBoundingClientRect(), mine = b.classList.contains('me'), info = this._threadMsg(b);
+    const o = document.createElement('div'); o.className = 'th-focus'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Message options');
+    const top = Math.max(150, Math.min(hr.height - 300, r.top - hr.top));
+    o.innerHTML = `<div class="th-fback" data-act="thfclose"></div>
+      <div class="th-fwrap ${mine ? 'me' : 'them'}" style="top:${top.toFixed(0)}px">
+        ${info?.m ? `<div class="th-react">${['🐚', '🌊', '❤️', '😂', '🐢'].map(e => `<button type="button" data-act="threact" data-e="${e}" aria-label="React ${e}"${info.m.react === e ? ' class="on"' : ''}>${e}</button>`).join('')}</div>` : ''}
+        <div class="th-fclone">${b.outerHTML}</div>
+        <div class="th-menu"><button type="button" data-act="threply">${IC.reply}<span>Reply</span></button><button type="button" data-act="thcopy">${IC.copy}<span>Copy</span></button>
+          ${this.friends.some(f => f.id === th.querySelector('.th-cp').dataset.thread) ? `<button type="button" data-act="thletter">${IC.planeIc}<span>Answer with a letter</span></button>` : ''}</div></div>`;
+    o._src = b; th.appendChild(o); th.classList.add('focusing');
+    try { navigator.vibrate?.(10); } catch {}
+  }
+  _bubbleFocusClose() { const th = this.el.querySelector('.th'), o = th?.querySelector('.th-focus'); if (!o) return; th.classList.remove('focusing'); o.classList.add('out'); setTimeout(() => o.remove(), this.reduce ? 0 : 180); return o._src; }
+
+  /** Re-draw the thread in place (a reaction, a sent photo / voice note), keeping where you'd scrolled. */
+  _threadRedraw(toEnd) {
+    const m = this.el.querySelector('.th-msgs'), y = m?.scrollTop;
+    this._render(null);
+    const n = this.el.querySelector('.th-msgs'); if (n) n.scrollTop = toEnd ? n.scrollHeight : y;
+  }
+
+  async _sendPhoto(id, file) {
+    const img = new Image(); img.src = URL.createObjectURL(file);
+    try { await img.decode(); } catch { this._toast("Couldn't open that picture"); return; }
+    const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+    (this.data.messages[id] ||= []).push({ from: 'me', photo: c.toDataURL('image/jpeg', 0.78), text: '', at: Date.now() });
+    this._save(); this._riseLast = true; this._threadRedraw(true); this.audio?.plop?.(2);
+  }
+
+  /** Tap the microphone to record a voice note; tap again to send it. */
+  async _voice(id, btn) {
+    if (this._rec) { this._rec.stop(); return; }
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { this._toast('Voice notes need a microphone'); return; }
+    let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { this._toast('Microphone permission was not given'); return; }
+    const rec = new MediaRecorder(stream), chunks = [], t0 = performance.now(); this._rec = rec;
+    const cp = this.el.querySelector('.th-cp'); cp?.classList.add('recording');
+    const lab = document.createElement('span'); lab.className = 'th-recl'; cp?.appendChild(lab);
+    const tick = () => { if (this._rec !== rec) return; lab.textContent = `● ${Math.floor((performance.now() - t0) / 1000)}s · tap to send`; if (performance.now() - t0 > 30000) rec.stop(); else requestAnimationFrame(tick); }; tick();
+    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop()); this._rec = null; cp?.classList.remove('recording'); lab.remove();
+      const dur = (performance.now() - t0) / 1000; if (dur < 0.6) return;
+      const fr = new FileReader(); fr.onload = () => { (this.data.messages[id] ||= []).push({ from: 'me', voice: fr.result, dur, at: Date.now() }); this._save(); this._riseLast = true; this._threadRedraw(true); this.audio?.plop?.(1); };
+      fr.readAsDataURL(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
+    };
+    rec.start();
+  }
+
+  /** (for later, from a server) Show or hide "… is typing" — three little air bubbles. */
+  typing(id, on) { const th = this.el.querySelector(`.th-cp[data-thread="${CSS.escape(id)}"]`)?.closest('.th'), t = th?.querySelector('.th-typing'); if (!t) return; t.hidden = !on; if (on) { const m = th.querySelector('.th-msgs'); m.scrollTop = m.scrollHeight; } }
+
+  /** ⋯ in the header: Pin · Mute · Lock · Map. */
+  _threadMore(btn) {
+    const th = this.el.querySelector('.th'), id = th.querySelector('.th-cp').dataset.thread; th.querySelector('.th-pop')?.remove();
+    const pinned = (this.data.pins || []).includes(id), muted = (this.data.mutes || []).includes(id), locked = !!this.data.locks[id], f = this.friends.find(x => x.id === id);
+    const p = document.createElement('div'); p.className = 'th-pop'; p.setAttribute('role', 'menu');
+    p.innerHTML = `<button type="button" data-act="thpin">${pinned ? IC.unpin : IC.pin}<span>${pinned ? 'Unpin' : 'Pin to top'}</span></button>
+      <button type="button" data-act="thmute">${muted ? IC.bell : IC.bellOff}<span>${muted ? 'Unmute' : 'Mute'}</span></button>
+      <button type="button" data-act="thlock">${locked ? IC.unlock : IC.lock}<span>${locked ? 'Remove the lock' : 'Lock chat'}</span></button>
+      ${f ? `<button type="button" data-act="thmap">${IC.map}<span>See on the map</span></button>` : ''}`;
+    th.appendChild(p);
+    setTimeout(() => addEventListener('pointerdown', function off(e) { if (!p.contains(e.target)) { p.remove(); removeEventListener('pointerdown', off, true); } }, true), 0);
   }
 
   /** Open a letter from the thread: the paper, handwritten, with who sent it and how. */
@@ -1288,6 +1437,8 @@ export class Chats {
 
   // --- interaction ----------------------------------------------------------------------
   _click(e) {
+    const lvb = e.target.closest('[data-lv]');
+    if (lvb) { this._letterView(lvb.dataset.lv, lvb); return; }
     const env = e.target.closest('[data-letter-of]');
     if (env) { this._openEnvelope(env); return; }
     const lt = e.target.closest('[data-letter]');
@@ -1344,6 +1495,24 @@ export class Chats {
     else if (act === 'pin' || act === 'mute') { const k = act === 'pin' ? 'pins' : 'mutes', L = this.data[k] ||= [], id = a.dataset.id, i = L.indexOf(id); if (i < 0) L.push(id); else L.splice(i, 1); this._save(); this.audio?.plop?.(1); this._toast(act === 'pin' ? (i < 0 ? 'Pinned to the top' : 'Unpinned') : (i < 0 ? 'Muted' : 'Unmuted')); this._allRefresh(); }
     else if (act === 'lockchat') { const id = a.dataset.id; if (this.data.locks[id]) this.go('lockcode', 'remove:' + id); else { this._lockDraft = { ids: [id] }; this.go('locklevel'); } }
     else if (act === 'lvclose') this._lvClose();
+    else if (act === 'thplus') { const t = this.el.querySelector('.th-tray'); t.hidden = !t.hidden; a.setAttribute('aria-expanded', String(!t.hidden)); a.classList.toggle('open', !t.hidden); }
+    else if (act === 'thphoto') { this.el.querySelector('.th-tray').hidden = true; this.el.querySelector('.th-file').click(); }
+    else if (act === 'thmic') { const t = this.el.querySelector('.th-tray'); if (t) t.hidden = true; this._voice(this.el.querySelector('.th-cp').dataset.thread, a); }
+    else if (act === 'thbottle') { const id = this.el.querySelector('.th-cp').dataset.thread; this.close(); this.onBottle?.(id); }
+    else if (act === 'thplay') { const th = this.el.querySelector('.th'), id = th.querySelector('.th-cp').dataset.thread, m = (this.data.messages[id] || [])[+a.dataset.mi]; if (!m?.voice) return;
+      if (this._audioEl && this._audioBtn === a) { this._audioEl.pause(); this._audioEl = null; a.innerHTML = IC.play; return; }
+      this._audioEl?.pause(); if (this._audioBtn) this._audioBtn.innerHTML = IC.play; const au = new Audio(m.voice); this._audioEl = au; this._audioBtn = a; a.innerHTML = IC.pause; au.onended = () => { a.innerHTML = IC.play; this._audioEl = null; }; au.play().catch(() => {}); }
+    else if (act === 'thnoreply') { this._reply = null; this._showReply(); }
+    else if (act === 'thfclose') this._bubbleFocusClose();
+    else if (act === 'threply') { const b = this._bubbleFocusClose(); if (b) this._replyTo(b); }
+    else if (act === 'thcopy') { const b = this._bubbleFocusClose(); const t = b?.querySelector('.th-text')?.textContent || ''; if (t) navigator.clipboard?.writeText(t).then(() => this._pillToast(`${IC.copy}<span>Copied</span>`)).catch(() => {}); }
+    else if (act === 'thletter') { this._bubbleFocusClose(); const id = this.el.querySelector('.th-cp').dataset.thread; this.close(); this.onWrite?.(id); }
+    else if (act === 'threact') { const b = this._bubbleFocusClose(), info = this._threadMsg(b); if (info?.m) { info.m.react = info.m.react === a.dataset.e ? undefined : a.dataset.e; this._save(); this._threadRedraw(); try { navigator.vibrate?.(6); } catch {} } }
+    else if (act === 'thmore') this._threadMore(a);
+    else if (act === 'thpin' || act === 'thmute') { const id = this.el.querySelector('.th-cp').dataset.thread, k = act === 'thpin' ? 'pins' : 'mutes', L = this.data[k] ||= [], i = L.indexOf(id); if (i < 0) L.push(id); else L.splice(i, 1); this._save(); this.el.querySelector('.th-pop')?.remove();
+      this._pillToast(act === 'thpin' ? `${IC.pin}<span>${i < 0 ? 'Pinned to the top' : 'Unpinned'}</span>` : `${i < 0 ? IC.bellOff : IC.bell}<span>${i < 0 ? 'Muted' : 'Unmuted'}</span>`); if (act === 'thpin') this._threadRedraw(); }
+    else if (act === 'thlock') { const id = this.el.querySelector('.th-cp').dataset.thread; this.el.querySelector('.th-pop')?.remove(); if (this.data.locks[id]) this.go('lockcode', 'remove:' + id); else { this._lockDraft = { ids: [id] }; this.go('locklevel'); } }
+    else if (act === 'thmap') { const id = this.el.querySelector('.th-cp').dataset.thread; this.close(); this.onMapPerson?.(id); }
     else if (act === 'lvchat') { const id = this.el.querySelector('.al-lv')?.dataset.id; this._lvClose(() => { if (this.data.locks[id]) this._challenge(id, a, () => this.go('thread', id)); else this.go('thread', id); }); }
     else if (act === 'lvpin' || act === 'lvmute' || act === 'lvlock') this._lvAction(act.slice(2));
     else if (act === 'peekclose' || act === 'peekopen') { const o = this.el.querySelector('.c-peekov'); o?.classList.add('out'); setTimeout(() => o?.remove(), this.reduce ? 0 : 220); if (act === 'peekopen') { const id = a.dataset.id; if (this.data.locks[id]) this._challenge(id, a, () => this.go('thread', id)); else this.go('thread', id); } }
@@ -2157,6 +2326,7 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const chats = f.closest('.chats')?._owner; const t = f.t.value.trim(); if (!t || !chats) return;
   const id = f.dataset.thread;
-  (chats.data.messages[id] ||= []).push({ from: 'me', text: t, at: Date.now() });
-  chats._save(); chats._render(null); chats.el.querySelector('.c-compose input')?.focus({ preventScroll: true });
+  (chats.data.messages[id] ||= []).push({ from: 'me', text: t, at: Date.now(), ...(chats._reply ? { reply: chats._reply } : {}) });
+  chats._reply = null; chats._riseLast = true;
+  chats._save(); chats._render(null); chats.el.querySelector('.c-compose input')?.focus({ preventScroll: true }); chats.audio?.plop?.(2);
 });

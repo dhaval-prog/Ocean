@@ -206,6 +206,9 @@ const notes = new Notifications({
 });
 letter.onArrive = p => { notes.add({ kind: Math.random() < 0.7 ? 'plane' : 'bottle', who: p.name, id: p.id }); if (mapView.isOpen) mapView.ripple(p.id); };   // (a ripple on their marker if the map is open)
 // a new friend (they accepted, or you did): their circle joins the letter's row with a splash
+// from a chat: send them a bottle (the camera), or see them on the map
+chats.onBottle = id => { const i = letter.recipients.findIndex(r => r.id === id); if (i >= 0) letter.select(i); compose.cam.open(letter.recipient); };
+chats.onMapPerson = id => { if (!mapView.boatImg) mapView.boatImg = boatPicture(); mapView._back = false; mapView.open(id); };
 chats.onFriendAdded = (p, how) => { letter.addFriend(p); if (how === 'accepted') notes.add({ kind: 'accepted', who: p.name, id: p.id }); };
 
 // on the letter: a boat button (bottom left: put the letter away, back to the boat) and a chat button
