@@ -372,7 +372,8 @@ export class Letter {
   }
 
   _writeSign() {
-    const text = `— ${ME.name}`;
+    let who = ME.name; try { who = JSON.parse(localStorage.getItem('ocean.chats'))?.settings?.sign || ME.name; } catch {}   // Settings → Sign my letters
+    const text = `— ${who}`;
     this.signEl.innerHTML = [...text].map((ch, i) => ch === ' ' ? ' ' : `<span class="c f" style="animation-delay:${600 + i * 70}ms">${esc(ch)}</span>`).join('');
     this.sign = text;
   }

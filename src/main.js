@@ -509,6 +509,7 @@ function setSound(on) {                                             // the Sound
   if (!muted) ambience.start();
   ambience.setMuted(muted);
 }
+chats.onSound = on => setSound(on);                                // Settings → Sounds & haptics
 const firstGesture = () => { if (!muted) ambience.start(); };
 window.addEventListener('pointerdown', firstGesture, { once: true });
 window.addEventListener('keydown', firstGesture, { once: true });

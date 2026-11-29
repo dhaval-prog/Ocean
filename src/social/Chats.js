@@ -24,6 +24,16 @@ const VIA = { map: 'Found you on the map', code: 'Has your invite code', link: '
 const km = (a, b) => { const R = 6371, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r;
   const h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
 
+const SIC = {
+  qr: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM14 18.5h2v1.5h-2zM18 14h2v2h-2z" fill="currentColor"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 15a7 7 0 0 1-9.5-9.5A7.5 7.5 0 1 0 19 15z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  wave: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 3 2M3 16c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  sound: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4zM15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  face: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3M9 9.5v1M15 9.5v1M12 9v4h-1M9 16c1.7 1.3 4.3 1.3 6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  addp: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 19c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5M18 8v6M15 11h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  msg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+};
 const IC = {
   plane: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M30 2L13 9.5l5 2.6L30 2zm0 0l-9.6 13.5-2.4-3.4" fill="currentColor"/><path d="M2 20c3-1 5-2 7-3.5M7 21c2-.6 3.5-1.3 5-2.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.5 3.5"/></svg>',
   chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5a7.5 7 0 0 1 15 0 7.5 7 0 0 1-10.6 6.4L4 19.5l1.4-3.7A6.8 6.8 0 0 1 4 11.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.6 11.5h.01M11.5 11.5h.01M14.4 11.5h.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
@@ -357,7 +367,7 @@ export class Chats {
   /** forward: true slides in from the right, false from the left, null redraws in place. */
   _render(forward) {
     const { page, arg } = this.stack.at(-1);
-    let html = { list: () => this._list(), all: () => this._all(), settings: () => this._settings(), lockpick: () => this._lockPick(),
+    let html = { list: () => this._list(), all: () => this._all(), settings: () => this._settings(), privacy: () => this._privacy(), notif: () => this._notif(), letters: () => this._lettersPage(), lockpick: () => this._lockPick(),
       locklevel: () => this._lockLevel(), lockcode: () => this._lockCode(arg), group: () => this._group(), add: () => this._add(arg), thread: () => this._thread(arg), scan: () => this._scan() }[page]();
     const anim = forward == null ? '' : forward ? 'in-fwd' : 'in-back';
     // the list and the threads sit in a frosted glass sheet over the live ocean (tap the sea above it,
@@ -373,7 +383,7 @@ export class Chats {
     if (page === 'add' || page === 'all') this._wireLane();
     if (page === 'all') { this._wireAll(); this._allUnread = this._unreadMap(); }
     if (page === 'lockcode') this._wireLockCode();
-    if (page === 'settings') this._wireBio();
+    if (['settings', 'privacy', 'notif', 'letters'].includes(page)) this._wireSettings();
     if (page === 'locklevel') this._wirePreviews();
     if (page === 'list') requestAnimationFrame(() => this._layoutBubbles()); else this._bubs = null;
     if (page === 'scan') this._startScan();
@@ -408,20 +418,208 @@ export class Chats {
   }
 
   // --- bubble chat settings: bubble locks -------------------------------------------------------
+  // --- settings -------------------------------------------------------------------------
+  /** Saved preferences (on this device, with the chats). */
+  get S() {
+    const d = { readReceipts: true, findMe: 'fof', showMap: true, showOnline: true, lockLevel: 'medium', nLetters: true, nRequests: true, nChats: 'friends', quietOn: true, qFrom: 22, qTo: 7, sendKind: 'plane', status: 'Off to the beach 🌊', sign: '' };
+    return (this.data.settings = { ...d, ...(this.data.settings || {}) });
+  }
+  _setS(k, v) { this.S; this.data.settings[k] = v; this._save(); }
+  _soundOn() { try { return localStorage.getItem('ocean.muted') !== '1'; } catch { return true; } }
+  _hourTxt(h) { const m = Math.round((h % 1) * 60), H = Math.floor(h) % 24, h12 = H % 12 || 12; return `${h12}${m ? ':' + String(m).padStart(2, '0') : ''} ${H < 12 ? 'AM' : 'PM'}`; }
+  _quietTxt() { const S = this.S; return S.quietOn ? `Quiet ${this._hourTxt(S.qFrom)} – ${this._hourTxt(S.qTo)}` : 'Quiet tide off'; }
+
+  /** One settings row: a switch (the whole row toggles), a link to a page (›), or a value. */
+  _stRow(o) {
+    const ic = o.icon ? `<span class="st-ic" style="--ic:${o.color}">${o.icon}</span>` : '';
+    const tx = `<span class="st-tx"><b>${o.label}</b>${o.sub ? `<small>${o.sub}</small>` : ''}</span>`;
+    const k = esc(((o.k || '') + ' ' + o.label + ' ' + (o.sub || '')).toLowerCase());
+    if (o.sw != null) return `<button type="button" class="st-it" role="switch" aria-checked="${!!o.sw}" data-act="stsw" data-key="${o.key}" data-k="${k}">${ic}${tx}<span class="st-sw" aria-hidden="true"><i></i></span></button>`;
+    return `<button type="button" class="st-it" data-act="${o.act || 'stgo'}" ${o.page ? `data-page="${o.page}"` : ''} data-k="${k}">${ic}${tx}${o.val != null ? `<span class="st-val">${o.val}</span>` : ''}<span class="st-ch" aria-hidden="true">›</span></button>`;
+  }
+
+  /** Settings home: you at the top, then Privacy · Letters & notifications · The ocean, as glass
+   *  cards; each row shows what it's set to; search filters the rows. */
   _settings() {
-    const locked = this._chats().filter(c => this.data.locks[c.id]);
+    const S = this.S, nLocked = Object.keys(this.data.locks).length, find = { everyone: 'Everyone', fof: 'Friends of friends', code: 'Code only' }[S.findMe];
+    const I = SIC;
     return `
-      <div class="c-scroll pad">
-        <div class="c-bar"><button type="button" class="c-round dark" data-act="back" aria-label="Back">${IC.back}</button></div>
-        <h1 class="c-title">Settings</h1>
-        <p class="c-sub">Lock a bubble with a 4-character code. To open it, you pick the right bubbles from the ones that float out.</p>
-        <button type="button" class="c-primary" data-act="setlock">${IC.lock}<span>Set bubble lock</span></button>
-        <label class="c-row c-bio" hidden><span class="c-mid"><span class="c-name">Unlock with Face ID / fingerprint</span><span class="c-line">The bubbles stay as the fallback</span></span><input type="checkbox" switch data-bio ${this.data.bio ? 'checked' : ''}></label>
-        ${locked.length ? `<p class="c-label">Locked bubbles</p><div class="c-pick">${locked.map(c => `
-          <div class="c-row">${c.kind === 'group' ? `<span class="c-av c-lock">${IC.group}</span>` : avatar(c.who[0])}
-            <span class="c-mid"><span class="c-name">${esc(c.name)}</span><span class="c-line">${this.data.locks[c.id].level[0].toUpperCase() + this.data.locks[c.id].level.slice(1)} lock</span></span>
-            <button type="button" class="c-pill" data-act="unlockrm" data-id="${c.id}">Remove</button></div>`).join('')}</div>` : ''}
+      <div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
+      <div class="c-scroll pad st">
+        <h1 class="c-title st-title">Settings</h1>
+        <label class="st-search">${IC.search}<input type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off" enterkeyhint="search"></label>
+        <div class="st-prof">${avatar(ME)}
+          <span class="st-pn"><b>${esc(ME.name)}</b><small>${esc(this.handle)} · ${esc(ME.city || '')}</small>
+            <button type="button" class="st-status" data-act="ststatus" aria-label="Your status: ${esc(S.status || 'none')}. Tap to change">${esc(S.status || 'Add a status')}</button></span>
+          <button type="button" class="st-qr" data-act="stmycode" aria-label="My code">${I.qr}</button></div>
+        <div class="st-groups">
+          <section class="st-g"><p class="st-sec">Privacy</p><div class="st-card">
+            ${this._stRow({ icon: IC.lock, color: '#0f3a54', label: 'Bubble lock', sub: nLocked ? `${nLocked} chat${nLocked > 1 ? 's' : ''} locked` : 'No chats locked', page: 'privacy', k: 'lock code face id fingerprint level' })}
+            ${this._stRow({ icon: I.pin, color: '#3d7fc4', label: 'Who can find me', sub: `${find} · ${S.showMap ? 'city only on the map' : 'hidden from the map'}`, page: 'privacy', k: 'map online location blocked find discover' })}
+            ${this._stRow({ icon: IC.check, color: '#2a8a68', label: 'Read receipts', sub: 'Let friends see when you\'ve read', sw: S.readReceipts, key: 'readReceipts', k: 'seen read' })}
+          </div></section>
+          <section class="st-g"><p class="st-sec">Letters &amp; notifications</p><div class="st-card">
+            ${this._stRow({ icon: IC.planeIc, color: '#e07a5f', label: 'Letters &amp; bottles', val: S.sendKind === 'bottle' ? 'Bottle' : 'Paper plane', page: 'letters', k: 'plane bottle signature sign send' })}
+            ${this._stRow({ icon: I.moon, color: '#7a6bd0', label: 'Notifications', sub: this._quietTxt(), page: 'notif', k: 'quiet hours tide alerts muted requests messages' })}
+          </div></section>
+          <section class="st-g"><p class="st-sec">The ocean</p><div class="st-card">
+            ${this._stRow({ icon: I.wave, color: '#4bb3c8', label: 'Calm mode', sub: 'Fewer shells, gentler motion', sw: !!this._calmOn(), key: 'calm', k: 'motion shells coral reduce' })}
+            ${this._stRow({ icon: I.sound, color: '#d6a43a', label: 'Sounds &amp; haptics', sub: 'Plops, waves and little buzzes', sw: this._soundOn(), key: 'sound', k: 'audio music vibrate haptics' })}
+          </div></section>
+          <p class="st-none" hidden>No settings match.</p>
+        </div>
+      </div>
+      <button type="button" class="c-round st-dock" data-act="back" aria-label="Back">${IC.back}</button>`;
+  }
+  _calmOn() { if (this._calm == null) { let v = null; try { v = localStorage.getItem('ocean.calm'); } catch {} this._calm = v == null ? this.reduce : v === '1'; } return this._calm; }
+
+  _stHead(title) {
+    return `<div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
+      <div class="st-hd"><button type="button" class="st-back" data-act="back" aria-label="Back">${IC.back}</button><h1>${title}</h1></div>`;
+  }
+
+  /** Privacy: lock a chat right on its bubble (tap → it frosts over; tap a locked one to take the lock
+   *  off), how hard new locks are, Face ID, who can find you, the map and the online dot. */
+  _privacy() {
+    const S = this.S, chats = this._chats().slice(0, 7);
+    const spots = [[4, 10, 74], [28, 82, 58], [50, 12, 66], [74, 78, 58], [7, 128, 54], [52, 150, 52], [79, 168, 46]];
+    const L = [['easy', 'Gentle', '8 letters · 4 numbers', 4], ['medium', 'Deep', '13 letters · 6 numbers', 6], ['hard', 'Abyss', 'every letter and number', 8]];
+    const lockB = (c, k) => { const [x, y, d] = spots[k], lk = !!this.data.locks[c.id];
+      return `<button type="button" class="st-bb${lk ? ' locked' : ''}" data-act="stlock" data-id="${esc(c.id)}" style="left:${x}%;top:${y}px;--d:${d}px;--k:${k}" aria-label="${esc(c.name)}: ${lk ? 'locked. Tap to remove the lock' : 'tap to lock'}">
+        ${c.kind === 'group' ? `<span class="c-av"><b>${esc(c.name.slice(0, 2).toUpperCase())}</b></span>` : avatar(c.who[0])}<i class="st-frost" aria-hidden="true"></i><em class="st-lk" aria-hidden="true">${IC.lock}</em><small>${esc(c.name)}</small></button>`; };
+    return `${this._stHead('Privacy')}
+      <div class="c-scroll pad st st-sub">
+        <p class="st-sec">Bubble lock</p>
+        <div class="st-sea" style="height:${chats.length > 4 ? 236 : 176}px">${chats.map(lockB).join('')}</div>
+        <p class="st-hint">Tap a bubble to lock it — tap a locked one to take the lock off.</p>
+        <div class="st-lv" role="radiogroup" aria-label="How hard new locks are">${L.map(([id, n, d, dots]) => `<button type="button" role="radio" aria-checked="${S.lockLevel === id}" class="${S.lockLevel === id ? 'on' : ''}" data-act="stlevel" data-level="${id}"><span class="st-dots">${'<i></i>'.repeat(dots)}</span><b>${n}</b><small>${d}</small></button>`).join('')}</div>
+        <div class="st-card c-bio" hidden style="margin-top:10px"><button type="button" class="st-it" role="switch" aria-checked="${!!this.data.bio}" data-act="stbio"><span class="st-ic" style="--ic:#0f3a54">${SIC.face}</span><span class="st-tx"><b>Unlock with Face ID</b><small>The bubbles stay as the backup</small></span><span class="st-sw" aria-hidden="true"><i></i></span></button></div>
+        <p class="st-sec">Who can find me</p>
+        <div class="st-seg" role="radiogroup" aria-label="Who can find me">${[['everyone', 'Everyone'], ['fof', 'Friends of friends'], ['code', 'Code only']].map(([v, n]) => `<button type="button" role="radio" aria-checked="${S.findMe === v}" data-act="stfind" data-v="${v}">${n}</button>`).join('')}</div>
+        <p class="st-hint">${S.findMe === 'code' ? 'Only people with your invite code can add you.' : 'Others see your city — never your exact spot.'}</p>
+        <div class="st-card" style="margin-top:12px">
+          ${this._stRow({ label: 'Show me on the map', sw: S.showMap, key: 'showMap' })}
+          ${this._stRow({ label: 'Show when I\'m online', sub: 'The green dot on your bubble', sw: S.showOnline, key: 'showOnline' })}
+          ${this._stRow({ label: 'Blocked people', val: 'None', act: 'stblocked' })}
+        </div>
       </div>`;
+  }
+
+  /** Notifications: the quiet tide (drag 🌙 and ☀️ round a 24-hour ring), what you hear about, muted
+   *  chats (unmute from here), and a preview of how one will look. */
+  _notif() {
+    const S = this.S, muted = (this.data.mutes || []).map(id => this._chats().find(c => c.id === id)).filter(Boolean);
+    return `${this._stHead('Notifications')}
+      <div class="c-scroll pad st st-sub">
+        <div class="st-secrow"><p class="st-sec">Quiet tide</p><button type="button" class="st-mini" role="switch" aria-checked="${S.quietOn}" data-act="stsw" data-key="quietOn" aria-label="Quiet tide"><span class="st-sw" aria-hidden="true"><i></i></span></button></div>
+        <div class="st-dial${S.quietOn ? '' : ' off'}">${this._dialSVG()}<div class="st-dc" aria-live="polite"></div></div>
+        <p class="st-sec">Tell me about</p>
+        <div class="st-card">
+          ${this._stRow({ icon: IC.planeIc, color: '#e07a5f', label: 'New letters &amp; bottles', sw: S.nLetters, key: 'nLetters' })}
+          ${this._stRow({ icon: SIC.addp, color: '#3d7fc4', label: 'Friend requests', sw: S.nRequests, key: 'nRequests' })}
+          ${this._stRow({ icon: SIC.msg, color: '#4bb3c8', label: 'Chat messages', val: { all: 'Everyone', friends: 'Friends', off: 'Off' }[S.nChats], act: 'stchats' })}
+          ${this._stRow({ icon: IC.bellOff, color: '#8a97a3', label: 'Muted chats', val: String(muted.length), act: 'stmuted' })}
+          <div class="st-muted" hidden>${muted.length ? muted.map(c => `<div class="st-mrow">${c.kind === 'group' ? '' : avatar(c.who[0], 'sm')}<span>${esc(c.name)}</span><button type="button" data-act="stunmute" data-id="${esc(c.id)}">Unmute</button></div>`).join('') : '<p class="st-hint">No muted chats.</p>'}</div>
+        </div>
+        <div class="st-prev" aria-live="polite"></div>
+      </div>`;
+  }
+  _dialSVG() {
+    return `<svg viewBox="-24 -24 298 298" role="group" aria-label="Quiet hours">
+      <defs><linearGradient id="st-nt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4b4fa6"/><stop offset="1" stop-color="#0f3a54"/></linearGradient></defs>
+      <circle cx="125" cy="125" r="100" fill="none" stroke="rgba(15,58,84,.09)" stroke-width="22"/>
+      ${Array.from({ length: 24 }, (_, h) => { const a = h / 24 * Math.PI * 2, r1 = 84, r2 = h % 6 ? 80 : 76; return `<line x1="${(125 + r1 * Math.sin(a)).toFixed(1)}" y1="${(125 - r1 * Math.cos(a)).toFixed(1)}" x2="${(125 + r2 * Math.sin(a)).toFixed(1)}" y2="${(125 - r2 * Math.cos(a)).toFixed(1)}" stroke="rgba(15,58,84,.18)" stroke-width="1.5"/>`; }).join('')}
+      <path class="st-arc" fill="none" stroke="url(#st-nt)" stroke-width="22" stroke-linecap="round"/>
+      <g font-family="Figtree, system-ui" font-size="12" font-weight="700" fill="#6a8394" text-anchor="middle"><text x="125" y="-8">12 AM</text><text x="255" y="129">6 AM</text><text x="125" y="268">12 PM</text><text x="-5" y="129">6 PM</text></g>
+      <g class="st-h" data-h="qFrom" tabindex="0" role="slider" aria-label="Quiet from" aria-valuemin="0" aria-valuemax="23.5"><circle r="17" fill="#fff" stroke="#0f3a54" stroke-width="2"/><text y="5.5" text-anchor="middle" font-size="15">🌙</text></g>
+      <g class="st-h" data-h="qTo" tabindex="0" role="slider" aria-label="Quiet until" aria-valuemin="0" aria-valuemax="23.5"><circle r="17" fill="#fff" stroke="#0f3a54" stroke-width="2"/><text y="5.5" text-anchor="middle" font-size="15">☀️</text></g>
+    </svg>`;
+  }
+  _drawDial() {
+    const box = this.el.querySelector('.st-dial'); if (!box) return;
+    const S = this.S, P = h => { const a = h / 24 * Math.PI * 2; return [125 + 100 * Math.sin(a), 125 - 100 * Math.cos(a)]; };
+    const [x1, y1] = P(S.qFrom), [x2, y2] = P(S.qTo), span = ((S.qTo - S.qFrom) % 24 + 24) % 24;
+    box.querySelector('.st-arc').setAttribute('d', span ? `M ${x1.toFixed(1)} ${y1.toFixed(1)} A 100 100 0 ${span > 12 ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}` : '');
+    for (const g of box.querySelectorAll('.st-h')) { const [x, y] = P(S[g.dataset.h]); g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); g.setAttribute('aria-valuenow', S[g.dataset.h]); g.setAttribute('aria-valuetext', this._hourTxt(S[g.dataset.h])); }
+    const hrs = span % 1 ? `${Math.floor(span)}½` : span;
+    box.querySelector('.st-dc').innerHTML = S.quietOn ? `<div><b>${hrs} h</b><small>${this._hourTxt(S.qFrom)} – ${this._hourTxt(S.qTo)}<br>letters wait quietly</small></div>` : `<div><b>Off</b><small>You'll hear about<br>letters any time</small></div>`;
+    this._drawPreview();
+  }
+  _inQuiet(d = new Date()) { const S = this.S; if (!S.quietOn) return false; const h = d.getHours() + d.getMinutes() / 60; return S.qFrom < S.qTo ? h >= S.qFrom && h < S.qTo : h >= S.qFrom || h < S.qTo; }
+  _drawPreview() {
+    const p = this.el.querySelector('.st-prev'); if (!p) return;
+    const S = this.S, f = this.friends[0]?.name || 'Willa';
+    p.innerHTML = !S.nLetters ? `<span class="st-pe">🔕</span><span>Preview<small>New letters arrive silently</small></span>`
+      : this._inQuiet() ? `<span class="st-pe">🌙</span><span>Preview · quiet tide now<small>“${esc(f)} sent you a bottle” waits until ${this._hourTxt(S.qTo)}</small></span>`
+      : `<span class="st-pe">🍾</span><span>Preview<small>“${esc(f)} sent you a bottle 🌊”</small></span>`;
+  }
+  _wireDial() {
+    const box = this.el.querySelector('.st-dial'); if (!box) return;
+    const svg = box.querySelector('svg'); let drag = null;
+    const hourAt = e => { const r = svg.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let a = Math.atan2(e.clientX - cx, cy - e.clientY); if (a < 0) a += Math.PI * 2; return (Math.round(a / (Math.PI * 2) * 48) % 48) / 2; };
+    const set = (k, h) => { if (this.S[k] === h) return; this.data.settings[k] = h; this._drawDial(); try { navigator.vibrate?.(3); } catch {} };
+    for (const g of box.querySelectorAll('.st-h')) {
+      g.addEventListener('pointerdown', e => { if (!this.S.quietOn) return; e.preventDefault(); drag = g.dataset.h; g.classList.add('drag'); svg.setPointerCapture?.(e.pointerId); });
+      g.addEventListener('keydown', e => { const d = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5 }[e.key]; if (d == null) return; e.preventDefault(); set(g.dataset.h, ((this.S[g.dataset.h] + d) % 24 + 24) % 24); this._save(); });
+    }
+    svg.addEventListener('pointermove', e => { if (drag) set(drag, hourAt(e)); });
+    const up = () => { if (!drag) return; box.querySelector('.st-h.drag')?.classList.remove('drag'); drag = null; this._save(); this.audio?.plop?.(1); };
+    svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+    this._drawDial();
+  }
+
+  /** Letters & bottles: what you start with, and how you sign. */
+  _lettersPage() {
+    const S = this.S;
+    return `${this._stHead('Letters &amp; bottles')}
+      <div class="c-scroll pad st st-sub">
+        <p class="st-sec">Put first in the picker</p>
+        <div class="st-kinds" role="radiogroup" aria-label="Put first in the picker">
+          ${[['plane', 'Paper plane', 'Flies to one friend', IC.planeIc], ['bottle', 'Bottle', 'Drifts to one or more', IC.bottleIc]].map(([v, n, d, ic]) => `<button type="button" role="radio" aria-checked="${S.sendKind === v}" data-act="stkind" data-v="${v}"><span class="st-kic">${ic}</span><b>${n}</b><small>${d}</small></button>`).join('')}
+        </div>
+        <p class="st-sec">Sign my letters</p>
+        <label class="st-card st-sign"><span class="st-signp">— </span><input type="text" maxlength="40" value="${esc(S.sign || '')}" placeholder="${esc(ME.name)}" aria-label="Sign your letters as"></label>
+        <p class="st-hint">Shown at the bottom of every letter you write.</p>
+      </div>`;
+  }
+
+  /** Search: rows that match stay, the rest (and empty groups) fold away. */
+  _wireSettings() {
+    const inp = this.el.querySelector('.st-search input');
+    inp?.addEventListener('input', () => {
+      const q = inp.value.trim().toLowerCase(); let any = false;
+      for (const g of this.el.querySelectorAll('.st-g')) {
+        let n = 0; for (const r of g.querySelectorAll('.st-it')) { const on = !q || r.dataset.k.includes(q); r.hidden = !on; n += on; }
+        g.hidden = !n; any ||= !!n;
+      }
+      this.el.querySelector('.st-none').hidden = any;
+    });
+    const sign = this.el.querySelector('.st-sign input');
+    sign?.addEventListener('change', () => { this._setS('sign', sign.value.trim()); this._pillToast(`${IC.check}<span>Saved</span>`); });
+    if (this.stack.at(-1)?.page === 'privacy') this._wireBio();
+    this._wireDial();
+  }
+
+  /** A switch flipped: it saves straight away (a plop and a little buzz), no Save button. */
+  _stToggle(btn) {
+    const k = btn.dataset.key, on = btn.getAttribute('aria-checked') !== 'true';
+    btn.setAttribute('aria-checked', String(on));
+    if (k === 'calm') { this._calm = on; try { localStorage.setItem('ocean.calm', on ? '1' : '0'); } catch {} this.el.classList.toggle('calm', on); }
+    else if (k === 'sound') { this.onSound?.(on); try { localStorage.setItem('ocean.muted', on ? '0' : '1'); } catch {} }
+    else this._setS(k, on);
+    if (k === 'quietOn') { this.el.querySelector('.st-dial')?.classList.toggle('off', !on); this._drawDial(); }
+    if (k === 'nLetters') this._drawPreview();
+    if (k !== 'sound' || on) this.audio?.plop?.(on ? 2 : 0);
+    try { navigator.vibrate?.(on ? 6 : 4); } catch {}
+  }
+
+  /** Status on your profile card: tap to type a new one. */
+  _editStatus(btn) {
+    const inp = document.createElement('input'); inp.className = 'st-statusin'; inp.maxLength = 40; inp.value = this.S.status || ''; inp.placeholder = 'What are you up to?'; inp.setAttribute('aria-label', 'Your status');
+    btn.replaceWith(inp); inp.focus(); inp.select();
+    let fin = false; const done = () => { if (fin || !inp.isConnected) return; fin = true; this._setS('status', inp.value.trim()); const b = document.createElement('button'); b.type = 'button'; b.className = 'st-status'; b.dataset.act = 'ststatus'; b.textContent = this.S.status || 'Add a status'; inp.replaceWith(b); };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(); if (e.key === 'Escape') { inp.value = this.S.status; done(); } });
+    inp.addEventListener('blur', done);
   }
 
   _lockPick() {
@@ -441,7 +639,7 @@ export class Chats {
   async _wireBio() {
     const row = this.el.querySelector('.c-bio'); if (!row || !(await this._bioAvailable())) return;
     row.hidden = false;
-    const sw = row.querySelector('input');
+    const sw = row.querySelector('input'); if (!sw) return;
     sw.addEventListener('change', async () => {
       if (sw.checked) { try { await this._bioSetup(); this._toast('Face ID / fingerprint is on'); } catch { sw.checked = false; this._toast("Couldn't set it up"); } }
       else { delete this.data.bio; this._save(); }
@@ -500,7 +698,7 @@ export class Chats {
         this._save(); this._lockDraft = null;
         boxes.forEach((b, k) => setTimeout(() => b.classList.add('sealed'), k * 70)); this.audio?.ready?.(); try { navigator.vibrate?.([10, 30, 18]); } catch {}
         say('Sealed and locked!', 'ok');
-        setTimeout(() => { this.stack = [{ page: 'list' }, { page: 'settings' }]; this._render(false); }, 700);
+        setTimeout(() => { this.stack = [{ page: 'list' }, { page: 'settings' }, { page: 'privacy' }]; this._render(false); this._pillToast(`${IC.lock}<span>Locked</span>`); }, 700);
       } else {
         const id = mode.slice(7), L = this.data.locks[id];
         if (L && await this._hash(L.salt, v) === L.hash) { delete this.data.locks[id]; this._save(); say('Lock removed', 'ok'); setTimeout(() => this.back(), 600); }
@@ -1372,7 +1570,7 @@ export class Chats {
           out += `<div class="th-lt in"><button type="button" class="th-lc${fresh ? ' fresh' : ''}" ${f ? `data-lv="${esc(f.id)}"` : `data-letter="${li}"`}><i class="th-fl" aria-hidden="true"></i>${fresh ? '<i class="th-ldot" aria-hidden="true"></i>' : ''}
             <span class="th-lb"><small>${bottle ? 'Bottle' : 'Letter'}${person(m.from) && !f ? ` from ${esc(person(m.from).name)}` : ''} · ${ago(m.at) === 'now' ? 'just now' : ago(m.at) + ' ago'}</small>${media}${m.text ? `<p>“${esc(m.text.length > 90 ? m.text.slice(0, 88) + '…' : m.text)}”</p>` : ''}<span class="th-rd">Read ${bottle ? 'bottle' : 'letter'}</span></span></button></div>`; }
         else out += `<div class="th-lt out"><button type="button" class="th-lc mine" data-letter="${li}"><span class="th-lb"><small>${bottle ? IC.bottle : IC.planeIc}${bottle ? 'You sent a bottle' : 'You threw a paper plane'} · ${ago(m.at) === 'now' ? 'just now' : ago(m.at) + ' ago'}</small>${media}${m.text ? `<p>“${esc(m.text)}”</p>` : ''}
-          <span class="th-st">${IC.check}${f && (f.online || m.demo) ? `Read by ${esc(f.name)}` : 'Delivered'}</span></span></button></div>`;
+          <span class="th-st">${IC.check}${f && (f.online || m.demo) && this.S.readReceipts ? `Read by ${esc(f.name)}` : 'Delivered'}</span></span></button></div>`;
         return;
       }
       const prev = all[k - 1], next = all[k + 1], same = o => o && !o.sys && !o.letter && o.from === m.from && Math.abs(o.at - m.at) < 5 * 60000 && dayOf(o.at) === day;
@@ -1382,7 +1580,7 @@ export class Chats {
         : m.photo ? `<img class="th-photo" src="${m.photo}" alt="Photo">${m.text ? `<span class="th-text">${esc(m.text)}</span>` : ''}` : `<span class="th-text">${esc(m.text)}</span>`;
       out += `<div class="th-m ${mine ? 'me' : 'them'} ${pos}${m.photo ? ' media' : ''}${k === lastMine && this._riseLast ? ' rise' : ''}" ${m.mi != null ? `data-mi="${m.mi}"` : ''} tabindex="0" aria-label="${esc((mine ? 'You' : person(m.from)?.name || name) + ', ' + hm(m.at) + ': ' + (m.voice ? 'voice note' : m.photo ? 'photo' : m.text))}">
         ${from}${m.reply ? `<span class="th-rq"><b>${esc(m.reply.who)}</b>${esc(m.reply.text)}</span>` : ''}${body}<span class="th-time">${hm(m.at)}</span>${m.react ? `<span class="th-rx">${m.react}</span>` : ''}</div>`;
-      if (k === lastMine && f) out += `<p class="th-seen">${f.online ? `Seen ${hm(m.at + 60000)}` : 'Delivered'}</p>`;
+      if (k === lastMine && f) out += `<p class="th-seen">${f.online && this.S.readReceipts ? `Seen ${hm(m.at + 60000)}` : 'Delivered'}</p>`;
     });
     this._riseLast = false;
     const pinned = (this.data.pins || []).includes(id);
@@ -1723,6 +1921,19 @@ export class Chats {
     else if (act === 'afname') { this._afMode('find'); const i = this.el.querySelector('.af-in'); i.value = '@' + a.dataset.q; i.dispatchEvent(new Event('input')); }
     else if (act === 'later') { const id = a.dataset.id; (this._later ||= new Set()).add(id); const row = a.closest('.af-rq'); const done = () => { row?.remove(); const sec = this.el.querySelector('.af-inc'); if (sec && !sec.querySelector('.af-rq')) sec.remove(); }; if (row && !this.reduce) { row.classList.add('later'); setTimeout(done, 320); } else done(); this._pillToast(`<span>We'll keep it for later</span>`); }
     else if (act === 'newcode') this._newCode();
+    else if (act === 'stgo') this.go(a.dataset.page);
+    else if (act === 'stbio') { if (a.getAttribute('aria-checked') !== 'true') this._bioSetup().then(() => { a.setAttribute('aria-checked', 'true'); this._toast('Face ID / fingerprint is on'); }).catch(() => this._toast("Couldn't set it up")); else { delete this.data.bio; this._save(); a.setAttribute('aria-checked', 'false'); } }
+    else if (act === 'stsw') this._stToggle(a);
+    else if (act === 'ststatus') this._editStatus(a);
+    else if (act === 'stmycode') this.go('add', { tab: 'mine' });
+    else if (act === 'stlevel') { this._setS('lockLevel', a.dataset.level); a.parentNode.querySelectorAll('button').forEach(b => { const on = b === a; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); this.audio?.plop?.(1); }
+    else if (act === 'stlock') { const id = a.dataset.id; if (this.data.locks[id]) this.go('lockcode', 'remove:' + id); else { a.classList.add('freezing'); try { navigator.vibrate?.(8); } catch {} setTimeout(() => { this._lockDraft = { ids: [id], level: this.S.lockLevel, first: null }; this.go('lockcode', 'set'); }, this.reduce ? 0 : 380); } }
+    else if (act === 'stfind') { this._setS('findMe', a.dataset.v); a.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b === a))); const h = this.el.querySelector('.st-sub .st-seg + .st-hint'); if (h) h.textContent = a.dataset.v === 'code' ? 'Only people with your invite code can add you.' : 'Others see your city — never your exact spot.'; this.audio?.plop?.(1); }
+    else if (act === 'stblocked') this._toast("You haven't blocked anyone");
+    else if (act === 'stchats') { const o = ['all', 'friends', 'off'], v = o[(o.indexOf(this.S.nChats) + 1) % 3]; this._setS('nChats', v); a.querySelector('.st-val').textContent = { all: 'Everyone', friends: 'Friends', off: 'Off' }[v]; this.audio?.plop?.(1); }
+    else if (act === 'stmuted') { const m = this.el.querySelector('.st-muted'); m.hidden = !m.hidden; a.classList.toggle('open', !m.hidden); }
+    else if (act === 'stunmute') { const id = a.dataset.id, L = this.data.mutes || []; if (L.includes(id)) L.splice(L.indexOf(id), 1); delete (this.data.muteUntil || {})[id]; this._save(); const row = a.closest('.st-mrow'); row.classList.add('gone'); setTimeout(() => { row.remove(); const v = this.el.querySelector('[data-act=stmuted] .st-val'); if (v) v.textContent = String(L.length); }, this.reduce ? 0 : 250); this._pillToast(`${IC.bell}<span>Unmuted</span>`); }
+    else if (act === 'stkind') { this._setS('sendKind', a.dataset.v); a.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b === a))); this.audio?.plop?.(1); }
     else if (act === 'cancelreq') this._cancelReq(a.dataset.req);
     else if (act === 'waitall') this._waitSheet(true);
     else if (act === 'allfilter') { this._allFilter = a.dataset.f; this.el.querySelectorAll('.al-tab').forEach(c => { c.classList.toggle('on', c === a); c.setAttribute('aria-selected', String(c === a)); }); this._allRefresh(); }

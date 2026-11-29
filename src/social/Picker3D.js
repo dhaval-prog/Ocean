@@ -62,6 +62,7 @@ export class Picker3D {
     this.items = { plane: this._makePlane(), bottle: this._makeBottle() };
     this.scene.add(this.items.plane.g, this.items.bottle.g);
     this.order = ['plane', 'bottle'];                                   // left, right
+    try { if (JSON.parse(localStorage.getItem('ocean.chats'))?.settings?.sendKind === 'bottle') this.order.reverse(); } catch {}   // Settings → Letters & bottles: your usual one comes first
     this.fx = [];
     this._resize(); this._onResize = () => this._resize(); addEventListener('resize', this._onResize);
     this.t = 0; this.pressed = null;
