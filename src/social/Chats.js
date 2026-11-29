@@ -44,6 +44,8 @@ const IC = {
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-.9-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.4" fill="currentColor"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.4" fill="currentColor"/></svg>',
+  buoy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h8l-1.5-9h-5z" fill="#ff8f70" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.2 14.5h5.6" stroke="#fff" stroke-width="2"/><path d="M12 11V4M12 4l4 2-4 2" fill="#ffd36b" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+  zz: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13 4h5l-5 6h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   shellIc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5L3.6 9.4A9.6 9.6 0 0 1 12 3.5a9.6 9.6 0 0 1 8.4 5.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 20.5V3.6M12 20.5L7.4 4.6M12 20.5l4.6-15.9M12 20.5L4.4 7.4M12 20.5l7.6-13.1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
   starIc: '<svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0 -44 L10 -14 L42 -14 L16 6 L26 38 L0 18 L-26 38 L-16 6 L-42 -14 L-10 -14 Z" fill="#f7a991" stroke="#e2735a" stroke-width="5" stroke-linejoin="round"/><circle r="4" fill="#fff" opacity=".7"/><circle cx="0" cy="-24" r="3" fill="#fff" opacity=".7"/><circle cx="22" cy="-7" r="3" fill="#fff" opacity=".7"/><circle cx="-22" cy="-7" r="3" fill="#fff" opacity=".7"/><circle cx="14" cy="20" r="3" fill="#fff" opacity=".7"/><circle cx="-14" cy="20" r="3" fill="#fff" opacity=".7"/></svg>',
   flip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2M20 4v4h-4M4 20v-4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -129,6 +131,12 @@ export class Chats {
 
   /** Every frame from the app: tiny bubbles rise now and then; a new letter sends up a burst. */
   update(dt) {
+    if (this.isOpen && this.stack.at(-1)?.page === 'all' && (this._allAt = (this._allAt || 0) - dt) <= 0) {
+      this._allAt = 0.5;                                                  // a letter arrived while the list is open: that row glides to the top
+      const now = this._unreadMap(), prev = this._allUnread || now, grew = Object.keys(now).filter(id => now[id] > (prev[id] || 0));
+      this._allUnread = now;
+      if (grew.length) { grew.forEach(id => { const f = this.friends.find(x => x.id === id); if (f) f._arrivedAt = Date.now(); }); this._allRefresh(grew); this._badge(); }
+    }
     if (this.isOpen) { if (this._bubs && !this.reduce && !this.saver && this.stack.at(-1)?.page === 'list') { this._bubStep(Math.min(dt, 0.05)); this._bubPlace(); } return; }
     if (this.btn.hidden || this.reduce) return;
     if ((this._unreadAt -= dt) <= 0) {
@@ -301,6 +309,8 @@ export class Chats {
   _clean(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); }
   get inviteUrl() { return `${location.origin}${location.pathname}?invite=${this.code}`; }
 
+  _unreadMap() { const m = {}; for (const f of this.friends) m[f.id] = f.unread || 0; return m; }
+
   _badge() {
     const n = this.friends.reduce((s, f) => s + (f.unread || 0), 0);
     const b = this.btn.querySelector('.badge');
@@ -343,6 +353,7 @@ export class Chats {
       : `<div class="c-page ${anim}">${html}</div>`;
     if (page === 'add') { this._drawQR(); this._wireAdd(arg); }
     if (page === 'add' || page === 'all') this._wireLane();
+    if (page === 'all') { this._wireAll(); this._allUnread = this._unreadMap(); }
     if (page === 'lockcode') this._wireLockCode();
     if (page === 'settings') this._wireBio();
     if (page === 'locklevel') this._wirePreviews();
@@ -684,24 +695,128 @@ export class Chats {
   }
 
   /** All chats: the full list on a solid cream page. */
+  /** All chats: a frosted list over the tide pool — search (pull down), filter chips, a "waiting" pill,
+   *  rows that show what's arrived (planes / bottles), swipe for Pin / Lock / Mute, hold to peek. */
   _all() {
-    const req = this.data.requests, chats = this._chats();
+    const req = this.data.requests;
+    this._allFilter ||= 'all';
+    const chip = (k, label) => `<button type="button" class="c-chip${this._allFilter === k ? ' on' : ''}" role="tab" aria-selected="${this._allFilter === k}" data-act="allfilter" data-f="${k}">${label}</button>`;
     return `
+      <div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
       <header class="c-top">
+        <button type="button" class="c-round" data-act="back" aria-label="Back">${IC.back}</button>
         <h1>All chats</h1>
+        ${req.length ? `<button type="button" class="c-waitpill" data-act="waitall" aria-label="${req.length} waiting for them to accept">${conchIcon()}<span>${req.length} waiting</span><i aria-hidden="true">›</i></button>` : ''}
       </header>
-      <div class="c-scroll">
-        <div class="c-list">
-          ${chats.map((c, i) => `
-            <button type="button" class="c-row" data-chat="${c.id}" style="--i:${i}">
-              ${c.kind === 'group' ? `<span class="c-stack">${c.who.slice(0, 2).map(p => avatar(p, 'sm')).join('')}</span>` : avatar(c.who[0])}
-              <span class="c-mid"><span class="c-name">${esc(c.name)}</span><span class="c-line${c.unread ? ' new' : ''}">${esc(c.line)}</span></span>
-              <span class="c-end"><span class="c-when">${ago(c.at)}</span>${c.unread ? `<span class="c-dot">${c.unread > 99 ? '99+' : c.unread}</span>` : ''}</span>
-            </button>`).join('')}
-          ${req.length ? this._laneHTML() : ''}
-        </div>
-      </div>
-      <button type="button" class="c-sq c-sqback" data-act="back" aria-label="Back">${IC.back}</button>`;
+      <div class="c-scroll c-allsc">
+        <label class="c-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L20 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <input type="search" placeholder="Search chats" aria-label="Search chats" autocomplete="off" value="${esc(this._allQuery || '')}"></label>
+        <div class="c-chips" role="tablist" aria-label="Show">${chip('all', 'All')}${chip('unread', 'Unread')}${chip('letters', 'Letters')}${chip('groups', 'Groups')}${chip('locked', 'Locked')}</div>
+        <div class="c-list">${this._allRows(true)}</div>
+      </div>`;
+  }
+
+  /** The rows for the current filter and search (pinned first). */
+  _allRows(arrive = false) {
+    const pins = this.data.pins ||= [], mutes = this.data.mutes ||= [], q = (this._allQuery || '').trim().toLowerCase(), F = this._allFilter || 'all';
+    let rows = this._chats().map(c => ({ ...c, at: Math.max(c.at, c.who[0]?._arrivedAt || 0), letter: c.kind === 'friend' && !(this.data.messages[c.id] || []).some(m => !m.letter), locked: !!this.data.locks[c.id], pinned: pins.includes(c.id), muted: mutes.includes(c.id) }));
+    rows = rows.filter(c => F === 'all' || (F === 'unread' && c.unread) || (F === 'letters' && c.letter) || (F === 'groups' && c.kind === 'group') || (F === 'locked' && c.locked));
+    if (q) rows = rows.filter(c => c.name.toLowerCase().includes(q) || (!c.locked && c.line.toLowerCase().includes(q)));
+    rows.sort((a, b) => (b.pinned - a.pinned) || (b.at - a.at));
+    if (!rows.length) return `<div class="c-noresult"><span class="c-nrbottle">${IC.bottleIc}</span><p>${q ? `No one by that name` : F === 'unread' ? 'All caught up 🌊' : 'Nothing here yet'}</p>
+      ${q ? `<button type="button" class="c-pill" data-act="add">Add a friend</button>` : ''}</div>`;
+    const hl = name => { if (!q) return esc(name); const i = name.toLowerCase().indexOf(q); return i < 0 ? esc(name) : esc(name.slice(0, i)) + `<mark>${esc(name.slice(i, i + q.length))}</mark>` + esc(name.slice(i + q.length)); };
+    return rows.map((c, i) => {
+      const f = c.kind === 'friend' ? c.who[0] : null;
+      // what's arrived: a few tiny planes (a bottle from Kenji) with the count, instead of "✈" text
+      const kindIc = f?.id === 'kenji' ? IC.bottle : IC.planeIc;
+      const line = c.locked ? '<span class="c-lockline">' + IC.lock + 'Locked — tap to open</span>'
+        : c.unread && !(this.data.messages[c.id] || []).length ? `<span class="c-lic">${Array.from({ length: Math.min(3, c.unread) }, () => `<i>${kindIc}</i>`).join('')}</span><b>${c.unread} ${c.unread > 1 ? 'letters' : 'letter'}</b> for you`
+        : !(this.data.messages[c.id] || []).length && c.kind === 'friend' ? `<span class="c-lic out"><i>${kindIc}</i></span>You threw a letter` : esc(c.line);
+      const av = c.kind === 'group' ? `<span class="c-stack">${c.who.slice(0, 2).map(p => avatar(p, 'sm')).join('')}</span>` : `<span class="c-avw">${avatar(f)}${f.online ? `<i class="c-boat" aria-hidden="true">${IC.boat}</i>` : ''}</span>`;
+      const label = `${c.name}${c.unread ? `, ${c.unread} unread` : ''}${f?.online ? ', on the ocean now' : ''}${c.locked ? ', locked' : ''}${c.pinned ? ', pinned' : ''}${c.muted ? ', muted' : ''}`;
+      return `<div class="c-srow${arrive ? ' arrive' : ''}" data-row="${c.id}" style="--i:${i}">
+        <div class="c-sacts" aria-hidden="true">
+          <button type="button" data-act="pin" data-id="${c.id}" tabindex="-1">${c.pinned ? 'Unpin' : 'Pin'}</button>
+          <button type="button" class="lk" data-act="lockchat" data-id="${c.id}" tabindex="-1">${c.locked ? 'Unlock' : 'Lock'}</button>
+          <button type="button" class="mu" data-act="mute" data-id="${c.id}" tabindex="-1">${c.muted ? 'Unmute' : 'Mute'}</button></div>
+        <button type="button" class="c-row${c.unread ? ' unread' : ''}${c.locked ? ' locked' : ''}" data-chat="${c.id}" aria-label="${esc(label)}">
+          ${av}
+          <span class="c-mid"><span class="c-name">${hl(c.name)}${c.pinned ? `<i class="c-tagic pin" title="Pinned">${IC.buoy}</i>` : ''}${c.muted ? `<i class="c-tagic" title="Muted">${IC.zz}</i>` : ''}</span><span class="c-line${c.unread ? ' new' : ''}">${line}</span></span>
+          <span class="c-end"><span class="c-when">${ago(c.at)}</span>${c.unread ? `<span class="c-dot buoy">${c.unread > 99 ? '99+' : c.unread}</span>` : ''}</span>
+        </button></div>`;
+    }).join('');
+  }
+
+  /** Re-draw the rows (a filter, a search, a pin…): rows glide from where they were to where they go. */
+  _allRefresh(changed) {
+    const list = this.el.querySelector('.c-allsc .c-list'); if (!list) return;
+    const before = new Map([...list.querySelectorAll('.c-srow')].map(r => [r.dataset.row, r.getBoundingClientRect().top]));
+    list.innerHTML = this._allRows(false);
+    this._wireAll();
+    if (this.reduce) return;
+    for (const r of list.querySelectorAll('.c-srow')) {
+      const was = before.get(r.dataset.row), now = r.getBoundingClientRect().top;
+      if (was == null) { r.classList.add('fadein'); continue; }
+      if (Math.abs(was - now) > 1) { r.style.transform = `translateY(${was - now}px)`; r.style.transition = 'none'; requestAnimationFrame(() => { r.style.transition = 'transform 0.45s cubic-bezier(.3, .9, .3, 1)'; r.style.transform = ''; }); }
+    }
+    if (changed) for (const id of changed) {                            // a new letter: that row lifts, glides up, splashes, its count pops
+      const r = list.querySelector(`.c-srow[data-row="${CSS.escape(id)}"]`); if (!r) continue;
+      r.classList.add('lifted'); setTimeout(() => { r.classList.remove('lifted'); r.classList.add('splash'); this._fizz(r.querySelector('.c-dot') || r, 10); }, 480);
+      setTimeout(() => r.classList.remove('splash'), 1200);
+    }
+  }
+
+  /** Swipe a row left for Pin / Lock / Mute; hold a row to peek at their last letter. */
+  _wireAll() {
+    const sc = this.el.querySelector('.c-allsc'); if (!sc) return;
+    if (!sc._wired) {
+      sc._wired = true;
+      const inp = sc.querySelector('.c-search input');
+      inp.addEventListener('input', () => { this._allQuery = inp.value; this._allRefresh(); });
+      // the search hides under the title until you pull the list down
+      requestAnimationFrame(() => { if (!this._allQuery) sc.scrollTop = sc.querySelector('.c-search').offsetHeight + 10; });
+    }
+    for (const w of sc.querySelectorAll('.c-srow')) {
+      if (w._wired) continue; w._wired = true;
+      const row = w.querySelector('.c-row'); let d = null, holdT = 0;
+      row.addEventListener('pointerdown', e => {
+        d = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: w._open ? -216 : 0, moved: false };
+        clearTimeout(holdT); holdT = setTimeout(() => { if (d && !d.moved) { d = null; this._suppress = performance.now(); this._peek(w.dataset.row, row); } }, 480);
+      });
+      row.addEventListener('pointermove', e => {
+        if (!d || e.pointerId !== d.id) return;
+        const dx = e.clientX - d.x, dy = e.clientY - d.y;
+        if (!d.moved && Math.hypot(dx, dy) > 8) { clearTimeout(holdT); if (Math.abs(dx) > Math.abs(dy)) { d.moved = true; w.classList.add('swiping'); row.setPointerCapture?.(e.pointerId); row.style.transition = 'none'; } else { d = null; return; } }
+        if (d.moved) row.style.transform = `translateX(${Math.max(-236, Math.min(0, d.x0 + dx))}px)`;
+      });
+      const up = e => {
+        clearTimeout(holdT);
+        if (!d || e.pointerId !== d.id) return;
+        const moved = d.moved, x = d.x0 + (e.clientX - d.x); d = null; row.style.transition = '';
+        if (!moved) { if (w._open) { this._suppress = performance.now(); w._open = false; row.style.transform = ''; setTimeout(() => w.classList.remove('swiping'), 260); } return; }
+        this._suppress = performance.now();
+        for (const o of sc.querySelectorAll('.c-srow')) if (o !== w && o._open) { o._open = false; o.querySelector('.c-row').style.transform = ''; setTimeout(() => o.classList.remove('swiping'), 260); }
+        w._open = x < -70; row.style.transform = w._open ? 'translateX(-216px)' : ''; if (!w._open) setTimeout(() => w.classList.remove('swiping'), 260);
+      };
+      row.addEventListener('pointerup', up); row.addEventListener('pointercancel', up);
+      row.addEventListener('contextmenu', e => { e.preventDefault(); this._peek(w.dataset.row, row); });
+    }
+  }
+
+  /** Hold a row: their last letter lifts out on a sheet of paper, with Open chat / Write back. */
+  _peek(id, rowEl) {
+    if (this.data.locks[id]) { this._toast('Locked — open it to read'); return; }
+    const f = this.friends.find(x => x.id === id), g = this.data.groups.find(x => x.id === id), msgs = this.data.messages[id] || [];
+    const last = [...msgs].reverse().find(m => m.letter) || msgs.at(-1);
+    const text = last?.text || f?.lastLetter || (g ? `${g.name} — ${g.members.length + 1} people` : 'A letter on the waves');
+    const r = rowEl.getBoundingClientRect(), o = document.createElement('div');
+    o.className = 'c-peekov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', `Last letter from ${f?.name || g?.name || ''}`);
+    o.innerHTML = `<div class="c-peekback" data-act="peekclose"></div><div class="c-peekcard" style="--fy:${(r.top + r.height / 2 - innerHeight / 2).toFixed(0)}px">
+      <p class="c-peekfrom">${f ? avatar(f, 'sm') : ''}<b>${esc(f?.name || g?.name || '')}</b><small>${ago(last?.at || Date.now() - (f?.lastWrote || 1) * DAY)}</small></p>
+      <p class="c-peektext">${esc(text)}</p>
+      <div class="c-peekbtns"><button type="button" data-act="peekopen" data-id="${esc(id)}">Open chat</button>${f ? `<button type="button" class="pri" data-act="write" data-id="${esc(id)}">Write back</button>` : ''}</div></div>`;
+    this.el.appendChild(o); try { navigator.vibrate?.(10); } catch {} this.audio?.rustle?.();
   }
 
   // --- the bubbles drift slowly, nudging each other, inside the sea above the panel -----------
@@ -1053,6 +1168,7 @@ export class Chats {
   _click(e) {
     const lt = e.target.closest('[data-letter]');
     if (lt) { this._showLetter(+lt.dataset.letter); return; }
+    if (this._suppress && performance.now() - this._suppress < 400 && e.target.closest('.c-allsc .c-row')) return;   // (a swipe / a hold, not a tap)
     const sa = e.target.closest('.c-carddeco .sa-item, .c-floor .sa-item');
     if (sa) { this._wiggle(sa); return; }                               // a shell / starfish: it wiggles (just for fun)
     const a = e.target.closest('[data-act]'), chat = e.target.closest('[data-chat]'), bub = e.target.closest('.c-bub');
@@ -1100,6 +1216,10 @@ export class Chats {
     else if (act === 'nearadd') this._nearAdd(a);
     else if (act === 'cancelreq') this._cancelReq(a.dataset.req);
     else if (act === 'waitall') this._waitSheet(true);
+    else if (act === 'allfilter') { this._allFilter = a.dataset.f; this.el.querySelectorAll('.c-chip').forEach(c => { c.classList.toggle('on', c === a); c.setAttribute('aria-selected', String(c === a)); }); a.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); this._allRefresh(); }
+    else if (act === 'pin' || act === 'mute') { const k = act === 'pin' ? 'pins' : 'mutes', L = this.data[k] ||= [], id = a.dataset.id, i = L.indexOf(id); if (i < 0) L.push(id); else L.splice(i, 1); this._save(); this.audio?.plop?.(1); this._toast(act === 'pin' ? (i < 0 ? 'Pinned to the top' : 'Unpinned') : (i < 0 ? 'Muted' : 'Unmuted')); this._allRefresh(); }
+    else if (act === 'lockchat') { const id = a.dataset.id; if (this.data.locks[id]) this.go('lockcode', 'remove:' + id); else { this._lockDraft = { ids: [id] }; this.go('locklevel'); } }
+    else if (act === 'peekclose' || act === 'peekopen') { const o = this.el.querySelector('.c-peekov'); o?.classList.add('out'); setTimeout(() => o?.remove(), this.reduce ? 0 : 220); if (act === 'peekopen') { const id = a.dataset.id; if (this.data.locks[id]) this._challenge(id, a, () => this.go('thread', id)); else this.go('thread', id); } }
     else if (act === 'waitclose') this._waitSheet(false);
     else if (act === 'nudgeall') this._nudgeAll();
     else if (act === 'resend') this._resend(a.dataset.req);
