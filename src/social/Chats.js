@@ -312,6 +312,8 @@ export class Chats {
       : `<div class="c-page ${anim}">${html}</div>`;
     if (page === 'add') this._drawQR();
     if (page === 'lockcode') this._wireLockCode();
+    if (page === 'settings') this._wireBio();
+    if (page === 'locklevel') this._wirePreviews();
     if (page === 'list') requestAnimationFrame(() => this._layoutBubbles()); else this._bubs = null;
     if (page === 'scan') this._startScan();
     if (page === 'thread') { const m = this.el.querySelector('.c-msgs'); if (m) m.scrollTop = m.scrollHeight; }
@@ -325,7 +327,7 @@ export class Chats {
     const bub = c => {
       const n = c.unread || 0, r = Math.round(Math.min(66, c.kind === 'group' ? 38 : 30 + 9 * Math.sqrt(n)));
       const inner = c.kind === 'group' ? `<span class="c-bgroup">${IC.group}</span>` : avatar(c.who[0]);
-      return `<button type="button" class="c-bub${n ? ' waiting' : ''}" data-chat="${c.id}" data-r="${r}" style="--r:${r}px;${wander()}" aria-label="${esc(c.name)}${n ? `, ${n} waiting` : ''}">
+      return `<button type="button" class="c-bub${n ? ' waiting' : ''}${this.data.locks[c.id] ? ' frost' : ''}" data-chat="${c.id}" data-r="${r}" style="--r:${r}px;${wander()}" aria-label="${esc(c.name)}${n ? `, ${n} waiting` : ''}">
         <span class="c-swarm"><span class="c-wander"><span class="c-bglass">${inner}</span>${n ? `<span class="c-dot">${n > 99 ? '99+' : n}</span>` : ''}
         <span class="c-blabel">${esc(c.name)}<small>${ago(c.at)}</small></span></span></span></button>`;
     };
@@ -353,6 +355,7 @@ export class Chats {
         <h1 class="c-title">Settings</h1>
         <p class="c-sub">Lock a bubble with a 4-character code. To open it, you pick the right bubbles from the ones that float out.</p>
         <button type="button" class="c-primary" data-act="setlock">${IC.lock}<span>Set bubble lock</span></button>
+        <label class="c-row c-bio" hidden><span class="c-mid"><span class="c-name">Unlock with Face ID / fingerprint</span><span class="c-line">The bubbles stay as the fallback</span></span><input type="checkbox" switch data-bio ${this.data.bio ? 'checked' : ''}></label>
         ${locked.length ? `<p class="c-label">Locked bubbles</p><div class="c-pick">${locked.map(c => `
           <div class="c-row">${c.kind === 'group' ? `<span class="c-av c-lock">${IC.group}</span>` : avatar(c.who[0])}
             <span class="c-mid"><span class="c-name">${esc(c.name)}</span><span class="c-line">${this.data.locks[c.id].level[0].toUpperCase() + this.data.locks[c.id].level.slice(1)} lock</span></span>
@@ -372,6 +375,26 @@ export class Chats {
         </div>
         <button type="button" class="c-primary" data-act="pickdone" disabled>Next</button>
       </div>`;
+  }
+
+  async _wireBio() {
+    const row = this.el.querySelector('.c-bio'); if (!row || !(await this._bioAvailable())) return;
+    row.hidden = false;
+    const sw = row.querySelector('input');
+    sw.addEventListener('change', async () => {
+      if (sw.checked) { try { await this._bioSetup(); this._toast('Face ID / fingerprint is on'); } catch { sw.checked = false; this._toast("Couldn't set it up"); } }
+      else { delete this.data.bio; this._save(); }
+    });
+  }
+
+  /** Each level shows a few of its bubbles drifting, at that level's sizes and pace. */
+  _wirePreviews() {
+    const P = { easy: [30, 7], medium: [24, 6], hard: [21, 4.5] }, T = [1.55, 1.2, 0.95, 0.72], ch = 'AB3K7Q';
+    for (const lv of this.el.querySelectorAll('.c-level')) {
+      const [base, dur] = P[lv.dataset.level], box = document.createElement('span'); box.className = 'c-prev'; box.setAttribute('aria-hidden', 'true');
+      box.innerHTML = [...ch].map((c, k) => { const r = base * T[k % 4] * 0.6; return `<i style="width:${(r * 2).toFixed(0)}px;height:${(r * 2).toFixed(0)}px;left:${[2, 30, 58, 12, 44, 70][k]}%;top:${[4, 30, 8, 52, 58, 36][k]}%;font-size:${(r * 0.85).toFixed(0)}px;--d:${dur}s;--dl:-${(k * 0.7).toFixed(1)}s">${c}</i>`; }).join('');
+      lv.appendChild(box);
+    }
   }
 
   _lockLevel() {
@@ -414,7 +437,8 @@ export class Chats {
         const chars = [...new Set(v)].sort().join('');
         for (const id of D.ids) { const salt = Math.random().toString(36).slice(2, 10); this.data.locks[id] = { level: D.level, salt, hash: await this._hash(salt, v), chars }; }
         this._save(); this._lockDraft = null;
-        say('Locked!', 'ok');
+        boxes.forEach((b, k) => setTimeout(() => b.classList.add('sealed'), k * 70)); this.audio?.ready?.(); try { navigator.vibrate?.([10, 30, 18]); } catch {}
+        say('Sealed and locked!', 'ok');
         setTimeout(() => { this.stack = [{ page: 'list' }, { page: 'settings' }]; this._render(false); }, 700);
       } else {
         const id = mode.slice(7), L = this.data.locks[id];
@@ -422,7 +446,10 @@ export class Chats {
         else { say("That's not the code.", 'bad'); boxes.forEach(b => (b.value = '')); boxes[0].focus(); }
       }
     };
-    const check = () => { boxes.forEach(b => b.classList.toggle('filled', !!b.value)); const v = boxes.map(b => b.value).join(''); if (v.length === 4) done(v); };
+    const check = () => {
+      boxes.forEach(b => { const f = !!b.value; if (f && !b.classList.contains('filled')) { b.classList.remove('drop'); void b.offsetWidth; b.classList.add('drop'); } b.classList.toggle('filled', f); });
+      const v = boxes.map(b => b.value).join(''); if (v.length === 4) done(v);
+    };
     boxes.forEach((b, i) => {
       b.addEventListener('input', () => { const v = this._clean(b.value).slice(-1); b.value = v; if (v && boxes[i + 1]) boxes[i + 1].focus(); check(); });
       b.addEventListener('keydown', e => { if (e.key === 'Backspace' && !b.value && boxes[i - 1]) { boxes[i - 1].value = ''; boxes[i - 1].focus(); check(); } });
@@ -444,40 +471,49 @@ export class Chats {
    */
   async _challenge(id, fromEl, onPass) {
     const L = this.data.locks[id]; if (!L || this._chEl) return;
-    const r0 = fromEl.getBoundingClientRect();
     const LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', DIG = '0123456789';
-    // sizes: always a mix of extra large, large, medium and small (smaller overall the harder the level)
-    const SPEC = { easy: { n: [8, 4], base: 30 }, medium: { n: [13, 6], base: 24 }, hard: { n: [26, 10], base: 21 } };
+    // sizes: always a mix of extra large, large, medium and small (smaller overall, and a little quicker, the harder the level)
+    const SPEC = { easy: { n: [8, 4], base: 30, speed: 16 }, medium: { n: [13, 6], base: 24, speed: 22 }, hard: { n: [26, 10], base: 21, speed: 28 } };
     const TIERS = [1.55, 1.2, 0.95, 0.72];
-    const NEXT = { easy: 'medium', medium: 'hard', hard: 'hard' };
+    const NEXT = { easy: 'medium', medium: 'hard', hard: 'hard' }, TRIES = 3, COOL = 30000;
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    this._cool ||= {};
+    const bioOk = !!this.data.bio?.id && await this._bioAvailable();
     const ov = document.createElement('div'); ov.className = 'c-ch'; this._chEl = ov;
     ov.innerHTML = `<div class="c-ch-top"><span class="c-ch-title"></span><button type="button" class="c-round" data-ch="x" aria-label="Cancel">${IC.close}</button></div>
-      <div class="c-ch-slots">${'<i></i>'.repeat(4)}</div><p class="c-ch-hint">Pick your 4 code bubbles in order</p><div class="c-ch-field"></div>`;
+      <div class="c-ch-slots">${'<i></i>'.repeat(4)}</div><p class="c-ch-hint">Pick your 4 code bubbles in order</p>
+      <div class="c-ch-field"></div><span class="c-ch-lvl" aria-live="polite"></span>
+      <div class="c-ch-cool" hidden><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" class="trk"/><circle cx="50" cy="50" r="44" class="arc"/></svg><b></b><span>Too many tries — have a breather</span></div>
+      <div class="c-ch-foot">${bioOk ? `<button type="button" class="c-ch-link" data-ch="bio">Use Face ID / fingerprint</button>` : ''}<button type="button" class="c-ch-link" data-ch="keys">Use keypad instead</button></div>
+      <div class="c-ch-keys" hidden><div class="c-code four">${Array.from({ length: 4 }, (_, i) => `<input inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="1" aria-label="Character ${i + 1}">`).join('')}</div></div>`;
     this.el.appendChild(ov);
-    const field = ov.querySelector('.c-ch-field'), title = ov.querySelector('.c-ch-title'), slots = [...ov.querySelectorAll('.c-ch-slots i')];
+    const field = ov.querySelector('.c-ch-field'), title = ov.querySelector('.c-ch-title'), slots = [...ov.querySelectorAll('.c-ch-slots i')], lvlTag = ov.querySelector('.c-ch-lvl');
     const W = field.clientWidth, H = field.clientHeight, fr = field.getBoundingClientRect();
-    let level = L.level, items = [], entered = '', busy = false, raf = 0, last = performance.now();
+    let level = L.level, items = [], entered = '', busy = false, raf = 0, last = performance.now(), wrongHard = 0, tierN = 0;
     const rnd = (a, b) => a + Math.random() * (b - a);
-    let tierN = 0;
+    const still = this.reduce;                                         // reduced motion: a loose, still grid
+    // a bubble rises from below the water like real air, wobbling as it slows (rise: from the bottom; else out of a spot)
     const add = (ch, fromX, fromY, delay = 0) => {
-      const r = SPEC[level].base * TIERS[tierN++ % 4] * rnd(0.94, 1.06);   // XL, L, M, S in turn (shuffled order → mixed on screen)
+      const r = SPEC[level].base * TIERS[tierN++ % 4] * rnd(0.94, 1.06);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'c-chb'; b.dataset.c = ch; b.setAttribute('aria-label', ch);
       b.style.width = b.style.height = r * 2 + 'px';
-      b.innerHTML = `<span class="c-chi" style="font-size:${Math.round(r * 0.8)}px">${ch}</span>`;
-      const it = { b, ch, r, x: rnd(r + 4, W - r - 4), y: rnd(r + 4, H - r - 4), vx: rnd(-14, 14), vy: rnd(-14, 14), ph: Math.random() * 9 };
+      b.innerHTML = `<span class="c-chi rise" style="font-size:${Math.round(r * 0.8)}px">${ch}</span>`;
+      const it = { b, ch, r, x: rnd(r + 4, W - r - 4), y: rnd(r + 4, H - r - 4), vx: rnd(-10, 10), vy: rnd(-10, 10), ph: Math.random() * 9 };
       const inner = b.firstChild;
-      inner.style.setProperty('--fx', (fromX - (fr.left + it.x)).toFixed(1) + 'px'); inner.style.setProperty('--fy', (fromY - (fr.top + it.y)).toFixed(1) + 'px');
+      inner.style.setProperty('--fx', (fromX == null ? rnd(-12, 12) : fromX - (fr.left + it.x)).toFixed(1) + 'px');
+      inner.style.setProperty('--fy', (fromY == null ? H - it.y + r + rnd(20, 90) : fromY - (fr.top + it.y)).toFixed(1) + 'px');
       inner.style.animationDelay = delay.toFixed(3) + 's';
+      b.addEventListener('pointerdown', () => b.classList.add('press'));
+      b.addEventListener('pointerleave', () => b.classList.remove('press'));
       field.appendChild(b); items.push(it);
       return it;
     };
-    const relax = (n = 140) => { for (let k = 0; k < n; k++) step(0, true); };
-    const step = (dt, still = false) => {
+    const step = (dt, relax = false) => {
+      const max = SPEC[level].speed;
       for (const it of items) {
-        if (!still && !this.reduce) {
+        if (!relax && !still) {
           it.ph += dt; it.vx += Math.sin(it.ph * 0.8) * 10 * dt; it.vy += Math.cos(it.ph * 0.6) * 10 * dt;
-          const sp = Math.hypot(it.vx, it.vy), max = 20; if (sp > max) { it.vx *= max / sp; it.vy *= max / sp; }
+          const sp = Math.hypot(it.vx, it.vy); if (sp > max) { it.vx *= max / sp; it.vy *= max / sp; }   // the same for every bubble: nothing gives the code away
           it.x += it.vx * dt; it.y += it.vy * dt;
         }
         if (it.x < it.r + 2) { it.x = it.r + 2; it.vx = Math.abs(it.vx); } if (it.x > W - it.r - 2) { it.x = W - it.r - 2; it.vx = -Math.abs(it.vx); }
@@ -486,13 +522,17 @@ export class Chats {
       for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
         const a = items[i], c = items[j], dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy) || 0.01, min = a.r + c.r + 6;
         if (d < min) { const nx = dx / d, ny = dy / d, push = (min - d) / 2; a.x -= nx * push; a.y -= ny * push; c.x += nx * push; c.y += ny * push;
-          if (!still) { a.vx -= nx * 8; a.vy -= ny * 8; c.vx += nx * 8; c.vy += ny * 8; } }
+          if (!relax) { a.vx -= nx * 8; a.vy -= ny * 8; c.vx += nx * 8; c.vy += ny * 8; } }
       }
     };
     const place = () => { for (const it of items) it.b.style.transform = `translate(${(it.x - it.r).toFixed(1)}px, ${(it.y - it.r).toFixed(1)}px)`; };
     const loop = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); place(); raf = requestAnimationFrame(loop); };
-    const build = (fromX, fromY) => {
-      field.innerHTML = ''; items = [];
+    const grid = () => {                                               // reduced motion: tidy rows, slightly offset
+      const n = items.length, cols = Math.ceil(Math.sqrt(n * W / H)), rows = Math.ceil(n / cols), cw = W / cols, chh = H / rows;
+      items.forEach((it, k) => { it.x = (k % cols) * cw + cw / 2 + ((Math.floor(k / cols) % 2) ? cw * 0.15 : -cw * 0.15); it.y = Math.floor(k / cols) * chh + chh / 2; it.r = Math.min(it.r, Math.min(cw, chh) / 2 - 4); it.b.style.width = it.b.style.height = it.r * 2 + 'px'; });
+    };
+    const build = () => {
+      field.innerHTML = ''; items = []; tierN = 0;
       title.innerHTML = `${IC.lock} ${level[0].toUpperCase() + level.slice(1)} bubble lock`;
       ov.dataset.level = level;
       const [nl, nd] = SPEC[level].n;
@@ -500,40 +540,115 @@ export class Chats {
       for (const ch of L.chars || '') if (!chars.includes(ch)) {      // the code's characters are always there
         const pool = DIG.includes(ch) ? DIG : LET, k = chars.findIndex(c => pool.includes(c) && !(L.chars || '').includes(c)); if (k >= 0) chars[k] = ch;
       }
-      shuffle(chars).forEach((ch, k) => add(ch, fromX, fromY, k * (chars.length > 20 ? 0.018 : 0.035)));
-      relax(); place();
+      shuffle(chars).forEach((ch, k) => add(ch, null, null, k * (chars.length > 20 ? 0.025 : 0.05)));
+      if (still) grid(); else for (let k = 0; k < 140; k++) step(0, true);
+      place();
     };
-    const shut = () => { cancelAnimationFrame(raf); ov.classList.add('out'); setTimeout(() => { ov.remove(); this._chEl = null; }, 260); };
-    const burstAt = (x, y, rr) => {
-      for (let k = 0; k < 10; k++) { const d = document.createElement('i'), a = k / 10 * Math.PI * 2; d.className = 'c-drop'; d.style.left = x + 'px'; d.style.top = y + 'px';
+    const shut = () => { cancelAnimationFrame(raf); clearInterval(this._coolT); ov.classList.add('out'); setTimeout(() => { ov.remove(); this._chEl = null; }, 260); };
+    const drops = (x, y, rr, n = 10) => {
+      for (let k = 0; k < n; k++) { const d = document.createElement('i'), a = k / n * Math.PI * 2; d.className = 'c-drop'; d.style.left = x + 'px'; d.style.top = y + 'px';
         d.style.setProperty('--dx', (Math.cos(a) * (rr + 14)).toFixed(1) + 'px'); d.style.setProperty('--dy', (Math.sin(a) * (rr + 14)).toFixed(1) + 'px'); ov.appendChild(d); setTimeout(() => d.remove(), 600); }
     };
-    build(r0.left + r0.width / 2, r0.top + r0.height / 2);
-    raf = requestAnimationFrame(loop);
+    const resetSlots = () => { entered = ''; slots.forEach(s => s.classList.remove('on', 'fill')); };
+    const pass = () => {                                               // the slots join into one bubble that pops; the rest burst outward
+      busy = true; ov.classList.add('ok'); try { navigator.vibrate?.(12); } catch {}
+      fromEl.classList?.remove('frost');                               // its frost melts away
+      const cx = fr.left + W / 2, cy = fr.top + H / 2;
+      items.forEach(it => { const dx = it.x - W / 2, dy = it.y - H / 2, d = Math.hypot(dx, dy) || 1; it.b.style.setProperty('--sx', (dx / d * 160).toFixed(0) + 'px'); it.b.style.setProperty('--sy', (dy / d * 160).toFixed(0) + 'px'); it.b.classList.add('scatter'); });
+      setTimeout(() => { const sr = ov.querySelector('.c-ch-slots').getBoundingClientRect(); drops(sr.left + sr.width / 2, sr.top + sr.height / 2, 30, 14); this.audio?.ready?.(); }, 380);
+      setTimeout(() => { shut(); onPass(); }, 620);
+    };
+    // too many wrong codes on Hard: the bubbles rest for 30 s, with a countdown ring
+    const cooldown = until => {
+      const box = ov.querySelector('.c-ch-cool'), arc = box.querySelector('.arc'), num = box.querySelector('b');
+      box.hidden = false; ov.classList.add('cool');
+      const tick = () => {
+        const left = until - Date.now();
+        if (left <= 0) { clearInterval(this._coolT); box.hidden = true; ov.classList.remove('cool'); wrongHard = 0; return; }
+        num.textContent = Math.ceil(left / 1000); arc.style.strokeDashoffset = (276.5 * (1 - left / COOL)).toFixed(1);
+      };
+      tick(); clearInterval(this._coolT); this._coolT = setInterval(tick, 250);
+    };
+    const check = async () => {
+      busy = true;
+      if (await this._hash(L.salt, entered) === L.hash) { pass(); return; }
+      ov.classList.add('bad'); try { navigator.vibrate?.([30, 40, 30]); } catch {}
+      if (level === 'hard' && ++wrongHard >= TRIES) { this._cool[id] = Date.now() + COOL; }
+      setTimeout(() => {                                              // the water drains; the bubbles sink, and a new set rises
+        ov.classList.remove('bad'); resetSlots();
+        const was = level; level = NEXT[level];
+        if (level !== was) { lvlTag.textContent = level[0].toUpperCase() + level.slice(1); lvlTag.classList.remove('show'); void lvlTag.offsetWidth; lvlTag.classList.add('show'); }
+        items.forEach(it => it.b.classList.add('sink'));
+        setTimeout(() => { build(); busy = false; if (this._cool[id] > Date.now()) cooldown(this._cool[id]); }, 420);
+        const k = ov.querySelectorAll('.c-ch-keys input'); k.forEach(x => (x.value = '')); k[0]?.focus({ preventScroll: true });
+      }, 650);
+    };
+    // the character flies from its bubble into the next slot, which fills with water
+    const toSlot = (ch, x, y) => {
+      const i = entered.length, slot = slots[i]; entered += ch; slot.classList.add('on');
+      if (x != null) {
+        const sr = slot.getBoundingClientRect(), f = document.createElement('i'); f.className = 'c-fly'; f.textContent = ch;
+        f.style.left = x + 'px'; f.style.top = y + 'px'; ov.appendChild(f);
+        requestAnimationFrame(() => { f.style.transform = `translate(${(sr.left + sr.width / 2 - x).toFixed(1)}px, ${(sr.top + sr.height / 2 - y).toFixed(1)}px) scale(0.35)`; f.style.opacity = '0.2'; });
+        setTimeout(() => { f.remove(); slot.classList.add('fill'); }, 330);
+      } else slot.classList.add('fill');
+      this.audio?.plop?.(entered.length + 3);
+    };
+    build();
+    if (!still) raf = requestAnimationFrame(loop);
+    if (this._cool[id] > Date.now()) { level = 'hard'; build(); cooldown(this._cool[id]); }
     ov.addEventListener('click', async e => {
       e.stopPropagation();
-      if (e.target.closest('[data-ch=x]')) { shut(); return; }
-      const b = e.target.closest('.c-chb'); if (!b || busy || entered.length >= 4) return;
-      const it = items.find(q => q.b === b); if (!it) return;
-      // it bursts and goes; a fresh one with the same character floats in from there
-      const cx = fr.left + it.x, cy = fr.top + it.y;
-      burstAt(cx, cy, it.r); b.classList.add('gone'); items = items.filter(q => q !== it); setTimeout(() => b.remove(), 260);
-      setTimeout(() => { if (this._chEl === ov && !busy) add(it.ch, cx, cy); }, 380);
-      entered += it.ch; slots[entered.length - 1].classList.add('on'); this.audio?.plop?.(entered.length + 3);
-      try { navigator.vibrate?.(6); } catch {}
-      if (entered.length < 4) return;
-      busy = true;
-      if (await this._hash(L.salt, entered) === L.hash) {
-        ov.classList.add('ok'); try { navigator.vibrate?.(12); } catch {}
-        setTimeout(() => { shut(); onPass(); }, 450);
-      } else {
-        ov.classList.add('bad'); try { navigator.vibrate?.([30, 40, 30]); } catch {}
-        setTimeout(() => {                                              // a wrong code: up a level, new bubbles
-          ov.classList.remove('bad'); entered = ''; slots.forEach(s => s.classList.remove('on'));
-          level = NEXT[level]; build(fr.left + W / 2, fr.top + H / 2); busy = false;
-        }, 700);
+      const x = e.target.closest('[data-ch]');
+      if (x?.dataset.ch === 'x') { shut(); return; }
+      if (x?.dataset.ch === 'keys') { ov.classList.toggle('keys'); const k = ov.querySelector('.c-ch-keys'); k.hidden = !k.hidden; x.textContent = k.hidden ? 'Use keypad instead' : 'Use bubbles instead'; if (!k.hidden) k.querySelector('input').focus({ preventScroll: true }); return; }
+      if (x?.dataset.ch === 'bio') { if (await this._bioCheck()) pass(); return; }
+      if (busy || ov.classList.contains('cool') || entered.length >= 4) return;
+      const b = e.target.closest('.c-chb');
+      if (!b) {                                                        // a tap on the water between bubbles: a ripple
+        if (e.target.closest('.c-ch-field')) { const rp = document.createElement('i'); rp.className = 'c-ripple'; rp.style.left = e.clientX + 'px'; rp.style.top = e.clientY + 'px'; ov.appendChild(rp); setTimeout(() => rp.remove(), 700); }
+        return;
       }
+      const it = items.find(q => q.b === b); if (!it) return;
+      const cx = fr.left + it.x, cy = fr.top + it.y;                   // it pops (droplets) and a fresh one rises in its place
+      drops(cx, cy, it.r); b.classList.add('gone'); items = items.filter(q => q !== it); setTimeout(() => b.remove(), 260);
+      setTimeout(() => { if (this._chEl === ov && !busy) { const n = add(it.ch, null, null); if (still) { grid(); place(); } } }, 380);
+      try { navigator.vibrate?.(6); } catch {}
+      toSlot(it.ch, cx, cy);
+      if (entered.length === 4) setTimeout(check, 340);
     });
+    // the keypad: four boxes, same rules
+    const keys = [...ov.querySelectorAll('.c-ch-keys input')];
+    keys.forEach((k, i) => {
+      k.addEventListener('input', () => {
+        const v = this._clean(k.value).slice(-1); k.value = v;
+        if (!v || busy || ov.classList.contains('cool')) return;
+        toSlot(v, null, null); if (keys[i + 1]) keys[i + 1].focus({ preventScroll: true });
+        if (entered.length === 4) check();
+      });
+      k.addEventListener('keydown', e => { if (e.key === 'Backspace' && !k.value && keys[i - 1] && !busy) { keys[i - 1].value = ''; keys[i - 1].focus(); entered = entered.slice(0, -1); slots[entered.length].classList.remove('on', 'fill'); } });
+    });
+  }
+
+  // --- Face ID / fingerprint (the phone's own passkey check; the bubbles stay as the fallback) ----------
+  async _bioAvailable() {
+    try { return !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { return false; }
+  }
+  async _bioSetup() {
+    const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: rnd(32), rp: { name: 'Ocean' }, user: { id: rnd(16), name: 'ocean', displayName: 'Ocean' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
+    this.data.bio = { id: btoa(String.fromCharCode(...new Uint8Array(cred.rawId))) }; this._save();
+  }
+  async _bioCheck() {
+    try {
+      const id = Uint8Array.from(atob(this.data.bio.id), c => c.charCodeAt(0));
+      // (no server: this checks that your face / finger unlocked the passkey made on this phone)
+      const a = await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id }], userVerification: 'required', timeout: 60000 } });
+      return !!a;
+    } catch { return false; }
   }
 
   /** All chats: the full list on a solid cream page. */
@@ -754,7 +869,10 @@ export class Chats {
     if (bub) {                                                          // a bubble bursts, and its screen grows out of it
       const page = chat ? 'thread' : bub.dataset.act;
       if (page === 'map') this._burst(bub, () => { this.close(); this.onMap?.(); });   // the ocean, zoomed out, with everyone on it
-      else if (chat && this.data.locks[chat.dataset.chat]) this._challenge(chat.dataset.chat, bub, () => this._burst(bub, () => this.go('thread', chat.dataset.chat)));
+      else if (chat && this.data.locks[chat.dataset.chat]) {            // a locked bubble freezes for a moment (shiver, frost), then the code bubbles come
+        bub.classList.add('freeze'); try { navigator.vibrate?.(10); } catch {}
+        setTimeout(() => { bub.classList.remove('freeze'); this._challenge(chat.dataset.chat, bub, () => this._burst(bub, () => this.go('thread', chat.dataset.chat))); }, 380);
+      }
       else this._burst(bub, () => this.go(page, chat?.dataset.chat));
       return;
     }

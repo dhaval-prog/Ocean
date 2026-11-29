@@ -44,7 +44,24 @@ export class MapView {
     for (const t of ['pointerdown', 'pointerup', 'wheel', 'touchstart']) this.el.querySelector('.mv-top').addEventListener(t, e => e.stopPropagation(), { passive: true });
     for (const t of ['pointerdown', 'pointerup', 'wheel', 'touchstart']) this.el.querySelector('.mv-bottom').addEventListener(t, e => e.stopPropagation(), { passive: true });
     this.el.addEventListener('click', e => this._click(e));
-    this.el.querySelector('input').addEventListener('input', e => { this.query = e.target.value.trim().toLowerCase(); this._renderLists(); });
+    // search: the matches light up, everyone else dims, and the camera glides to the first match (a person or a place)
+    this.el.querySelector('input').addEventListener('input', e => {
+      this.query = e.target.value.trim().toLowerCase(); this._renderLists();
+      clearTimeout(this._qT);
+      this._qT = setTimeout(() => { const m = this.query && this.list.find(q => !q.you && this._inTab(q) && this._matches(q)); if (m) this._select(m.p.id); }, 350);
+    });
+    // swiping the strip moves the map to whoever lands in the middle
+    const strip = this.el.querySelector('.mv-strip');
+    strip.addEventListener('scroll', () => {
+      if (performance.now() < (this._stripLock || 0)) return;
+      clearTimeout(this._sT);
+      this._sT = setTimeout(() => {
+        const r = strip.getBoundingClientRect(), mid = r.left + r.width / 2;
+        let best = null, bd = 1e9;
+        for (const b of strip.querySelectorAll('.mv-pick')) { const q = b.getBoundingClientRect(), d = Math.abs(q.left + q.width / 2 - mid); if (d < bd) { bd = d; best = b; } }
+        if (best) this._select(best.dataset.id, true);
+      }, 140);
+    }, { passive: true });
     this._v = new THREE.Vector3();
   }
 
@@ -73,13 +90,10 @@ export class MapView {
     return list;
   }
 
-  _filtered() {
-    let L = this.list;
-    if (this.tab === 'live') L = L.filter(q => q.you || q.p.online);
-    if (this.tab === 'near') L = L.filter(q => q.you || q.d < 60);
-    if (this.query) L = L.filter(q => (q.p.name + ' ' + (q.p.city || '')).toLowerCase().includes(this.query));
-    return L;
-  }
+  /** Who the current tab shows (search doesn't hide anyone on the map: it dims the rest). */
+  _inTab(q) { return q.you || this.tab === 'all' || (this.tab === 'live' && q.p.online) || (this.tab === 'near' && q.d < 60); }
+  _matches(q) { return !this.query || (q.p.name + ' ' + (q.p.city || '')).toLowerCase().includes(this.query); }
+  _filtered() { return this.list.filter(q => this._inTab(q) && this._matches(q)); }
 
   /** Open the map (optionally with someone chosen). Your boat on the sea hides; your boat is a tag. */
   open(id) {
@@ -89,7 +103,11 @@ export class MapView {
     this._saved = { h: this.controls.height, max: this.controls.maxHeight, bound: this.controls.bound };
     this.controls.maxHeight = 90; this.controls.bound = 60;
     this.targetH = 86;
+    // dive out: the camera rises from your boat in one smooth arc (~1.3 s)
+    this._dive = { t: 0, h0: this.controls.height, x0: this.controls.center.x, z0: this.controls.center.z };
+    this.expanded = new Set(); this.clusters = new Map();
     this.el.hidden = false; document.body.classList.add('map-open');
+    this._buildMarks();
     this._renderLists();
     this.onOpenChange?.(true);
   }
@@ -101,15 +119,39 @@ export class MapView {
     this.onOpenChange?.(false);
   }
 
+  /** The markers, made once per opening: they pop up out of the water, nearest first, with a splash. */
+  _buildMarks() {
+    const order = [...this.list].sort((a, b) => a.d - b.d);
+    this.el.querySelector('.mv-marks').innerHTML = this.list.map(q => {
+      const delay = 0.35 + order.indexOf(q) * 0.07, bob = (seed(q.p.id + 'b') * 3).toFixed(2);
+      const live = q.p.online && !q.you, waiting = this.friendIds.has(q.p.id) && q.p.unread;
+      return `<button type="button" class="mv-mark pop${q.you ? ' you' : ''}${live ? ' live' : ''}${waiting ? ' pulse' : ''}" data-id="${q.p.id}" aria-label="${q.you ? 'Your boat' : esc(q.p.name)}" style="--pd:${delay.toFixed(2)}s;--bd:-${bob}s">
+        <i class="mv-ring" aria-hidden="true"></i>${live ? '<i class="mv-wake" aria-hidden="true"></i>' : ''}
+        <span class="mv-bob">${q.you ? this._boatTag() : avatar(q.p)}</span></button>`;
+    }).join('') + '<i class="mv-radius" aria-hidden="true"></i>';
+    this.marks = new Map([...this.el.querySelectorAll('.mv-mark')].map(m => [m.dataset.id, m]));
+    setTimeout(() => this.marks.forEach(m => m.classList.remove('pop')), 1800);
+  }
+
   _renderLists() {
     const L = this.list, live = L.filter(q => !q.you && q.p.online).length, near = L.filter(q => !q.you && q.d < 60).length;
     this.el.querySelector('.mv-tabs').innerHTML = [['all', 'All', L.length - 1], ['live', 'Live', live], ['near', 'Nearby', near]]
       .map(([id, n, c]) => `<button type="button" role="tab" data-tab="${id}" class="${this.tab === id ? 'on' : ''}" aria-selected="${this.tab === id}">${n} ${c}</button>`).join('');
     const F = this._filtered();
-    if (!F.includes(this.sel)) this.sel = F[0] || this.sel;
+    if (!F.includes(this.sel)) this.sel = F.find(q => !q.you) || F[0] || this.sel;
     this.el.querySelector('.mv-strip').innerHTML = F.map(q => `<button type="button" role="option" class="mv-pick${q === this.sel ? ' on' : ''}${q.p.online && !q.you ? ' live' : ''}${q.you ? ' you' : ''}" data-id="${q.p.id}" aria-label="${q.you ? 'Your boat' : esc(q.p.name)}" aria-selected="${q === this.sel}">${q.you ? this._boatTag() : avatar(q.p)}</button>`).join('')
       || '<p class="mv-none">No one matches</p>';
-    this.el.querySelector('.mv-marks').innerHTML = F.map(q => `<button type="button" class="mv-mark${q === this.sel ? ' on' : ''}${q.you ? ' you' : ''}" data-id="${q.p.id}" aria-label="${q.you ? 'Your boat' : esc(q.p.name)}">${q.you ? this._boatTag() : avatar(q.p)}</button>`).join('');
+    // markers: the tab fades out who doesn't belong (and drops back in who returns); search dims the rest
+    for (const q of L) {
+      const m = this.marks?.get(q.p.id); if (!m) continue;
+      const out = !this._inTab(q), was = m.classList.contains('out');
+      m.classList.toggle('out', out);
+      if (was && !out) { m.classList.remove('drop'); void m.offsetWidth; m.classList.add('drop'); }
+      m.classList.toggle('dim', !!this.query && !this._matches(q));
+      m.classList.toggle('hit', !!this.query && this._matches(q) && !q.you);
+      m.classList.toggle('on', q === this.sel);
+    }
+    this.el.querySelector('.mv-radius')?.classList.toggle('show', this.tab === 'near');
     this._renderCard();
   }
 
@@ -126,19 +168,29 @@ export class MapView {
     const actions = q.you ? '' : q.friend
       ? `<button type="button" class="mv-act blue" data-mv="throw">Throw</button><button type="button" class="mv-act" data-mv="chat">Chat</button>`
       : this.requested.has(q.p.id) ? `<span class="mv-act muted">Request sent</span>` : `<button type="button" class="mv-act blue" data-mv="add">Add friend</button>`;
+    if (this._cardFor !== q) { this._cardFor = q; c.classList.remove('in'); void c.offsetWidth; c.classList.add('in'); }
     c.innerHTML = q.you ? `<b>Your boat</b><span>${esc(city)}</span><div class="mv-acts"></div>`
       : `<b>${esc(q.p.name)}</b><span>${[esc(city), seen, dist].filter(Boolean).join(' · ')}</span><div class="mv-acts">${actions}</div>`;
   }
 
-  _select(id) {
-    const q = this.list.find(x => x.p.id === id); if (!q) return;
-    this.sel = q; this._renderLists();
-    this.el.querySelector(`.mv-pick[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  _select(id, fromStrip = false) {
+    const q = this.list.find(x => x.p.id === id); if (!q || q === this.sel) return;
+    this.sel = q; this._renderLists(); this.ripple(id);
+    try { navigator.vibrate?.(6); } catch {}
+    if (!fromStrip) { this._stripLock = performance.now() + 700; this.el.querySelector(`.mv-pick[data-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }
+  }
+
+  /** A ripple spreads under someone's marker (chosen, or they just sent you something). */
+  ripple(id) {
+    const ring = this.marks?.get(id)?.querySelector('.mv-ring'); if (!ring) return;
+    ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go');
   }
 
   _click(e) {
     const tab = e.target.closest('[data-tab]'), pick = e.target.closest('.mv-pick, .mv-mark'), act = e.target.closest('[data-mv]');
     if (tab) { this.tab = tab.dataset.tab; this._renderLists(); return; }
+    const cl = e.target.closest('.mv-cluster');
+    if (cl) { cl.dataset.ids.split(',').forEach(id => this.expanded.add(id)); cl.classList.add('split'); try { navigator.vibrate?.(8); } catch {} return; }
     if (pick) { this._select(pick.dataset.id); return; }
     if (!act) return;
     const q = this.sel, a = act.dataset.mv;
@@ -148,7 +200,8 @@ export class MapView {
     else if (a === 'add') { this.requested.add(q.p.id); this.onAddFriend?.(q.p); this.onRequested?.(q.p); this._renderCard(); }
   }
 
-  /** Every frame: glide the camera out and over the chosen person; keep the name tags on their spots. */
+  /** Every frame: the camera (dive out, then glide toward the chosen person), the markers on their spots,
+   *  crowded spots merged into a "+N" bubble, the Nearby circle. */
   update(dt) {
     const C = this.controls, k = Math.min(1, dt * 2.2);
     if (this._easeBack) {                                  // closing: back to the usual height
@@ -156,30 +209,66 @@ export class MapView {
       if (Math.abs(this.targetH - C.height) < 0.2) { C.height = this.targetH; this._easeBack = false; }
     }
     if (!this.isOpen) return;
-    C.height += (this.targetH - C.height) * k;
-    // the view stays on your boat, leaning a little toward the chosen person, and sits a little low so
-    // everyone floats above the card at the bottom
     const H0 = this.list[0];
-    if (this.sel && H0) { const tx = H0.x + (this.sel.x - H0.x) * 0.3, tz = H0.z + (this.sel.z - H0.z) * 0.3 + 9; C.center.x += (tx - C.center.x) * k; C.center.z += (tz - C.center.z) * k; }
-    const r = this.dom.getBoundingClientRect(), pts = [];
-    for (const m of this.el.querySelectorAll('.mv-mark')) {
-      const q = this.list.find(x => x.p.id === m.dataset.id); if (!q) continue;
-      this._v.set(q.x, C.ground + 0.4, q.z).project(this.camera);
-      pts.push({ m, q, x: (this._v.x + 1) / 2 * r.width, y: (1 - this._v.y) / 2 * r.height, z: this._v.z });
+    const tx = H0.x + (this.sel.x - H0.x) * 0.3, tz = H0.z + (this.sel.z - H0.z) * 0.3 + 9;
+    if (this._dive) {                                       // one smooth arc up and out
+      const D = this._dive; D.t += dt; const u = Math.min(1, D.t / 1.3), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      C.height = D.h0 + (this.targetH - D.h0) * e;
+      C.center.x = D.x0 + (tx - D.x0) * e; C.center.z = D.z0 + (tz - D.z0) * e;
+      if (u >= 1) this._dive = null;
+    } else {                                               // a gentle glide toward whoever is chosen
+      C.height += (this.targetH - C.height) * k;
+      C.center.x += (tx - C.center.x) * k * 0.8; C.center.z += (tz - C.center.z) * k * 0.8;
     }
-    // tags (avatar + name, ~60 × 68 px) never overlap: push apart on screen; the chosen one and you stay put
-    for (let it = 0; it < 24; it++) { for (const P of pts) P.x = Math.max(30, Math.min(r.width - 30, P.x));   // edges first, so the push respects them
-      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
-      const a = pts[i], b = pts[j], dx = b.x - a.x, dy = b.y - a.y, ox = 54 - Math.abs(dx), oy = 54 - Math.abs(dy);
-      if (ox <= 0 || oy <= 0) continue;
-      const fa = a.q === this.sel || a.q.you ? 0 : 1, fb = b.q === this.sel || b.q.you ? 0 : 1, t = fa + fb || 1;   // only the chosen one stays put
-      if (ox < oy * 1.4) { const s = (dx >= 0 ? 1 : -1) * ox; a.x -= s * fa / t; b.x += s * fb / t; }
-      else { const s = (dy >= 0 ? 1 : -1) * oy; a.y -= s * fa / t; b.y += s * fb / t; }
-    } }
-    for (const P of pts) {                                            // keep tags inside the screen edges
+    const r = this.dom.getBoundingClientRect(), proj = (x, z) => { this._v.set(x, C.ground + 0.4, z).project(this.camera); return { x: (this._v.x + 1) / 2 * r.width, y: (1 - this._v.y) / 2 * r.height, z: this._v.z }; };
+    const pts = [];
+    for (const q of this.list) {
+      const m = this.marks.get(q.p.id); if (!m || m.classList.contains('out')) { m && (m.style.visibility = 'hidden'); continue; }
+      const P = proj(q.x, q.z); pts.push({ m, q, ...P, x0: P.x, y0: P.y });
+    }
+    // crowded spots (3 or more close together, not you or the chosen one) merge into one "+N" bubble until tapped
+    const free = pts.filter(P => !P.q.you && P.q !== this.sel && !this.expanded.has(P.q.p.id)), groups = [], used = new Set();
+    for (const P of free) {
+      if (used.has(P)) continue;
+      const g = free.filter(Q => !used.has(Q) && Math.hypot(Q.x0 - P.x0, Q.y0 - P.y0) < 46);
+      if (g.length >= 3) { g.forEach(Q => used.add(Q)); groups.push(g); }
+    }
+    const keys = new Set();
+    for (const g of groups) {
+      const key = g.map(P => P.q.p.id).sort().join(','); keys.add(key);
+      let el = this.clusters.get(key);
+      if (!el) {
+        el = document.createElement('button'); el.type = 'button'; el.className = 'mv-cluster'; el.dataset.ids = key;
+        el.innerHTML = `<span class="mv-bob">${g.slice(0, 2).map(P => avatar(P.q.p)).join('')}<b>+${g.length}</b></span>`;
+        el.setAttribute('aria-label', `${g.length} people here — tap to spread them out`);
+        this.el.querySelector('.mv-marks').appendChild(el); this.clusters.set(key, el);
+      }
+      const cx = g.reduce((s, P) => s + P.x0, 0) / g.length, cy = g.reduce((s, P) => s + P.y0, 0) / g.length;
+      el.style.transform = `translate(${cx.toFixed(1)}px, ${cy.toFixed(1)}px)`;
+    }
+    for (const [key, el] of this.clusters) if (!keys.has(key)) { el.remove(); this.clusters.delete(key); }
+    const shown = pts.filter(P => !used.has(P));
+    used.forEach(P => { P.m.style.visibility = 'hidden'; });
+    // markers never overlap: push apart on screen; the chosen one and you stay put
+    for (let it = 0; it < 24; it++) { for (const P of shown) P.x = Math.max(30, Math.min(r.width - 30, P.x));
+      for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) {
+        const a = shown[i], b = shown[j], dx = b.x - a.x, dy = b.y - a.y, ox = 54 - Math.abs(dx), oy = 54 - Math.abs(dy);
+        if (ox <= 0 || oy <= 0) continue;
+        const fa = a.q === this.sel || a.q.you ? 0 : 1, fb = b.q === this.sel || b.q.you ? 0 : 1, t = fa + fb || 1;
+        if (ox < oy * 1.4) { const s = (dx >= 0 ? 1 : -1) * ox; a.x -= s * fa / t; b.x += s * fb / t; }
+        else { const s = (dy >= 0 ? 1 : -1) * oy; a.y -= s * fa / t; b.y += s * fb / t; }
+      } }
+    for (const P of shown) {
       P.x = Math.max(30, Math.min(r.width - 30, P.x));
       P.m.style.transform = `translate(${P.x.toFixed(1)}px, ${P.y.toFixed(1)}px)`;
-      P.m.style.visibility = P.z < 1 && P.x > -60 && P.x < r.width + 60 && P.y > -60 && P.y < r.height + 60 ? '' : 'hidden';
+      P.m.style.visibility = P.z < 1 && P.y > -60 && P.y < r.height + 60 ? '' : 'hidden';
+    }
+    // Nearby: a soft circle round your boat showing how far "nearby" reaches
+    const ring = this.el.querySelector('.mv-radius');
+    if (ring && this.tab === 'near') {
+      const c = proj(H0.x, H0.z), ex = proj(H0.x + 10, H0.z), ez = proj(H0.x, H0.z + 10);
+      ring.style.transform = `translate(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px)`;
+      ring.style.width = (2 * Math.abs(ex.x - c.x)).toFixed(0) + 'px'; ring.style.height = (2 * Math.abs(ez.y - c.y)).toFixed(0) + 'px';
     }
   }
 }

@@ -1167,3 +1167,119 @@ body.chats-open .letter, body.chats-open .letter *, body.chats-open .people, bod
 .mapview .mv-pick.you .mv-boat.img { background: #fff; border-radius: 50% !important; overflow: hidden; border: 3px solid #fff !important; box-shadow: 0 3px 10px rgba(10, 25, 70, 0.15) !important; }
 .mapview .mv-pick.you.on .mv-boat.img { border-color: #2f43e0 !important; }
 .mapview .mv-pick.you .mv-boat.img img { width: 130%; height: 130%; margin: -15%; filter: none; }
+
+/* --- map: alive ------------------------------------------------------------------------------ */
+.mapview .mv-mark { transition: opacity 0.3s, filter 0.3s; }
+.mapview .mv-bob { position: relative; display: block; animation: mv-bob 3.2s ease-in-out infinite; animation-delay: var(--bd, 0s); }
+@keyframes mv-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 30% { transform: translateY(-3px) rotate(-2deg); } 65% { transform: translateY(2px) rotate(1.5deg); } }
+/* popping up out of the water, nearest first, with a splash ring */
+.mapview .mv-mark.pop .mv-bob { animation: mv-pop 0.6s cubic-bezier(.3, 1.6, .5, 1) both, mv-bob 3.2s ease-in-out infinite; animation-delay: var(--pd, 0s), var(--bd, 0s); }
+@keyframes mv-pop { 0% { transform: translateY(26px) scale(0.2); opacity: 0; } 60% { transform: translateY(-6px) scale(1.08); opacity: 1; } 100% { transform: none; } }
+.mapview .mv-ring { position: absolute; left: 50%; top: 50%; width: 46px; height: 18px; margin: 14px 0 0 -23px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.9); opacity: 0; pointer-events: none; }
+.mapview .mv-mark.pop .mv-ring { animation: mv-splash 0.9s ease-out both; animation-delay: var(--pd, 0s); }
+.mapview .mv-ring.go { animation: mv-splash 1s ease-out; }
+@keyframes mv-splash { 0% { transform: scale(0.3); opacity: 0.95; } 100% { transform: scale(2.6); opacity: 0; } }
+/* online: a little higher, a soft glow, and a dotted wake behind them */
+.mapview .mv-mark.live .mv-bob { animation-name: mv-bob-high; }
+@keyframes mv-bob-high { 0%, 100% { transform: translateY(-5px) rotate(0deg); } 30% { transform: translateY(-8px) rotate(-2deg); } 65% { transform: translateY(-3px) rotate(1.5deg); } }
+.mapview .mv-mark.live .mv-av { box-shadow: 0 0 0 3px rgba(47, 191, 106, 0.55), 0 0 14px rgba(47, 191, 106, 0.55), 0 4px 12px rgba(0, 20, 60, 0.3); }
+.mapview .mv-wake { position: absolute; right: 70%; top: 62%; width: 46px; height: 4px; pointer-events: none; opacity: 0.8;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 1.5px, transparent 2px) 0 0 / 9px 4px repeat-x;
+  -webkit-mask-image: linear-gradient(to left, #000, transparent); mask-image: linear-gradient(to left, #000, transparent); animation: mv-wake 1.4s linear infinite; }
+@keyframes mv-wake { to { background-position: -9px 0; } }
+/* they just sent you something: a ripple every few seconds */
+.mapview .mv-mark.pulse .mv-ring { animation: mv-splash 1.4s ease-out infinite; animation-delay: calc(var(--pd, 0s) + 1s); }
+/* tabs: out fades away, coming back drops in; search dims the rest and lights up matches */
+.mapview .mv-mark.out { opacity: 0; pointer-events: none; }
+.mapview .mv-mark.drop .mv-bob { animation: mv-pop 0.55s cubic-bezier(.3, 1.6, .5, 1) both, mv-bob 3.2s ease-in-out infinite; animation-delay: 0s, var(--bd, 0s); }
+.mapview .mv-mark.dim { opacity: 0.28; filter: grayscale(0.7); }
+.mapview .mv-mark.hit .mv-av { box-shadow: 0 0 0 3px #fff, 0 0 18px 4px rgba(255, 236, 140, 0.95); }
+.mapview .mv-radius { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity 0.4s;
+  translate: -50% -50%; border: 2px dashed rgba(255, 255, 255, 0.85); background: radial-gradient(closest-side, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.04)); }
+.mapview .mv-radius.show { opacity: 1; }
+/* a crowded spot: one bubble with "+N"; tap it and they spread out */
+.mapview .mv-cluster { position: absolute; left: 0; top: 0; margin: -30px 0 0 -30px; width: 60px; height: 60px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+.mapview .mv-cluster .mv-bob { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.15) 55%, rgba(215, 245, 255, 0.4) 80%, rgba(255, 255, 255, 0.95) 98%); box-shadow: inset 0 0 0 2px #fff, 0 6px 16px rgba(0, 20, 60, 0.3); }
+.mapview .mv-cluster .mv-av { position: absolute; width: 30px; height: 30px; font-size: 11px; border: 2px solid #fff; }
+.mapview .mv-cluster .mv-av:nth-child(1) { left: 6px; top: 8px; } .mapview .mv-cluster .mv-av:nth-child(2) { right: 6px; top: 8px; }
+.mapview .mv-cluster b { position: absolute; bottom: 6px; left: 50%; translate: -50% 0; padding: 1px 6px; border-radius: 99px; background: #1d3a8a; color: #fff; font: 800 12px/1.3 'Figtree', system-ui, sans-serif; }
+.mapview .mv-cluster.split .mv-bob { animation: c-chi-burst 0.25s ease-out forwards; }
+/* the card slides up with the chosen person */
+.mapview .mv-card.in { animation: mv-card 0.38s cubic-bezier(.2, .9, .3, 1.1); }
+@keyframes mv-card { from { transform: translateY(18px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mapview .mv-bob, .mapview .mv-wake, .mapview .mv-ring, .mapview .mv-card.in { animation: none !important; } }
+
+/* --- locked bubbles: a faint frost; a tap freezes it for a moment ---------------------------------- */
+.chats .c-bub.frost .c-bglass::before { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; z-index: 1; transition: opacity 0.8s;
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.35), transparent 45%), repeating-conic-gradient(from 10deg, rgba(255, 255, 255, 0.10) 0 6deg, transparent 6deg 18deg);
+  mix-blend-mode: screen; opacity: 0.85; }
+.chats .c-bub:not(.frost) .c-bglass::before { opacity: 0; }
+.chats .c-bub.freeze .c-bglass { animation: c-shiver 0.38s linear; }
+.chats .c-bub.freeze .c-bglass::before { animation: c-frost-spread 0.38s ease-out; opacity: 1; }
+@keyframes c-shiver { 15%, 55% { transform: translateX(-2px) rotate(-2deg); } 35%, 75% { transform: translateX(2px) rotate(2deg); } 100% { transform: none; } }
+@keyframes c-frost-spread { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(75% at 50% 50%); } }
+
+/* --- the code screen ------------------------------------------------------------------------------- */
+.chats .c-chi.rise { animation: c-chi-rise 1.1s cubic-bezier(.25, .8, .35, 1) both; }
+@keyframes c-chi-rise { 0% { transform: translate(var(--fx), var(--fy)) scale(0.55); opacity: 0; } 12% { opacity: 1; }
+  45% { transform: translate(calc(var(--fx) * -0.5 - 5px), calc(var(--fy) * 0.35)) scale(0.9, 1.08); }
+  70% { transform: translate(4px, -6px) scale(1.06, 0.95); } 85% { transform: translate(-2px, 2px) scale(0.98, 1.02); } 100% { transform: none; opacity: 1; } }
+.chats .c-chb.press .c-chi { transform: scale(0.84, 0.9) !important; transition: transform 0.08s; animation: none; }
+.chats .c-chb.sink .c-chi { animation: c-chi-sink 0.42s ease-in forwards; }
+@keyframes c-chi-sink { to { transform: translateY(160px) scale(0.6); opacity: 0; } }
+.chats .c-chb.scatter .c-chi { transition: transform 0.45s cubic-bezier(.2, .7, .4, 1), opacity 0.45s; transform: translate(var(--sx), var(--sy)) scale(0.3); opacity: 0; animation: none; }
+/* slots: four little bubbles that fill with water */
+.chats .c-ch-slots i { position: relative; width: 26px; height: 26px; overflow: hidden; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.9); }
+.chats .c-ch-slots i::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(to top, #6fd2ff, #c4f0ff); transition: height 0.35s cubic-bezier(.3, 1.4, .5, 1); }
+.chats .c-ch-slots i.fill::after { height: 100%; }
+.chats .c-ch-slots i.on { background: rgba(255, 255, 255, 0.06); transform: none; }
+.chats .c-ch-slots i.fill { box-shadow: inset 0 0 0 2px #fff, 0 0 10px rgba(140, 220, 255, 0.8); }
+.chats .c-ch.bad .c-ch-slots i::after { height: 0; transition: height 0.5s ease-in; }   /* the water drains */
+.chats .c-ch.bad .c-ch-slots i { background: rgba(255, 122, 92, 0.25); }
+.chats .c-ch.ok .c-ch-slots { transition: gap 0.35s; gap: 0; }
+.chats .c-ch.ok .c-ch-slots i { transition: transform 0.35s, opacity 0.2s 0.33s; transform: scale(1.25); opacity: 0; }
+.chats .c-fly { position: fixed; z-index: 7; width: 34px; height: 34px; margin: -17px; border-radius: 50%; display: grid; place-items: center; pointer-events: none;
+  color: #fff; font: 800 18px/1 'Figtree', system-ui, sans-serif; background: rgba(160, 225, 255, 0.5); box-shadow: inset 0 0 0 1.5px #fff, 0 0 12px rgba(160, 225, 255, 0.9);
+  transition: transform 0.33s cubic-bezier(.4, 0, .4, 1), opacity 0.33s ease-in; }
+.chats .c-ripple { position: fixed; z-index: 6; width: 40px; height: 40px; margin: -20px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.85); pointer-events: none; animation: mv-splash 0.7s ease-out forwards; }
+/* level up: the title colour changes and its name shows for a moment */
+.chats .c-ch-lvl { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); font: 800 40px/1 'Figtree', system-ui, sans-serif; color: #fff; opacity: 0; pointer-events: none; text-shadow: 0 2px 14px rgba(0, 20, 50, 0.6); }
+.chats .c-ch[data-level=medium] .c-ch-lvl { color: #ffe08a; } .chats .c-ch[data-level=hard] .c-ch-lvl { color: #ffb19a; }
+.chats .c-ch-lvl.show { animation: c-lvl 1.3s ease-out; }
+@keyframes c-lvl { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.8); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -60%); } }
+/* cooldown: a calm countdown ring */
+.chats .c-ch.cool .c-ch-field { filter: grayscale(0.6) blur(2px); pointer-events: none; }
+.chats .c-ch.cool .c-chb { animation-play-state: paused; }
+.chats .c-ch-cool { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.chats .c-ch-cool[hidden] { display: none; }
+.chats .c-ch-cool svg { width: 120px; height: 120px; transform: rotate(-90deg); }
+.chats .c-ch-cool circle { fill: none; stroke-width: 6; } .chats .c-ch-cool .trk { stroke: rgba(255, 255, 255, 0.2); }
+.chats .c-ch-cool .arc { stroke: #fff; stroke-linecap: round; stroke-dasharray: 276.5; transition: stroke-dashoffset 0.25s linear; }
+.chats .c-ch-cool b { position: absolute; top: 40px; font: 800 34px/1 'Figtree', system-ui, sans-serif; }
+.chats .c-ch-cool span { font: 600 15px/1.3 'Figtree', system-ui, sans-serif; }
+/* the keypad and Face ID links */
+.chats .c-ch-foot { display: flex; justify-content: center; gap: 18px; padding-top: 6px; }
+.chats .c-ch-link { border: 0; background: none; color: #fff; font: 600 14px/1 'Figtree', system-ui, sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 8px; }
+.chats .c-ch-keys { position: absolute; left: 16px; right: 16px; top: 38%; }
+.chats .c-ch-keys[hidden] { display: none; }
+.chats .c-ch.keys .c-ch-field { visibility: hidden; }
+.chats .c-ch-keys input { background: rgba(255, 255, 255, 0.92); }
+/* settings: level previews, code bubbles dropping in and sealing, the Face ID switch */
+.chats .c-level { position: relative; overflow: hidden; padding-right: 130px; }
+.chats .c-prev { position: absolute; right: 10px; top: 8px; bottom: 8px; width: 116px; }
+.chats .c-prev i { position: absolute; border-radius: 50%; display: grid; place-items: center; color: #1d3a8a; font-style: normal; font-weight: 800;
+  background: radial-gradient(circle, rgba(29, 58, 138, 0.04) 55%, rgba(29, 58, 138, 0.18) 85%, rgba(29, 58, 138, 0.35) 98%); box-shadow: inset 0 0 0 1.2px rgba(29, 58, 138, 0.5);
+  animation: c-prev var(--d) ease-in-out infinite; animation-delay: var(--dl); }
+@keyframes c-prev { 25% { transform: translate(5px, -6px); } 50% { transform: translate(-4px, 3px); } 75% { transform: translate(3px, 5px); } }
+.chats .c-code input.drop { animation: c-drop-in 0.45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes c-drop-in { 0% { transform: translateY(-28px) scale(0.6); border-radius: 50%; } 60% { transform: translateY(3px) scale(1.06, 0.94); } 100% { transform: none; } }
+.chats .c-code input.sealed { animation: c-seal 0.4s cubic-bezier(.3, 1.6, .5, 1); background: #e3f6ff; border-color: #1d3a8a; }
+@keyframes c-seal { 50% { transform: scale(0.86); } 100% { transform: none; } }
+.chats .c-bio { margin-top: 14px; background: rgba(255, 255, 255, 0.8); cursor: pointer; }
+.chats .c-bio[hidden] { display: none; }
+.chats .c-bio input[switch] { width: 46px; height: 26px; accent-color: #1d3a8a; }
+@media (prefers-reduced-motion: reduce) { .chats .c-chi.rise, .chats .c-prev i, .chats .c-bub.freeze .c-bglass { animation: none !important; } }
+.chats .c-ch.cool .c-ch-keys, .chats .c-ch.cool .c-ch-foot { visibility: hidden; }
+.chats .c-level { padding-right: 150px; }
+.chats .c-prev { width: 136px; }
