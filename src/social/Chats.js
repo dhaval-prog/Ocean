@@ -37,6 +37,23 @@ const SIC = {
 };
 const GEMOJI = ['🏖️', '🌊', '🐢', '⛵', '🐚', '🌴', '☀️'], GCOLOR = ['#f4b980', '#8fd3e8', '#a8dcc3', '#f2b8c6', '#c8b8ef'], GCOLNAME = ['Sand', 'Lagoon', 'Seagrass', 'Coral', 'Twilight'];
 const GNAMES = ['Beach crew', 'Weekend sailors', 'Tide pool', 'Sunset club', 'Wave riders', 'Shell seekers'];
+const SHELL_HEAD = () => `<svg viewBox="0 0 390 200" preserveAspectRatio="xMidYMin slice">${ART_DEFS}
+  <rect width="390" height="200" fill="#fbf7ef"/>
+  ${wash(70, 60, 160, 80, '#cdeee8', 0.5)}${wash(330, 100, 130, 90, '#fde3ea', 0.45)}${wash(200, 180, 220, 50, '#f6e4c8', 0.55)}
+  <g class="sh-i" style="--d:5.0s;--dl:-0.0s">${star(338, 40, 0.5, 14, '#f7a991', '#e2735a', '#fff0ea')}</g>
+  <g class="sh-i" style="--d:5.7s;--dl:-0.9s">${scallop(370, 112, 0.42, -18, '#d7ecfb', '#7fb2e0', '#3d7fc4')}</g>
+  <g class="sh-i" style="--d:6.4s;--dl:-1.8s">${conch(306, 110, 0.4, -30, '#d7f0fb', '#6fb2dc', '#3c77a6')}</g>
+  <g class="sh-i" style="--d:7.1s;--dl:-2.7s">${spiral(20, 26, 0.32, 0, '#fde8ef', '#f2a7bf', '#d86b90')}</g>
+  <g class="sh-i" style="--d:5.2s;--dl:-3.6s">${scallop(150, 20, 0.3, 24, '#fff1dc', '#f2b06e', '#cf8440')}</g>
+  <g class="sh-i" style="--d:5.9s;--dl:-4.5s">${star(250, 22, 0.28, -12, '#9fd7ef', '#4b9fd1', '#e7f8ff')}</g>
+  <g class="sh-i" style="--d:6.6s;--dl:-0.4s">${dollar(36, 166, 0.34, 0, '#e7f6f0', '#a8dcc3', '#6fae96')}</g>
+  <g class="sh-i" style="--d:7.3s;--dl:-1.3s">${scallop(100, 170, 0.36, -10, '#fde0e7', '#ee86a6', '#d65f86')}</g>
+  <g class="sh-i" style="--d:5.4s;--dl:-2.2s">${star(160, 166, 0.3, 22, '#f7a991', '#e2735a', '#fff0ea')}</g>
+  <g class="sh-i" style="--d:6.1s;--dl:-3.1s">${spiral(220, 170, 0.34, 10, '#d7ecfb', '#7fb2e0', '#3d7fc4')}</g>
+  <g class="sh-i" style="--d:6.8s;--dl:-4.0s">${conch(284, 168, 0.32, -80, '#fbe3c8', '#e7a66a', '#b8743f')}</g>
+  <g class="sh-i" style="--d:7.5s;--dl:-4.9s">${scallop(346, 170, 0.36, 8, '#efe4f8', '#b99be0', '#8f6cc4')}</g>
+  <g class="sh-i" style="--d:6.6s;--dl:-2.2s"><g transform="translate(372 52)">${pearl(8)}</g></g>
+</svg>`;
 const IC = {
   plane: '<svg viewBox="0 0 32 24" aria-hidden="true"><path d="M30 2L13 9.5l5 2.6L30 2zm0 0l-9.6 13.5-2.4-3.4" fill="currentColor"/><path d="M2 20c3-1 5-2 7-3.5M7 21c2-.6 3.5-1.3 5-2.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.5 3.5"/></svg>',
   chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5a7.5 7 0 0 1 15 0 7.5 7 0 0 1-10.6 6.4L4 19.5l1.4-3.7A6.8 6.8 0 0 1 4 11.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.6 11.5h.01M11.5 11.5h.01M14.4 11.5h.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
@@ -1469,19 +1486,17 @@ export class Chats {
     if (arg?.highlight || arg?.tab === 'find') this._addTab = 'find'; else if (arg?.tab === 'mine') this._addTab = 'mine';
     const tab = this._addTab || 'find', c = this.code, inc = this._incoming(arg?.highlight).filter(r => !this._later?.has(r.id)), near = this._nearby();
     return `
-      <div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
-      <div class="c-scroll pad add af${this._calm ? ' calm' : ''}">
-        <div class="c-bar"><button type="button" class="c-round" data-act="back" aria-label="Back">${IC.back}</button></div>
-        <h1 class="c-title">Add a friend</h1>
-        <div class="af-seg${tab === 'mine' ? ' mine' : ''}" role="tablist" aria-label="Add a friend">
-          <i class="af-segpill" aria-hidden="true"></i>
-          <button type="button" role="tab" data-act="aftab" data-tab="find" aria-selected="${tab === 'find'}" aria-controls="af-find">Find a friend</button>
-          <button type="button" role="tab" data-act="aftab" data-tab="mine" aria-selected="${tab === 'mine'}" aria-controls="af-mine">My code</button>
+      <div class="af2-bg" aria-hidden="true">${SHELL_HEAD()}</div>
+      <header class="al-hd af2-hd"><h1>Add a friend</h1><p class="al-sum af2-sum">${this._afSum(inc.length)}</p></header>
+      <div class="al-sheet c-scroll add af af2-sheet${this._calm ? ' calm' : ''}">
+        <div class="al-grab" aria-hidden="true"></div>
+        <div class="al-tabs af2-tabs" role="tablist" aria-label="Add a friend">
+          <button type="button" class="al-tab${tab === 'find' ? ' on' : ''}" role="tab" data-act="aftab" data-tab="find" aria-selected="${tab === 'find'}" aria-controls="af-find">Find a friend</button>
+          <button type="button" class="al-tab${tab === 'mine' ? ' on' : ''}" role="tab" data-act="aftab" data-tab="mine" aria-selected="${tab === 'mine'}" aria-controls="af-mine">My code</button>
         </div>
         <section class="af-pane af-find" id="af-find" role="tabpanel" ${tab === 'find' ? '' : 'hidden'}>
-          <div class="af-field">${IC.search}<input class="af-in" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" placeholder="@name or invite code" aria-label="Their @name or invite code">
-            <button type="button" class="af-scan" data-act="scan" aria-label="Scan their code">${IC.scan}</button></div>
           <div class="af-codewrap" hidden>
+            <p class="al-lbl">Their invite code</p>
             <div class="c-code six" role="group" aria-label="Their six-character code">
               ${Array.from({ length: 6 }, (_, i) => `${i === 3 ? '<span class="af-dot" aria-hidden="true">·</span>' : ''}<span class="c-box" style="--i:${i}"><i class="c-water" aria-hidden="true"></i><input inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="1" enterkeyhint="go" aria-label="Character ${i + 1} of 6" data-i="${i}"></span>`).join('')}
               <svg class="c-link6" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M4 10 Q 16 2 28 10 T 52 10 T 76 10 T 100 10 T 124 10 T 148 10 T 172 10 T 196 10 T 220 10 T 244 10 T 268 10 T 296 10"/></svg>
@@ -1491,12 +1506,14 @@ export class Chats {
           <div class="af-results" role="listbox" aria-label="People"></div>
           <div class="af-confirm"></div>
           <div class="af-rest">
-            ${inc.length ? `<section class="af-inc" aria-label="Friend requests"><p class="c-sec">Wants to be friends</p>
+            ${inc.length ? `<section class="af-inc" aria-label="Friend requests"><p class="al-lbl">Wants to be friends</p>
               <div class="af-rqs">${inc.map(r => this._afReqRow(r, arg?.highlight)).join('')}</div></section>` : ''}
             <div class="c-lanewrap af-dw">${this._driftHTML()}</div>
-            ${near.length ? `<section class="af-know" aria-label="People you may know"><p class="c-sec">People you may know ${near.length > 3 ? '<button type="button" class="af-all" data-act="afall">See all</button>' : ''}</p>
+            ${near.length ? `<section class="af-know" aria-label="People you may know"><p class="al-lbl af2-lbl">People you may know ${near.length > 3 ? '<button type="button" class="af-all" data-act="afall">See all</button>' : ''}</p>
               <div class="af-pp">${near.map((p, k) => this._afPersonCard(p, k)).join('')}</div></section>` : ''}
-            <button type="button" class="af-row" data-act="invite">${IC.contacts}<span>Invite from contacts</span><i aria-hidden="true">›</i></button>
+            <p class="al-lbl">More ways</p>
+            <button type="button" class="af2-row" data-act="invite"><span class="af2-ri">${IC.contacts}</span><span class="gx-tx"><b>Invite from contacts</b><small>They get a link with your code filled in</small></span><i aria-hidden="true">›</i></button>
+            <button type="button" class="af2-row" data-act="scan"><span class="af2-ri">${IC.scan}</span><span class="gx-tx"><b>Scan their code</b><small>Point your camera at their QR</small></span><i aria-hidden="true">›</i></button>
           </div>
         </section>
         <section class="af-pane af-mine" id="af-mine" role="tabpanel" ${tab === 'mine' ? '' : 'hidden'}>
@@ -1507,17 +1524,21 @@ export class Chats {
             <p class="c-mycode" aria-label="Your invite code ${c.split('').join(' ')}"><span>${c.slice(0, 3)}</span><i>·</i><span>${c.slice(3)}</span></p>
             <p class="af-tip">Let them scan it, or read the code out loud.</p>
           </div>
-          <div class="af-acts">
-            <button type="button" data-act="copy"><i>${IC.copy}</i>Copy</button>
-            <button type="button" class="pri" data-act="share"><i class="c-shic">${IC.share}</i>Share link</button>
-            <button type="button" data-act="newcode"><i>${IC.refresh}</i>New code</button>
+          <div class="af2-rows">
+            <button type="button" class="af2-row" data-act="copy"><span class="af2-ri">${IC.copy}</span><span class="gx-tx"><b>Copy code</b><small>${c.slice(0, 3)}·${c.slice(3)}</small></span><i aria-hidden="true">›</i></button>
+            <button type="button" class="af2-row" data-act="bright"><span class="af2-ri">${SIC.qr}</span><span class="gx-tx"><b>Show full-screen</b><small>Big and bright for scanning</small></span><i aria-hidden="true">›</i></button>
+            <button type="button" class="af2-row" data-act="newcode"><span class="af2-ri">${IC.refresh}</span><span class="gx-tx"><b>New code</b><small>The old one stops working</small></span><i aria-hidden="true">›</i></button>
           </div>
-          <p class="af-bright">☀ Tap the code to show it full-screen</p>
         </section>
-        <div class="c-grow"></div>
-        <div class="c-floor" aria-hidden="true">${TIDE_FLOOR()}</div>
+      </div>
+      <div class="al-dock af2-dock">
+        <button type="button" class="al-db" data-act="back" aria-label="Back">${IC.back}</button>
+        <label class="al-search af-field">${IC.search}<input class="af-in" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" placeholder="@name or invite code" aria-label="Their @name or invite code"></label>
+        <button type="button" class="al-db w af-scan" data-act="scan" aria-label="Scan their code">${IC.scan}</button>
+        <button type="button" class="gx-wide af2-share" data-act="share"><span class="c-shic">${IC.share}</span><span>Share my link</span></button>
       </div>`;
   }
+  _afSum(n) { const w = this.data.requests.length; const bits = [n ? `${n} want${n > 1 ? '' : 's'} to be friends` : '', w ? `${w} drifting` : ''].filter(Boolean); return bits.length ? bits.join(' · ') : 'Find someone, or share your code'; }
 
   /** A request to you: Accept (they join your friends, their chat opens) or Later. */
   _afReqRow(r, hl) {
@@ -1564,11 +1585,11 @@ export class Chats {
    *  water boxes (the first characters drop straight in). */
   _wireFind() {
     const pane = this.el.querySelector('.af-find'); if (!pane) return;
-    const inp = pane.querySelector('.af-in'), field = pane.querySelector('.af-field'), cw = pane.querySelector('.af-codewrap'), res = pane.querySelector('.af-results');
+    const inp = this.el.querySelector('.af-in'), field = this.el.querySelector('.af-field'), cw = pane.querySelector('.af-codewrap'), res = pane.querySelector('.af-results');
     const fillCode = this._fillCode;
     this._afMode = (m, focus = true) => {
       const code = m === 'code';
-      field.hidden = code; cw.hidden = !code; res.innerHTML = ''; pane.classList.toggle('coding', code);
+      cw.hidden = !code; res.innerHTML = ''; pane.classList.toggle('coding', code);
       if (code) { if (!this.reduce) { cw.classList.remove('rise'); void cw.offsetWidth; cw.classList.add('rise'); } if (focus) setTimeout(() => (cw.querySelector('.c-box:not(.filled) input') || cw.querySelector('input'))?.focus({ preventScroll: true }), 30); }
       else { cw.querySelectorAll('input').forEach(i => { i.value = ''; }); cw.querySelectorAll('.c-box').forEach(b => b.classList.remove('filled', 'drop', 'sink', 'odd')); cw.querySelector('.c-code')?.classList.remove('bad'); const h = cw.querySelector('.c-codehint'); h.textContent = 'Type the six characters they sent you.'; h.className = 'c-codehint'; inp.value = ''; if (focus) inp.focus({ preventScroll: true }); }
     };
@@ -1603,9 +1624,9 @@ export class Chats {
   _afTab(tab) {
     if (this._addTab === tab && this.el.querySelector(`.af-${tab === 'mine' ? 'mine' : 'find'}:not([hidden])`)) return;
     this._addTab = tab;
-    const seg = this.el.querySelector('.af-seg'); if (!seg) return;
-    seg.classList.toggle('mine', tab === 'mine');
-    seg.querySelectorAll('[role=tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    const tabs = this.el.querySelectorAll('[data-act=aftab]'); if (!tabs.length) return;
+    tabs.forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    this.el.classList.toggle('af2-mine', tab === 'mine');
     const show = this.el.querySelector(tab === 'mine' ? '.af-mine' : '.af-find'), hide = this.el.querySelector(tab === 'mine' ? '.af-find' : '.af-mine');
     hide.hidden = true; show.hidden = false;
     if (!this.reduce) { show.classList.remove('in-l', 'in-r'); void show.offsetWidth; show.classList.add(tab === 'mine' ? 'in-r' : 'in-l'); }
@@ -2678,6 +2699,7 @@ export class Chats {
     if (this._calm) this.el.classList.add('calm');
     this._wireFind();
     this.el.classList.toggle('af-lit', (this._addTab || 'find') === 'mine');
+    this.el.classList.toggle('af2-mine', (this._addTab || 'find') === 'mine');
     this.el.querySelectorAll('.af-pc').forEach(c => c.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); c.click(); } }));
     if (arg?.highlight) setTimeout(() => this.el.querySelector('.af-rq.hl')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 400);
   }

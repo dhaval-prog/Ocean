@@ -2836,3 +2836,47 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .chats .gx-mem-s .gr-mb { margin: 0; } .chats .gx-mem-s .gr-mb.gone { margin-right: -56px; }
 .chats .gx-img { inset: auto 0 auto 0; top: -72vw; width: 100%; height: auto; aspect-ratio: 736 / 1308; background-size: 100% 100%; background-position: 0 0; }
 .chats .gx-bay.s3 .gx-img { top: -46vw; }
+
+/* ---- Add a friend in the All chats frame, with painted shells for a header ---- */
+.chats.page-add { background: #fbf7ef; }
+.chats .af2-bg { position: absolute; left: 0; right: 0; top: 0; height: calc(250px + env(safe-area-inset-top, 0px)); pointer-events: none; }
+.chats .af2-bg svg { width: 100%; height: 100%; display: block; }
+.chats .af2-bg .sh-i { transform-box: fill-box; transform-origin: 50% 50%; animation: af2-bob var(--d) ease-in-out var(--dl) infinite; }
+@keyframes af2-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-4px) rotate(3deg); } }
+.chats .af2-hd { color: #10232f; } .chats .af2-hd h1 { text-shadow: none; } .chats .af2-hd .al-sum { opacity: 1; color: #4f6470; }
+.chats .af2-sheet { top: calc(186px + env(safe-area-inset-top, 0px)); padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+.chats .af2-sheet .af-pane > :first-child, .chats .af2-sheet .af-rest > .al-lbl:first-child { margin-top: 0; }
+.chats .af2-lbl { display: flex; justify-content: space-between; align-items: baseline; }
+/* dock: back · @name or code · scan (My code: back · Share my link) */
+.chats .af2-dock .af-field { height: 50px; margin: 0; padding: 0 16px; gap: 10px; border-radius: 16px; background: #fff; color: #8a959c; box-shadow: 0 6px 18px rgba(16, 35, 47, 0.12); }
+.chats .af2-dock .af-field svg { width: 20px; height: 20px; }
+.chats .af2-dock .af-in { font-size: 16px; color: #10232f; }
+.chats .af2-dock .af-field:focus-within { box-shadow: 0 0 0 2px #10232f, 0 6px 18px rgba(16, 35, 47, 0.12); }
+.chats .af2-dock .af-scan { width: 50px; height: 50px; border-radius: 16px; background: #10232f; color: #fff; }
+.chats .af2-dock .af-scan svg { width: 22px; height: 22px; }
+.chats .af2-share { display: none; align-items: center; justify-content: center; gap: 10px; }
+.chats .af2-share svg { width: 20px; height: 20px; } .chats .af2-share .c-shic { display: grid; }
+.chats.af2-mine .af2-dock .af-field, .chats.af2-mine .af2-dock .af-scan { display: none; }
+.chats.af2-mine .af2-share { display: flex; }
+/* rows */
+.chats .af2-row { width: 100%; display: flex; align-items: center; gap: 14px; padding: 11px 0; border: 0; background: none; color: #10232f; text-align: left; cursor: pointer; }
+.chats .af2-row + .af2-row { border-top: 1px solid #f0f3f4; }
+.chats .af2-ri { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: #f2f5f6; color: #10232f; } .chats .af2-ri svg { width: 22px; height: 22px; }
+.chats .af2-row > i { font-style: normal; color: #b8c2c8; font-size: 22px; }
+.chats .af2-sheet .af-rqs { gap: 0; }
+.chats .af2-sheet .af-rq { padding: 12px 0; border-radius: 0; background: none; box-shadow: none; }
+.chats .af2-sheet .af-rq + .af-rq { border-top: 1px solid #f0f3f4; }
+.chats .af2-sheet .af-rq.hl { box-shadow: none; background: rgba(61, 127, 196, 0.06); border-radius: 14px; padding: 12px 10px; }
+.chats .af2-sheet .af-ok { background: #10232f; }
+.chats .af2-sheet .af-drift { margin-top: 12px; background: #f2f5f6; }
+.chats .af2-sheet .af-pp { margin: 0 -22px; padding: 2px 22px 8px; }
+.chats .af2-sheet .af-pc { background: #fbf8f2; box-shadow: 0 0 0 1px rgba(16, 35, 47, 0.06), 0 4px 12px rgba(16, 35, 47, 0.06); }
+.chats .af2-sheet .af-codewrap { margin-top: 0; }
+.chats .af2-sheet .af-results { margin-top: 0; margin-bottom: 8px; }
+.chats .af2-sheet .af-card { margin-top: 0; margin-bottom: 8px; box-shadow: 0 10px 30px rgba(16, 35, 47, 0.14); }
+.chats .af2-sheet .af-oy { margin-top: 18px; box-shadow: 0 0 0 1px rgba(16, 35, 47, 0.06), 0 10px 26px rgba(16, 35, 47, 0.08); }
+.chats .af2-sheet .af2-rows { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .chats .af2-bg .sh-i { animation: none; } }
+.chats.page-add .c-page, .chats:is(.page-group, .page-groupname, .page-groupmade) .c-page { overflow: clip; }
+.chats .af2-bg { height: calc(200px + env(safe-area-inset-top, 0px)); }
+.chats .al-sheet.af2-sheet { position: absolute; left: 0; right: 0; bottom: 0; height: auto; display: block; }
