@@ -70,6 +70,8 @@ const IC = {
   image: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4 17l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   contacts: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3" width="15" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="10" r="2.8" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M7.5 17.5a4.5 4.5 0 0 1 9 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   bottleIc: '<svg viewBox="0 0 24 32" aria-hidden="true"><rect x="8.5" y="1.5" width="7" height="5" rx="1.6" fill="#c28447" stroke="currentColor" stroke-width="1.6"/><path d="M9 6.5h6v3.5c0 1 4.5 3 4.5 7v9.5a3.5 3.5 0 0 1-3.5 3.5H8a3.5 3.5 0 0 1-3.5-3.5V17c0-4 4.5-6 4.5-7z" fill="rgba(159,230,214,.6)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><rect x="8.5" y="15.5" width="7" height="10" rx="2.5" fill="#fff1cf" stroke="currentColor" stroke-width="1.2"/></svg>',
+  search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  refresh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.5H15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
 };
 
@@ -511,7 +513,7 @@ export class Chats {
     };
     boxes.forEach((b, i) => {
       b.addEventListener('input', () => { const v = this._clean(b.value).slice(-1); b.value = v; if (v && boxes[i + 1]) boxes[i + 1].focus(); check(); });
-      b.addEventListener('keydown', e => { if (e.key === 'Backspace' && !b.value && boxes[i - 1]) { boxes[i - 1].value = ''; boxes[i - 1].focus(); check(); } });
+      b.addEventListener('keydown', e => { if (e.key === 'Backspace' && !b.value && i === 0 && this._onCodeEmpty) { e.preventDefault(); this._onCodeEmpty(); return; } if (e.key === 'Backspace' && !b.value && boxes[i - 1]) { boxes[i - 1].value = ''; boxes[i - 1].focus(); check(); } });
     });
     setTimeout(() => boxes[0].focus({ preventScroll: true }), 300);
   }
@@ -1039,60 +1041,211 @@ export class Chats {
       <button type="button" class="c-fab-back" data-act="back" aria-label="Back">${IC.back}</button>`;
   }
 
+  /** Add a friend — one job per tab. Find a friend (opens here): one smart field (@name, their code or a
+   *  pasted link; scan inside it), requests to you, your sent bottles as one quiet row, people you may
+   *  know, contacts. My code: your QR on a clean card, the code split for reading aloud, Copy / Share
+   *  link / New code. A found person gets a confirm card (who, where, friends in common, a note). */
   _add(arg) {
     if (this._calm == null) { let v = null; try { v = localStorage.getItem('ocean.calm'); } catch {} this._calm = v == null ? this.reduce : v === '1'; }
-    const c = this.code, inc = this._incoming(arg?.highlight), near = this._nearby();
+    if (arg?.highlight || arg?.tab === 'find') this._addTab = 'find'; else if (arg?.tab === 'mine') this._addTab = 'mine';
+    const tab = this._addTab || 'find', c = this.code, inc = this._incoming(arg?.highlight).filter(r => !this._later?.has(r.id)), near = this._nearby();
     return `
       <div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
-      ${this.reduce || arg?.surface ? '' : `<div class="c-tidein" aria-hidden="true"><div class="c-tidewall"><svg viewBox="0 0 390 60" preserveAspectRatio="none"><path d="M0 30 Q 48 0 97 30 T 195 30 T 292 30 T 390 30 V60 H0 Z"/></svg><i></i></div></div>`}
-      <div class="c-scroll pad add${this._calm ? ' calm' : ''}">
-        <div class="c-bar"><button type="button" class="c-round" data-act="back" aria-label="Back">${IC.back}</button>
-          <span class="c-barright"><button type="button" class="c-round c-calmbtn" data-act="calm" aria-pressed="${!!this._calm}" aria-label="Calm mode: hide the shells and coral">${IC.shellIc}</button>
-          <button type="button" class="c-pill c-sharepill" data-act="share"><span class="c-shic">${IC.share}</span><span>Share</span></button></span></div>
+      <div class="c-scroll pad add af${this._calm ? ' calm' : ''}">
+        <div class="c-bar"><button type="button" class="c-round" data-act="back" aria-label="Back">${IC.back}</button></div>
         <h1 class="c-title">Add a friend</h1>
-        <p class="c-sub">Share your code or add theirs.</p>
-        ${inc.length ? `<section class="c-inreq" aria-label="Friend requests"><p class="c-sec">Wants to be friends <b>${inc.length}</b></p>
-          <div class="c-reqstack">${inc.map((r, k) => this._reqCard(r, k, arg?.highlight)).join('')}</div></section>` : ''}
-        <div class="c-flip" data-act="flip">
-          <svg class="c-lid" viewBox="-70 -64 140 80" aria-hidden="true">${ART_DEFS}${oysterLid()}</svg>
-          <svg class="c-carddeco" viewBox="0 0 340 420" preserveAspectRatio="xMidYMin meet" aria-hidden="true">${ART_DEFS}${star(-8, 96, 0.5, -20, '#7fc0e8', '#3d7fc4', '#e3f4ff')}${spiral(334, 22, 0.4, 30, '#fde8ef', '#f2a7bf', '#d86b90')}${scallop(-2, 330, 0.36, -30, '#fff1dc', '#f2b06e', '#cf8440')}${star(340, 250, 0.3, 14, '#f7a991', '#e2735a', '#fff0ea')}</svg>
-          <div class="c-flipin">
-            <div class="c-card front">
-              <div class="c-qr" data-act="bright" role="button" tabindex="0" aria-label="Show your QR code bigger for scanning"><canvas width="240" height="240" aria-label="Your invite QR code"></canvas><i class="c-qr-sweep"></i>
-                <button type="button" class="c-qr-logo pearl" data-act="copy" aria-label="Copy your code"><svg viewBox="-20 -20 40 40" aria-hidden="true">${ART_DEFS}${pearl(15)}</svg></button></div>
-              <p class="c-card-label">Your invite code</p>
-              <p class="c-mycode"><span>${c.slice(0, 3)}</span><i>·</i><span>${c.slice(3)}</span></p>
-              <p class="c-pearlhint">Tap the pearl to copy</p>
-              <button type="button" class="c-handle" data-act="copyname" aria-label="Copy your Ocean name ${esc(this.handle)}">${esc(this.handle)}</button>
-              <span class="c-fliphint" aria-hidden="true">${IC.flip}</span>
+        <div class="af-seg${tab === 'mine' ? ' mine' : ''}" role="tablist" aria-label="Add a friend">
+          <i class="af-segpill" aria-hidden="true"></i>
+          <button type="button" role="tab" data-act="aftab" data-tab="find" aria-selected="${tab === 'find'}" aria-controls="af-find">Find a friend</button>
+          <button type="button" role="tab" data-act="aftab" data-tab="mine" aria-selected="${tab === 'mine'}" aria-controls="af-mine">My code</button>
+        </div>
+        <section class="af-pane af-find" id="af-find" role="tabpanel" ${tab === 'find' ? '' : 'hidden'}>
+          <div class="af-field">${IC.search}<input class="af-in" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" placeholder="@name or invite code" aria-label="Their @name or invite code">
+            <button type="button" class="af-scan" data-act="scan" aria-label="Scan their code">${IC.scan}</button></div>
+          <div class="af-codewrap" hidden>
+            <div class="c-code six" role="group" aria-label="Their six-character code">
+              ${Array.from({ length: 6 }, (_, i) => `${i === 3 ? '<span class="af-dot" aria-hidden="true">·</span>' : ''}<span class="c-box" style="--i:${i}"><i class="c-water" aria-hidden="true"></i><input inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="1" enterkeyhint="go" aria-label="Character ${i + 1} of 6" data-i="${i}"></span>`).join('')}
+              <svg class="c-link6" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M4 10 Q 16 2 28 10 T 52 10 T 76 10 T 100 10 T 124 10 T 148 10 T 172 10 T 196 10 T 220 10 T 244 10 T 268 10 T 296 10"/></svg>
             </div>
-            <div class="c-card back" aria-hidden="true">
-              <p class="c-card-label">Your invite link</p>
-              <p class="c-linkrow"><span class="c-linktxt">${esc(this.inviteUrl.replace(/^https?:\/\//, ''))}</span>
-                <button type="button" class="c-copy" data-act="copylink" aria-label="Copy your invite link"><span class="cc-a">${IC.link}</span><span class="cc-b">${IC.check}</span></button></p>
-              <p class="c-card-label">What they'll see</p>
-              <div class="c-preview"><span class="c-pvbottle">${IC.bottleIc}</span><span><b>${esc(ME.name)} sent you a message in a bottle</b><small>Tap to add · code ${c.slice(0, 3)}·${c.slice(3)}</small></span></div>
-              <span class="c-fliphint" aria-hidden="true">${IC.flip}</span>
-            </div>
+            <div class="af-codebar"><p class="c-codehint" role="status" aria-live="polite">Type the six characters they sent you.</p><button type="button" class="af-x" data-act="afclear" aria-label="Clear the code">${IC.close}</button></div>
           </div>
-        </div>
-        <div class="c-or"><span>or add theirs</span></div>
-        <div class="c-found" aria-hidden="true"></div>
-        <div class="c-code six" role="group" aria-label="Their six-character code">
-          ${Array.from({ length: 6 }, (_, i) => `<span class="c-box" style="--i:${i}"><i class="c-water" aria-hidden="true"></i><input inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="1" enterkeyhint="go" aria-label="Character ${i + 1} of 6" data-i="${i}"></span>`).join('')}
-          <svg class="c-link6" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M4 10 Q 16 2 28 10 T 52 10 T 76 10 T 100 10 T 124 10 T 148 10 T 172 10 T 196 10 T 220 10 T 244 10 T 268 10 T 296 10"/></svg>
-        </div>
-        <p class="c-codehint" role="status" aria-live="polite">Type the six characters your friend sent you.</p>
-        <div class="c-lanewrap">${this.data.requests.length ? this._laneHTML() : ''}</div>
-        ${near.length ? `<section class="c-near" aria-label="Nearby on the ocean"><p class="c-sec">Nearby on the ocean <small>tap to add</small></p>
-          <div class="c-pool">${this._poolHTML(near)}</div></section>` : ''}
+          <div class="af-results" role="listbox" aria-label="People"></div>
+          <div class="af-confirm"></div>
+          <div class="af-rest">
+            ${inc.length ? `<section class="af-inc" aria-label="Friend requests"><p class="c-sec">Wants to be friends</p>
+              <div class="af-rqs">${inc.map(r => this._afReqRow(r, arg?.highlight)).join('')}</div></section>` : ''}
+            <div class="c-lanewrap af-dw">${this._driftHTML()}</div>
+            ${near.length ? `<section class="af-know" aria-label="People you may know"><p class="c-sec">People you may know ${near.length > 3 ? '<button type="button" class="af-all" data-act="afall">See all</button>' : ''}</p>
+              <div class="af-pp">${near.map((p, k) => this._afPersonCard(p, k)).join('')}</div></section>` : ''}
+            <button type="button" class="af-row" data-act="invite">${IC.contacts}<span>Invite from contacts</span><i aria-hidden="true">›</i></button>
+          </div>
+        </section>
+        <section class="af-pane af-mine" id="af-mine" role="tabpanel" ${tab === 'mine' ? '' : 'hidden'}>
+          <div class="af-oy">
+            <div class="c-qr" data-act="bright" role="button" tabindex="0" aria-label="Show your QR code full-screen"><canvas width="240" height="240" aria-label="Your invite QR code"></canvas>
+              <button type="button" class="c-qr-logo pearl" data-act="copy" aria-label="Copy your code"><svg viewBox="-20 -20 40 40" aria-hidden="true">${ART_DEFS}${pearl(15)}</svg></button></div>
+            <button type="button" class="af-me" data-act="copyname" aria-label="Copy your Ocean name ${esc(this.handle)}">${avatar(ME, 'sm')}<b>${esc(this.handle)}</b></button>
+            <p class="c-mycode" aria-label="Your invite code ${c.split('').join(' ')}"><span>${c.slice(0, 3)}</span><i>·</i><span>${c.slice(3)}</span></p>
+            <p class="af-tip">Let them scan it, or read the code out loud.</p>
+          </div>
+          <div class="af-acts">
+            <button type="button" data-act="copy"><i>${IC.copy}</i>Copy</button>
+            <button type="button" class="pri" data-act="share"><i class="c-shic">${IC.share}</i>Share link</button>
+            <button type="button" data-act="newcode"><i>${IC.refresh}</i>New code</button>
+          </div>
+          <p class="af-bright">☀ Tap the code to show it full-screen</p>
+        </section>
         <div class="c-grow"></div>
-        <button type="button" class="c-primary lime" data-act="scan">${IC.scan}<span>Scan their code</span></button>
-        <button type="button" class="c-primary c-invite" data-act="invite">${IC.contacts}<span>Invite from contacts</span></button>
-        <p class="c-invnote">They'll get a message with your link — it opens Ocean with your code already filled in.</p>
-        <button type="button" class="c-link" data-act="home">Go to my space →</button>
         <div class="c-floor" aria-hidden="true">${TIDE_FLOOR()}</div>
       </div>`;
+  }
+
+  /** A request to you: Accept (they join your friends, their chat opens) or Later. */
+  _afReqRow(r, hl) {
+    const p = r.p, mut = (r.mutual || []).map(id => this.friends.find(f => f.id === id)).filter(Boolean);
+    const via = mut.length ? `via ${esc(mut[0].name)}` : ({ map: 'saw you on the map', code: 'has your code', link: 'opened your link' }[r.via] || '');
+    return `<div class="af-rq${r.id === hl ? ' hl' : ''}" data-rq="${esc(r.id)}">${avatar(p)}
+      <span class="af-nm"><b>${esc(p.name)}</b><small>${[esc(p.city || ''), via, ago(r.at)].filter(Boolean).join(' · ')}</small></span>
+      <button type="button" class="af-later" data-act="later" data-id="${esc(r.id)}">Later</button><button type="button" class="af-ok" data-act="accept" data-id="${esc(r.id)}">Accept</button></div>`;
+  }
+
+  /** Bottles you sent that nobody's answered: one quiet row ("2 bottles still drifting · See"). */
+  _driftHTML() {
+    const R = this.data.requests; if (!R.length) return '';
+    return `<button type="button" class="af-drift" data-act="waitall" aria-label="${R.length} request${R.length > 1 ? 's' : ''} waiting — see them">
+      <span class="af-stk">${R.slice(0, 3).map((r, k) => `<span class="c-wst" data-req="${esc(this._rkey(r))}" style="--k:${k}">${avatar(r.person || r, 'sm')}</span>`).join('')}</span>
+      <span class="af-anc">${IC.anchor}</span><span class="af-dt"><b class="c-wn">${R.length}</b> bottle${R.length > 1 ? 's' : ''} still drifting</span><em>See</em></button>`;
+  }
+
+  /** Why you might know someone: a friend in common, or how far away they are. */
+  _afReason(p) {
+    const h = [...String(p.id)].reduce((a, ch) => a + ch.charCodeAt(0), 0), f = this.friends.length ? this.friends[h % this.friends.length] : null;
+    const mut = f && h % 3 !== 1 ? [f, ...(h % 3 === 0 && this.friends.length > 1 ? [this.friends[(h + 1) % this.friends.length]] : [])] : [];
+    const kmv = p.km ?? (p.lat != null ? km(ME, p) : null);
+    return { mut, text: mut.length > 1 ? `${mut.length} friends in common` : mut.length ? `friend of ${mut[0].name}` : kmv != null ? `${kmv < 1 ? '< 1' : Math.round(kmv).toLocaleString()} km away` : 'new on Ocean' };
+  }
+  _afPersonCard(p, k) {
+    const why = this._afReason(p);
+    return `<div class="af-pc" data-act="afperson" data-id="${esc(p.id)}" role="button" tabindex="0" style="--k:${k}" aria-label="${esc(p.name)}, ${esc(why.text)}">${avatar(p)}
+      <b>${esc(p.name)}</b><small>${esc(why.text)}</small>
+      <button type="button" class="af-plus" data-act="nearadd" data-id="${esc(p.id)}" aria-label="Send ${esc(p.name)} a friend bottle"><span>+</span></button></div>`;
+  }
+  _handleOf(p) { return '@' + String(p.handle || p.name).toLowerCase().replace(/^@/, '').replace(/[^a-z0-9.]/g, '') + (p.handle ? '' : '.sea'); }
+
+  /** Everyone you could find by @name (people on the map, people with codes). */
+  _afPeople() {
+    const seen = new Set(), out = [];
+    for (const p of [...OTHERS, ...this.friends, ...CODE_PEOPLE.map(([name, city, color]) => ({ id: 'n-' + name.toLowerCase(), name, city, color, initials: name.slice(0, 2).toUpperCase() }))]) {
+      const k = p.name.toLowerCase(); if (seen.has(k)) continue; seen.add(k); out.push(p);
+    }
+    return out;
+  }
+
+  /** The smart field: "@…" searches names; a pasted link fills the code; anything else becomes the six
+   *  water boxes (the first characters drop straight in). */
+  _wireFind() {
+    const pane = this.el.querySelector('.af-find'); if (!pane) return;
+    const inp = pane.querySelector('.af-in'), field = pane.querySelector('.af-field'), cw = pane.querySelector('.af-codewrap'), res = pane.querySelector('.af-results');
+    const fillCode = this._fillCode;
+    this._afMode = (m, focus = true) => {
+      const code = m === 'code';
+      field.hidden = code; cw.hidden = !code; res.innerHTML = ''; pane.classList.toggle('coding', code);
+      if (code) { if (!this.reduce) { cw.classList.remove('rise'); void cw.offsetWidth; cw.classList.add('rise'); } if (focus) setTimeout(() => (cw.querySelector('.c-box:not(.filled) input') || cw.querySelector('input'))?.focus({ preventScroll: true }), 30); }
+      else { cw.querySelectorAll('input').forEach(i => { i.value = ''; }); cw.querySelectorAll('.c-box').forEach(b => b.classList.remove('filled', 'drop', 'sink', 'odd')); cw.querySelector('.c-code')?.classList.remove('bad'); const h = cw.querySelector('.c-codehint'); h.textContent = 'Type the six characters they sent you.'; h.className = 'c-codehint'; inp.value = ''; if (focus) inp.focus({ preventScroll: true }); }
+    };
+    if (fillCode) this._fillCode = v => { if (this._addTab !== 'find') this._afTab('find'); this._afConfirmClose(); this._afMode('code', false); fillCode(v); };
+    const search = q => {
+      q = q.replace(/^@/, '').toLowerCase().trim();
+      if (!q) { res.innerHTML = ''; return; }
+      const hits = this._afPeople().filter(p => p.name.toLowerCase().startsWith(q) || this._handleOf(p).slice(1).startsWith(q)).slice(0, 5);
+      res.innerHTML = hits.length ? hits.map((p, k) => { const fr = this.friends.some(f => f.id === p.id), asked = this.data.requests.some(r => r.id === p.id || r.name.toLowerCase() === p.name.toLowerCase());
+        return `<button type="button" class="af-hit" role="option" style="--k:${k}" data-act="${fr ? 'afopen' : 'afperson'}" data-id="${esc(p.id)}">${avatar(p, 'sm')}<span class="af-nm"><b>${esc(p.name)}</b><small>${esc(this._handleOf(p))}${p.city ? ' · ' + esc(p.city) : ''}</small></span><em>${fr ? 'Friend · Chat' : asked ? 'Waiting' : 'Add'}</em></button>`; }).join('')
+        : `<p class="af-none">No one called <b>@${esc(q)}</b> yet — try their invite code.</p>`;
+    };
+    inp.addEventListener('input', () => {
+      const v = inp.value, link = /[?&]invite=([A-Za-z0-9]{6})/.exec(v);
+      if (link) { inp.value = ''; this._afMode('code', false); fillCode?.(this._clean(link[1])); return; }
+      if (!v || v.startsWith('@') || /\s/.test(v)) { search(v); return; }
+      const ch = this._clean(v); if (!ch) { search(v); return; }
+      inp.value = ''; this._afMode('code', false); fillCode?.(ch);         // the first characters drop into the boxes
+    });
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { const b = res.querySelector('.af-hit'); if (b) { e.preventDefault(); b.click(); } } });
+    this._onCodeEmpty = () => this._afMode('find');                     // backspace past the first box: back to the field
+    this._onCodeType = v => {                                           // typed a name without the @? offer it
+      const h = cw.querySelector('.c-codehint'); if (!h || h.classList.contains('bad') || h.classList.contains('ok')) return;
+      const q = v.toLowerCase(), p = v.length >= 2 ? this._afPeople().find(x => x.name.toLowerCase().startsWith(q)) : null;
+      h.innerHTML = p ? `Looking for a name? <button type="button" class="af-try" data-act="afname" data-q="${esc(p.name.toLowerCase())}">Try @${esc(p.name.toLowerCase())}</button>` : 'Type the six characters they sent you.';
+    };
+    // pull-free: Later keeps a request out of the way until next time
+    this._later ||= new Set();
+  }
+
+  /** Switch tabs: the pill slides like a wave; My code stamps its QR again. */
+  _afTab(tab) {
+    if (this._addTab === tab && this.el.querySelector(`.af-${tab === 'mine' ? 'mine' : 'find'}:not([hidden])`)) return;
+    this._addTab = tab;
+    const seg = this.el.querySelector('.af-seg'); if (!seg) return;
+    seg.classList.toggle('mine', tab === 'mine');
+    seg.querySelectorAll('[role=tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    const show = this.el.querySelector(tab === 'mine' ? '.af-mine' : '.af-find'), hide = this.el.querySelector(tab === 'mine' ? '.af-find' : '.af-mine');
+    hide.hidden = true; show.hidden = false;
+    if (!this.reduce) { show.classList.remove('in-l', 'in-r'); void show.offsetWidth; show.classList.add(tab === 'mine' ? 'in-r' : 'in-l'); }
+    this.el.classList.toggle('af-lit', tab === 'mine');
+    if (tab === 'mine') { const oy = this.el.querySelector('.af-oy'); if (!this.reduce) { oy.classList.remove('open'); void oy.offsetWidth; oy.classList.add('open'); } this._drawQR(true); }
+    this.audio?.plop?.(tab === 'mine' ? 2 : 1); try { navigator.vibrate?.(4); } catch {}
+  }
+
+  /** Found someone (by code, @name or a card): who they are, where and what time it is there, friends in
+   *  common, an optional note — then Send a friend bottle. */
+  _afConfirm(p, code, via, fromEl) {
+    const box = this.el.querySelector('.af-confirm'); if (!box) { this._sendRequest(p, code, via, fromEl); return; }
+    if (this.data.requests.some(r => r.id === p.id || r.name.toLowerCase() === p.name.toLowerCase())) { this._toast(`You've already asked ${p.name} — they're drifting below`); return; }
+    if (this.friends.some(f => f.id === p.id)) { this.go('thread', p.id); return; }
+    const why = this._afReason(p);
+    let there = '';
+    if (p.tz) { try { there = ` · ${new Date().toLocaleTimeString([], { timeZone: p.tz, hour: 'numeric', minute: '2-digit' })} there`; } catch {} }
+    this._afP = { p, code, via };
+    box.innerHTML = `<div class="af-card" role="dialog" aria-label="Add ${esc(p.name)}?">
+      <div class="af-cav">${avatar(p)}</div>
+      <h3>${esc(p.name)}</h3><p class="af-who">${esc(this._handleOf(p))}${p.city ? ' · ' + esc(p.city) : ''}${there}</p>
+      ${why.mut.length ? `<p class="af-mut"><span class="af-mstk">${why.mut.map(m => avatar(m, 'sm')).join('')}</span>${why.mut.length > 1 ? `${esc(why.mut[0].name)} and ${esc(why.mut[1].name)} are friends` : `Friends with ${esc(why.mut[0].name)}`}</p>` : `<p class="af-mut">${esc(why.text)}</p>`}
+      <textarea class="af-note" rows="2" maxlength="140" placeholder="Add a note (optional)" aria-label="A note with your request"></textarea>
+      <button type="button" class="af-send" data-act="afsend">${IC.bottleIc}<span>Send a friend bottle</span></button>
+      <button type="button" class="af-not" data-act="afcancel">Not now</button></div>`;
+    this.el.querySelector('.af-find')?.classList.add('confirming');
+    this.el.querySelector('.af-results').innerHTML = '';
+    const card = box.firstElementChild;
+    if (!this.reduce) card.classList.add('rise');
+    setTimeout(() => card.scrollIntoView?.({ block: 'nearest', behavior: this.reduce ? 'auto' : 'smooth' }), 60);
+    this.audio?.ready?.();
+  }
+  _afConfirmClose() {
+    const box = this.el.querySelector('.af-confirm'); if (!box) return;
+    box.innerHTML = ''; this._afP = null; this.el.querySelector('.af-find')?.classList.remove('confirming');
+  }
+  /** Send: the card rolls up into a bottle that drifts down into "still drifting" (Undo for a moment). */
+  _afSend() {
+    const o = this._afP; if (!o) return;
+    const card = this.el.querySelector('.af-card'), note = card?.querySelector('.af-note')?.value.trim();
+    const go = () => {
+      this._afConfirmClose(); this._afMode?.('find', false);
+      this._sendRequest(o.p, o.code, o.via || 'code', this.el.querySelector('.af-field') || null, null);
+      const r = this.data.requests[0]; if (r && note) { r.note = note; this._save(); }
+      const key = r ? this._rkey(r) : null;
+      this._pillToast(`${IC.check}<span>Bottle on its way to ${esc(o.p.name)}</span>`, key ? () => this._cancelReq(key) : null);
+    };
+    if (card && !this.reduce) { card.classList.add('rolling'); setTimeout(go, 420); } else go();
+  }
+
+  /** New code: the old one stops working (Undo brings it back). */
+  _newCode() {
+    const old = this.code, set = c => {
+      this.code = c; try { localStorage.setItem(CODE_KEY, c); } catch {}
+      const m = this.el.querySelector('.c-mycode'); if (m) { m.innerHTML = `<span>${c.slice(0, 3)}</span><i>·</i><span>${c.slice(3)}</span>`; m.setAttribute('aria-label', 'Your invite code ' + c.split('').join(' ')); m.classList.remove('shine'); void m.offsetWidth; m.classList.add('shine'); }
+      this._drawQR(true);
+    };
+    const r = crypto.getRandomValues(new Uint8Array(6)); set([...r].map(v => ALPHA[v % ALPHA.length]).join(''));
+    this._pillToast(`${IC.refresh}<span>New code — the old one won't work</span>`, () => set(old));
   }
 
   /** Nearby people as little bubbles bobbing in the tide pool — closer ones bigger. */
@@ -1560,6 +1713,16 @@ export class Chats {
     else if (act === 'flip') this._flip();
     else if (act === 'accept' || act === 'decline') this._answer(a.dataset.id, act === 'accept');
     else if (act === 'nearadd') this._nearAdd(a);
+    else if (act === 'aftab') this._afTab(a.dataset.tab);
+    else if (act === 'afclear') this._afMode?.('find');
+    else if (act === 'afperson') { const p = OTHERS.find(o => o.id === a.dataset.id) || this._afPeople().find(o => o.id === a.dataset.id); if (p) this._afConfirm(p.lat != null ? { ...p, km: km(ME, p) } : p, '', a.classList.contains('af-hit') ? 'code' : 'map', a); }
+    else if (act === 'afopen') this.go('thread', a.dataset.id);
+    else if (act === 'afsend') this._afSend();
+    else if (act === 'afcancel') { const c = this.el.querySelector('.af-card'); if (c && !this.reduce) { c.classList.add('away'); setTimeout(() => { this._afConfirmClose(); this._afMode?.('find', false); }, 220); } else { this._afConfirmClose(); this._afMode?.('find', false); } }
+    else if (act === 'afall') { const pp = this.el.querySelector('.af-pp'); const on = pp.classList.toggle('all'); a.textContent = on ? 'Less' : 'See all'; }
+    else if (act === 'afname') { this._afMode('find'); const i = this.el.querySelector('.af-in'); i.value = '@' + a.dataset.q; i.dispatchEvent(new Event('input')); }
+    else if (act === 'later') { const id = a.dataset.id; (this._later ||= new Set()).add(id); const row = a.closest('.af-rq'); const done = () => { row?.remove(); const sec = this.el.querySelector('.af-inc'); if (sec && !sec.querySelector('.af-rq')) sec.remove(); }; if (row && !this.reduce) { row.classList.add('later'); setTimeout(done, 320); } else done(); this._pillToast(`<span>We'll keep it for later</span>`); }
+    else if (act === 'newcode') this._newCode();
     else if (act === 'cancelreq') this._cancelReq(a.dataset.req);
     else if (act === 'waitall') this._waitSheet(true);
     else if (act === 'allfilter') { this._allFilter = a.dataset.f; this.el.querySelectorAll('.al-tab').forEach(c => { c.classList.toggle('on', c === a); c.setAttribute('aria-selected', String(c === a)); }); this._allRefresh(); }
@@ -1597,7 +1760,7 @@ export class Chats {
     else if (act === 'scansend') this._scanSend(false);
     else if (act === 'scanmore') this._scanSend(true);
     else if (act === 'notthem') this._scanResume(false);
-    else if (act === 'typecode') { this.back(); setTimeout(() => this.el.querySelector('.c-code.six input')?.focus(), 350); }
+    else if (act === 'typecode') { this.back(); setTimeout(() => { this._afTab?.('find'); if (this._afMode) this._afMode('code'); else this.el.querySelector('.c-code.six input')?.focus(); }, 350); }
     else if (act === 'create') this._createGroup();
     else if (act === 'write') { const id = a.dataset.id; if (this.el.querySelector('.al-lv')) this._markRead(id); this.close(); this.onWrite?.(id); }
   }
@@ -1759,7 +1922,7 @@ export class Chats {
 
   /** Your QR stamps itself onto the card like a ripple: squares appear from the middle outward, the
    *  wave logo lands in the centre last, and the card then floats (rocks gently). */
-  async _drawQR() {
+  async _drawQR(again) {
     const cv = this.el.querySelector('.c-qr canvas'); if (!cv) return;
     const qr = QRCode.create(this.inviteUrl, { errorCorrectionLevel: 'H' });   // H: the logo in the middle doesn't hurt it
     const n = qr.modules.size, data = qr.modules.data, q = 2, cell = cv.width / (n + q * 2);
@@ -1779,8 +1942,9 @@ export class Chats {
       g.beginPath(); g.roundRect(x + 2 * cell, y + 2 * cell, 3 * cell, 3 * cell, cell * 0.8); g.fill();
     };
     const hole = () => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(hx, hx, holeS, holeS, cell * 2); g.fill(); };
-    const card = this.el.querySelector('.c-flip'), logo = this.el.querySelector('.c-qr-logo');
-    this._wireCode();
+    const card = this.el.querySelector('.c-flip, .af-oy'), logo = this.el.querySelector('.c-qr-logo');
+    if (!again) this._wireCode();
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
     if (this.reduce) { items.forEach(drawOne); hole(); card?.classList.add('stamped'); return; }
     logo?.classList.add('waiting');
     const t0 = performance.now(), dur = 700, maxD = items.at(-1).d;
@@ -1793,7 +1957,8 @@ export class Chats {
       if (k < items.length) requestAnimationFrame(step);
       else { logo?.classList.remove('waiting'); logo?.classList.add('land'); card?.classList.add('stamped'); setTimeout(() => this.audio?.plop?.(3), 120); }
     };
-    setTimeout(() => requestAnimationFrame(step), this.el.querySelector('.c-tidein') ? 700 : 260);   // (after the tide's gone out and the card has risen)
+    if (again) logo?.classList.remove('land');
+    setTimeout(() => requestAnimationFrame(step), again ? 120 : this.el.querySelector('.c-tidein') ? 700 : 260);   // (after the tide's gone out and the card has risen)
   }
 
   /** Their code: six boxes that fill with a little water as you type; the next one glows. Paste a code
@@ -1806,6 +1971,7 @@ export class Chats {
       const k = boxes.findIndex(b => !b.value);
       boxes.forEach((b, i) => { const s = b.parentNode; s.classList.toggle('filled', !!b.value); s.classList.toggle('next', i === k); s.classList.toggle('odd', LOOKALIKE.test(b.value)); s.classList.remove('sink'); });
       wrap.classList.remove('bad');
+      this._onCodeType?.(boxes.map(b => b.value).join(''));
     };
     const check = () => { sync(); const v = value(); if (v.length === 6) this._checkCode(v); };
     const fill = (str, from = 0) => {                                  // a paste: a quick left-to-right ripple
@@ -1859,7 +2025,7 @@ export class Chats {
       let err = null, sink = [];
       if (code === this.code) { err = "That's your own code — send it to a friend instead."; sink = [0, 1, 2, 3, 4, 5]; }
       else if (odd.length) { err = `Ocean codes never use O, 0, I, 1 or L — check character ${odd.map(i => i + 1).join(' and ')}.`; sink = odd; }
-      else if (this.data.requests.some(r => r.code === code)) { err = "You've already asked them — they're in Waiting below."; sink = [0, 1, 2, 3, 4, 5]; }
+      else if (this.data.requests.some(r => r.code === code)) { err = "You've already asked them — they're drifting below."; sink = [0, 1, 2, 3, 4, 5]; }
       else if (this.friends.some(f => f.code === code)) { err = "You're already friends."; sink = [0, 1, 2, 3, 4, 5]; }
       if (err) {
         wrap.classList.remove('bad'); void wrap.offsetWidth; wrap.classList.add('bad');
@@ -1871,7 +2037,9 @@ export class Chats {
       const p = this._personFor(code);
       this.audio?.ready?.(); try { navigator.vibrate?.(12); } catch {}
       say(`Found ${p.name} in ${p.city}!`, 'ok');
+      if (this.el.querySelector('.af-confirm')) { this._fizz(wrap, 10); this._afConfirm(p, code, how, wrap); return; }
       const f = this.el.querySelector('.c-found');
+      if (!f) { this._sendRequest(p, code, how, wrap); return; }
       f.innerHTML = `${avatar(p)}<b>${esc(p.name)}</b>`; f.classList.remove('up'); void f.offsetWidth; f.classList.add('up');
       this._fizz(wrap, 10);                                               // up out of the water, with a splash
       setTimeout(() => this._sendRequest(p, code, how, f), this.reduce ? 200 : 900);
@@ -1896,9 +2064,9 @@ export class Chats {
     this._refreshLane();
     const row = this.el.querySelector(`.c-wst[data-req="${CSS.escape(r.key)}"]`);
     if (row && start && !this.reduce) {                                  // it flies from where it started to the front of the stack
-      row.closest('.c-wcard')?.scrollIntoView?.({ block: 'center' });
+      row.closest('.c-wcard, .af-drift')?.scrollIntoView?.({ block: 'center' });
       const end = row.getBoundingClientRect(), b = document.createElement('span');
-      b.className = 'c-flybottle' + (flyHtml ? ' bub' : ''); b.innerHTML = flyHtml || conchIcon();
+      b.className = 'c-flybottle' + (flyHtml ? ' bub' : ''); b.innerHTML = flyHtml || (this.el.querySelector('.af-drift') ? IC.bottleIc : conchIcon());
       b.style.left = (start.left + start.width / 2) + 'px'; b.style.top = (start.top + start.height / 2) + 'px';
       b.style.setProperty('--tx', (end.left + end.width / 2 - start.left - start.width / 2).toFixed(0) + 'px');
       b.style.setProperty('--ty', (end.top + end.height / 2 - start.top - start.height / 2).toFixed(0) + 'px');
@@ -1919,7 +2087,7 @@ export class Chats {
 
   _refreshLane() {
     const w = this.el.querySelector('.c-lanewrap');
-    if (w) w.innerHTML = this._laneHTML();
+    if (w) w.innerHTML = w.classList.contains('af-dw') ? this._driftHTML() : this._laneHTML();
     else if (this.stack.at(-1)?.page === 'all') { const open = !!this.el.querySelector('.c-wsheet'); this._render(null); if (open) this._waitSheet(); return; }
     if (this.el.querySelector('.c-wsheet')) this._waitSheet();
     this._wireLane();
@@ -1967,7 +2135,7 @@ export class Chats {
     const r = this.data.requests.find(x => this._rkey(x) === key); if (!r) return;
     const base = r.person || OTHERS.find(o => o.id === r.id) || { id: r.id || 'c-' + (r.code || r.name).toLowerCase(), name: r.name, color: r.color, initials: r.initials, city: r.city };
     const p = { ...base, isNew: true, since: Date.now(), code: r.code || undefined };
-    const st = this.el.querySelector(`.c-wst[data-req="${CSS.escape(key)}"]`), here = this.isOpen && !!this.el.querySelector('.c-wcard');
+    const st = this.el.querySelector(`.c-wst[data-req="${CSS.escape(key)}"]`), here = this.isOpen && !!this.el.querySelector('.c-wcard, .af-drift');
     const finish = () => {
       this.data.requests = this.data.requests.filter(x => this._rkey(x) !== key); this._save();
       this._befriend(p, 'accepted');
@@ -2005,7 +2173,7 @@ export class Chats {
 
   /** A request to you: accept (a green wave, then a splash into your row) or decline (it sinks away). */
   _answer(id, yes) {
-    const card = this.el.querySelector(`.c-rq[data-rq="${CSS.escape(id)}"]`);
+    const card = this.el.querySelector(`[data-rq="${CSS.escape(id)}"]`);
     const r = (this.data.incoming || []).find(x => x.id === id); if (!r) return;
     const p = OTHERS.find(o => o.id === id);
     const done = () => {
@@ -2022,6 +2190,13 @@ export class Chats {
   /** Nearby on the ocean: Add → "Sent ✓" with a little wake behind it. */
   _nearAdd(btn) {
     const p = OTHERS.find(o => o.id === btn.dataset.id); if (!p || btn.disabled) return;
+    if (btn.classList.contains('af-plus')) {
+      btn.innerHTML = IC.check; btn.disabled = true; btn.classList.add('sent'); btn.setAttribute('aria-label', `Request sent to ${p.name}`); btn.closest('.af-pc')?.classList.add('sent');
+      this.request(p, 'map', btn);
+      const r = this.data.requests.find(x => x.id === p.id), key = r && this._rkey(r);
+      this._pillToast(`${IC.check}<span>Bottle on its way to ${esc(p.name)}</span>`, key ? () => { this._cancelReq(key); btn.disabled = false; btn.classList.remove('sent'); btn.innerHTML = '<span>+</span>'; btn.closest('.af-pc')?.classList.remove('sent'); } : null);
+      return;
+    }
     if (btn.classList.contains('c-pb')) { btn.classList.add('sent'); btn.disabled = true; btn.setAttribute('aria-label', `Request sent to ${p.name}`); }
     else { btn.textContent = 'Sent ✓'; btn.disabled = true; btn.classList.add('sent'); }
     this.request(p, 'map', btn);
@@ -2053,6 +2228,10 @@ export class Chats {
     if (arg?.highlight) setTimeout(() => this.el.querySelector('.c-rq.hl')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 400);
     this.el.querySelector('.c-qr')?.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('c-qr')) { e.preventDefault(); this._brighten(); } });
     if (this._calm) this.el.classList.add('calm');
+    this._wireFind();
+    this.el.classList.toggle('af-lit', (this._addTab || 'find') === 'mine');
+    this.el.querySelectorAll('.af-pc').forEach(c => c.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === c) { e.preventDefault(); c.click(); } }));
+    if (arg?.highlight) setTimeout(() => this.el.querySelector('.af-rq.hl')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 400);
   }
 
   /** Waiting lane: swipe a row left to show Cancel / Resend. */
