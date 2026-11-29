@@ -28,7 +28,7 @@ export function scallop(x, y, s, rot, c1, c2, rib) {
   for (let i = 0; i <= k; i++) { const a = (200 + i * 140 / k) * Math.PI / 180, r = 42 + (i % 2 ? 3 : 0); edge.push([r * Math.cos(a), r * Math.sin(a) - 2]); }
   const d = 'M -9 34 ' + edge.map(([a, b]) => `L ${f(a)} ${f(b)}`).join(' ') + ' L 9 34 Z';
   const ribs = edge.map(([a, b], i) => `<path d="M0 34 Q ${f(a * 0.5)} ${f(b * 0.3)} ${f(a)} ${f(b)}" stroke="${rib}" stroke-width="${i % 2 ? 1.2 : 2.2}" opacity=".7" fill="none"/>`).join('');
-  return `<g transform="${at(x, y, s, rot)}" filter="url(#sa-wc)">${gd}<path d="M -9 34 L -22 26 L -20 40 Z M 9 34 L 22 26 L 20 40 Z" fill="${c2}"/><path d="${d}" fill="url(#${g})"/>${ribs}<path d="${d}" fill="none" stroke="${rib}" stroke-width="1.5" opacity=".5"/></g>`;
+  return `<g class="sa-item" transform="${at(x, y, s, rot)}" filter="url(#sa-wc)">${gd}<path d="M -9 34 L -22 26 L -20 40 Z M 9 34 L 22 26 L 20 40 Z" fill="${c2}"/><path d="${d}" fill="url(#${g})"/>${ribs}<path d="${d}" fill="none" stroke="${rib}" stroke-width="1.5" opacity=".5"/></g>`;
 }
 
 export function star(x, y, s, rot, c1, c2, dots = '#fff') {
@@ -37,26 +37,26 @@ export function star(x, y, s, rot, c1, c2, dots = '#fff') {
   const d = 'M' + pts.map(([a, b]) => `${f(a)} ${f(b)}`).join(' L') + 'Z';
   let dd = '';
   for (let i = 0; i < 5; i++) for (const r of [10, 20, 30]) { const a = (-90 + i * 72) * Math.PI / 180; dd += `<circle cx="${f(r * Math.cos(a))}" cy="${f(r * Math.sin(a))}" r="${r > 10 ? 2.2 : 3}" fill="${dots}" opacity=".7"/>`; }
-  return `<g transform="${at(x, y, s, rot)}" filter="url(#sa-wc)">${gd}<path d="${d}" fill="url(#${g})" stroke="${c2}" stroke-width="5" stroke-linejoin="round"/>${dd}<circle r="5" fill="${dots}" opacity=".6"/></g>`;
+  return `<g class="sa-item" transform="${at(x, y, s, rot)}" filter="url(#sa-wc)">${gd}<path d="${d}" fill="url(#${g})" stroke="${c2}" stroke-width="5" stroke-linejoin="round"/>${dd}<circle r="5" fill="${dots}" opacity=".6"/></g>`;
 }
 
 export function spiral(x, y, s, rot, c1, c2, line) {
   const [g, gd] = grad(c1, c2, false, 0.35, 0.35);
   let sp = 'M 0 0'; for (let i = 1; i < 62; i++) { const t = i * 0.25; sp += ` L ${f(Math.cos(t) * t * 2.6)} ${f(Math.sin(t) * t * 2.6)}`; }
-  return `<g transform="${at(x, y, s, rot)}" filter="url(#sa-wc)">${gd}<ellipse rx="42" ry="40" fill="url(#${g})"/><path d="${sp}" stroke="${line}" stroke-width="3" fill="none" opacity=".75"/></g>`;
+  return `<g class="sa-item" transform="${at(x, y, s, rot)}" filter="url(#sa-wc)">${gd}<ellipse rx="42" ry="40" fill="url(#${g})"/><path d="${sp}" stroke="${line}" stroke-width="3" fill="none" opacity=".75"/></g>`;
 }
 
 export function conch(x, y, s, rot, c1, c2, line, inner = '#fbd1c0') {
   const [g, gd] = grad(c1, c2, true);
   const body = 'M -6 -58 L 8 -40 L 20 -20 Q 34 6 30 30 Q 22 54 0 60 Q -20 52 -26 30 Q -30 6 -18 -20 L -12 -40 Z';
   let bands = ''; for (let k = 0; k < 5; k++) bands += `<path d="M ${-24 + k * 1.5} ${-28 + k * 14} Q 0 ${-20 + k * 14} ${28 - k * 1.2} ${-28 + k * 14}" stroke="${line}" stroke-width="2" fill="none" opacity=".55"/>`;
-  return `<g transform="${at(x, y, s, rot)}" filter="url(#sa-wc)">${gd}<path d="${body}" fill="url(#${g})"/>${bands}<path d="M 2 -4 Q 22 10 16 44 Q 4 50 -4 40 Q 4 14 2 -4" fill="${inner}" opacity=".85"/><path d="${body}" fill="none" stroke="${line}" stroke-width="1.5" opacity=".45"/></g>`;
+  return `<g class="sa-item" transform="${at(x, y, s, rot)}" filter="url(#sa-wc)">${gd}<path d="${body}" fill="url(#${g})"/>${bands}<path d="M 2 -4 Q 22 10 16 44 Q 4 50 -4 40 Q 4 14 2 -4" fill="${inner}" opacity=".85"/><path d="${body}" fill="none" stroke="${line}" stroke-width="1.5" opacity=".45"/></g>`;
 }
 
 export function dollar(x, y, s, rot, c1, c2, line) {
   const [g, gd] = grad(c1, c2, false, 0.5, 0.4);
   let p = ''; for (let k = 0; k < 5; k++) p += `<ellipse cy="-15" rx="5" ry="13" transform="rotate(${k * 72})" fill="none" stroke="${line}" stroke-width="2.2" opacity=".75"/>`;
-  return `<g transform="${at(x, y, s, rot)}" filter="url(#sa-wc2)">${gd}<circle r="44" fill="url(#${g})"/><circle r="44" fill="none" stroke="${line}" stroke-width="1.5" opacity=".35"/>${p}<circle r="3" fill="${line}" opacity=".5"/></g>`;
+  return `<g class="sa-item" transform="${at(x, y, s, rot)}" filter="url(#sa-wc2)">${gd}<circle r="44" fill="url(#${g})"/><circle r="44" fill="none" stroke="${line}" stroke-width="1.5" opacity=".35"/>${p}<circle r="3" fill="${line}" opacity=".5"/></g>`;
 }
 
 /** The oyster's top shell (the lid that opens above your QR). */
