@@ -23,6 +23,8 @@ const IC = {
   flip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2M20 4v4h-4M4 20v-4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   flash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 13h6l-1 9 8-11h-6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   gallery: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4 17l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  retake: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4.5H9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
@@ -32,10 +34,9 @@ export class Compose {
    * onBottleSent({ id, name, photo, video, caption }); onChats(x, y): open the bubbles from a point;
    * onOpenChange(open).
    */
-  constructor({ root, letter, onPlane, onBottleSent, onChats, onOpenChange, audio, saver, light, backdrop }) {
-    // audio: the Ambience (whoosh / rustle / cork / fizz); saver(): battery saver on; light(): { color, light }
-    // for the time of day; backdrop(cb): calls cb(canvas) with the sea just drawn (for the glass to bend)
-    Object.assign(this, { letter, onPlane, onBottleSent, onChats, onOpenChange, audio, saver, light, backdrop });
+  constructor({ root, letter, onPlane, onBottleSent, onChats, onOpenChange, audio, saver, light }) {
+    // audio: the Ambience (rustle / cork); saver(): battery saver on; light(): { color, light } for the time of day
+    Object.assign(this, { letter, onPlane, onBottleSent, onChats, onOpenChange, audio, saver, light });
     this.reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.el = document.createElement('section');
     this.el.className = 'compose'; this.el.hidden = true;
@@ -83,7 +84,6 @@ export class Compose {
     P.setSaver(!!this.saver?.());
     const l = this.light?.(); if (l) P.setLight(l.color, l.light);
     P.setDrafts({ letter: this.letter.hasContent(), photo: this.cam.draft?.photo || null });
-    if (!P.saver) this.backdrop?.(c => P.setBackdrop(c)); else P.clearBackdrop();
     P.canvas.hidden = false; P.start();
   }
   _pickerOff() { if (this.picker) { this.picker.stop(); } }
@@ -120,44 +120,27 @@ export class Compose {
     else burst(b, () => { const r = b.getBoundingClientRect(); this.onChats?.(r.left + r.width / 2, r.top + r.height / 2); });
   }
 
-  /** Choose one: it launches — the plane swoops in and unfolds into the letter; the bottle stands up,
-   *  pops its cork and unrolls its note into the camera. */
+  /** Choose one: straight on — the plane opens the letter, the bottle opens the camera. */
   _choose(item) {
     if (this._busy || !item) return;
-    this._busy = true;
-    const kind = item.dataset.kind, P = this.picker;
-    item.classList.add('active');
-    try { navigator.vibrate?.(kind === 'plane' ? 12 : 8); } catch {}
-    const land = () => {
-      this._busy = false;
-      if (kind === 'plane') { try { navigator.vibrate?.(10); } catch {} this.audio?.rustle?.(); this.close(false, true); this.onPlane?.(); }
-      else { try { navigator.vibrate?.([12, 50, 12]); } catch {} this.el.hidden = true; this._pickerOff(); this.cam.open(this.letter.recipient, !this.reduce); }
-    };
-    if (P && !this.reduce) {
-      if (kind === 'plane') this.audio?.whoosh?.();
-      else { setTimeout(() => this.audio?.cork?.(), 520); setTimeout(() => this.audio?.fizz?.(), 600); }
-      this.el.classList.add('launch-' + kind);
-      P.launch(kind, () => { this.el.classList.remove('launch-' + kind); land(); });
-      return;
-    }
-    item.scrollIntoView?.({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    setTimeout(() => item.classList.add('go'), this.reduce ? 0 : 160);
-    setTimeout(land, this.reduce ? 0 : 520);
+    const kind = item.dataset.kind;
+    try { navigator.vibrate?.(10); } catch {}
+    if (kind === 'plane') { this.audio?.rustle?.(); this.close(false, true); this.onPlane?.(); }
+    else { this.audio?.cork?.(); this.el.hidden = true; this._pickerOff(); this.cam.open(this.letter.recipient); }
   }
 
   /** Back from the camera (closed without sending): the choice again. */
   _afterCam() {
     this.el.hidden = true; this.open();
-    this.picker?.returnFrom('bottle');                                  // the note rolls back into the bottle
     this.el.querySelectorAll('.cp-item').forEach(b => b.classList.remove('active', 'go'));
     this.el.querySelector('[data-kind=bottle] .cp-dot').hidden = !this.cam.draft;
   }
 
+  /** Sent: back to the choice (with a little toast). */
   _sendBottle(d) {
     const r = this.letter.recipient;
     this.onBottleSent?.({ id: r.id, name: r.name, ...d });
-    this.letter.peekRow(false); document.body.classList.remove('composing');
-    this.onOpenChange?.(false);
+    this._afterCam();
   }
 }
 
@@ -176,11 +159,12 @@ class BottleCam {
         <button type="button" class="bc-shutter" aria-label="Tap for a photo, hold for a video"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" class="trk"/><circle cx="50" cy="50" r="46" class="arc"/></svg><i></i></button>
         <span class="bc-spacer"></span></div>
       <div class="bc-review" hidden>
-        <div class="bc-print"><img alt=""><video playsinline loop muted></video><input class="bc-cap" type="text" maxlength="80" placeholder="Add a caption (optional)" aria-label="Caption"></div>
-        <div class="bc-rtop"><button type="button" class="bc-btn" data-bc="retake" aria-label="Retake">${IC.back}</button><span>Retake</span></div>
-        <button type="button" class="bc-send" data-bc="send"><span>Roll into bottle</span></button>
+        <img class="bc-full" alt=""><video class="bc-full" playsinline loop muted></video>
+        <input class="bc-cap" type="text" maxlength="80" placeholder="Add a caption" aria-label="Caption (optional)">
+        <button type="button" class="bc-btn bc-rl" data-bc="retake" aria-label="Retake">${IC.retake}</button>
+        <button type="button" class="bc-btn bc-rr" data-bc="discard" aria-label="Discard">${IC.close}</button>
+        <button type="button" class="bc-sendic" data-bc="send" aria-label="Send">${IC.send}</button>
       </div>
-      <div class="bc-roll" hidden><div class="bc-scroll"></div>${BOTTLE}</div>
       <input type="file" accept="image/*,video/*" hidden>`;
     root.appendChild(this.el);
     for (const t of ['pointerdown', 'pointerup', 'wheel', 'touchstart']) this.el.addEventListener(t, e => e.stopPropagation(), { passive: true });
@@ -202,12 +186,11 @@ class BottleCam {
 
   get isOpen() { return !this.el.hidden; }
 
-  async open(to, lens = false) {
+  async open(to) {
     this.to = to;
-    this.el.classList.toggle('lens', lens);                             // opens through the bottle's glass
     this.el.querySelector('.bc-to').textContent = to?.id === 'me' ? 'to myself' : `to ${to?.name || ''}`;
     this.el.hidden = false; this.el.classList.remove('leaving'); this.el.classList.add('in');
-    setTimeout(() => this.el.classList.remove('in', 'lens'), lens ? 900 : 600);
+    setTimeout(() => this.el.classList.remove('in'), 450);
     if (this.draft) { this._review(this.draft); return; }
     this.el.querySelector('.bc-review').hidden = true;
     await this._startCamera();
@@ -245,7 +228,8 @@ class BottleCam {
     else if (a === 'flash') { const t = this.stream?.getVideoTracks()[0]; this._torch = !this._torch; t?.applyConstraints({ advanced: [{ torch: this._torch }] }).catch(() => {}); b.classList.toggle('on', this._torch); }
     else if (a === 'gallery') this.file.click();
     else if (a === 'retake') { this.draft = null; this.el.querySelector('.bc-review').hidden = true; this._startCamera(); }
-    else if (a === 'send') this._roll();
+    else if (a === 'discard') { this.draft = null; this.el.querySelector('.bc-review').hidden = true; this.close(); }
+    else if (a === 'send') this._send();
   }
 
   /** Tap: a photo (square-ish, kept small so it can travel). */
@@ -291,7 +275,7 @@ class BottleCam {
   _review(d) {
     this.draft = d;
     this._stopCamera();
-    const R = this.el.querySelector('.bc-review'), img = R.querySelector('img'), vid = R.querySelector('video'), cap = R.querySelector('.bc-cap');
+    const R = this.el.querySelector('.bc-review'), img = R.querySelector('img.bc-full'), vid = R.querySelector('video.bc-full'), cap = R.querySelector('.bc-cap');
     img.hidden = !d.photo; vid.hidden = !d.video;
     if (d.photo) img.src = d.photo;
     if (d.video) { vid.src = d.video; vid.play().catch(() => {}); }
@@ -300,20 +284,15 @@ class BottleCam {
     R.hidden = false; R.classList.remove('in'); void R.offsetWidth; R.classList.add('in');
   }
 
-  /** Roll into bottle: the shot rolls up, slides into the bottle, the cork goes in, and it drops into the sea. */
-  _roll() {
+  /** Send: it goes into the bottle and off to sea; back to the choice. */
+  _send() {
     const d = this.draft; if (!d) return;
     d.caption = this.el.querySelector('.bc-cap').value.trim();
-    const R = this.el.querySelector('.bc-roll'), sc = R.querySelector('.bc-scroll');
-    sc.style.backgroundImage = d.photo ? `url("${d.photo}")` : '';
-    this.el.querySelector('.bc-review').hidden = true;
-    R.hidden = false; R.classList.remove('go'); void R.offsetWidth; R.classList.add('go');
     try { navigator.vibrate?.([10, 60, 20]); } catch {}
-    setTimeout(() => {
-      R.hidden = true; this.draft = null;
-      this.el.hidden = true; this._stopCamera();
-      this.onSend?.(d);
-    }, this.reduce ? 0 : 1700);
+    this.draft = null; this._stopCamera();
+    this.el.querySelector('.bc-review').hidden = true; this.el.hidden = true;
+    this.el.querySelector('.bc-review video.bc-full').pause();
+    this.onSend?.(d);
   }
 }
 

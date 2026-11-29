@@ -1360,38 +1360,12 @@ body.composing .chats-btn, body.composing .icon-btn, body.composing .brand { vis
 /* review: the shot as a print, curling slightly, with a caption on it */
 .bcam .bc-review { position: absolute; inset: 0; background: #0d1b33; display: grid; place-items: center; }
 .bcam .bc-review[hidden] { display: none; }
-.bcam .bc-print { position: relative; width: min(86vw, 380px); padding: 12px 12px 56px; background: #fff; border-radius: 4px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); transform: rotate(-2deg); }
-.bcam .bc-review.in .bc-print { animation: bc-print 0.55s cubic-bezier(.3, 1.4, .5, 1); }
-@keyframes bc-print { from { transform: rotate(-12deg) translateY(40px) scale(0.85); opacity: 0; } }
-.bcam .bc-print::after { content: ''; position: absolute; right: 0; bottom: 0; width: 46px; height: 46px; background: linear-gradient(135deg, transparent 50%, rgba(0, 0, 0, 0.12) 50%, #f1f1f1 62%); }
-.bcam .bc-print img, .bcam .bc-print video { width: 100%; max-height: 58vh; object-fit: cover; display: block; background: #000; }
-.bcam .bc-print [hidden] { display: none; }
-.bcam .bc-cap { position: absolute; left: 12px; right: 30px; bottom: 12px; border: 0; outline: none; background: none; color: #2b3a7a; font: 600 24px/1 'Caveat', cursive; }
-.bcam .bc-cap::placeholder { color: #9aa0b8; }
-.bcam .bc-rtop { position: absolute; left: 14px; top: calc(14px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; gap: 8px; font: 700 15px/1 'Figtree', system-ui, sans-serif; }
-.bcam .bc-send { position: absolute; left: 50%; bottom: calc(30px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 16px 26px; border: 0; border-radius: 99px; cursor: pointer;
-  background: #1d3a8a; color: #fff; font: 700 17px/1 'Figtree', system-ui, sans-serif; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4); }
 /* roll into bottle: it rolls up, slides into the bottle, the cork goes in, and it drops into the sea */
-.bcam .bc-roll { position: absolute; inset: 0; background: linear-gradient(to bottom, #0d1b33 60%, #1d6fa0); display: grid; place-items: center; }
-.bcam .bc-roll[hidden] { display: none; }
-.bcam .bc-roll > svg { position: absolute; width: 150px; height: 150px; color: #fff; left: 50%; top: 50%; margin: -75px; opacity: 0; }
-.bcam .bc-scroll { position: absolute; left: 50%; top: 50%; width: 220px; height: 260px; margin: -130px -110px; background: #fff center / cover; border-radius: 4px; }
-.bcam .bc-roll.go .bc-scroll { animation: bc-rollup 0.7s ease-in forwards; }
-@keyframes bc-rollup { 60% { transform: scale(0.22, 0.12); border-radius: 40px; } 100% { transform: scale(0.1, 0.06) translateY(120px); opacity: 0; } }
-.bcam .bc-roll.go > svg { animation: bc-bottle 1.7s ease-in-out forwards; }
-@keyframes bc-bottle { 0% { opacity: 0; transform: scale(0.8); } 30% { opacity: 1; transform: scale(1); } 55% { transform: rotate(-8deg); } 70% { transform: rotate(12deg) translateY(0); } 100% { transform: rotate(40deg) translateY(420px) scale(0.6); opacity: 0.2; } }
-.bcam .bc-roll.go .cb-cork { transform-box: fill-box; animation: bc-corkin 0.35s ease-out 0.45s both; }
-@keyframes bc-corkin { from { transform: translateY(-30px); opacity: 0; } }
-/* the letter's "Bottle instead" pill */
-.letter-nav .ln-pill { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 12px 16px; border: 0; border-radius: 99px; cursor: pointer; white-space: nowrap;
-  background: rgba(255, 255, 255, 0.92); color: #1d3a8a; font: 700 14px/1 'Figtree', system-ui, sans-serif; box-shadow: 0 6px 16px rgba(10, 25, 70, 0.25); }
-.letter-nav .ln-pill.ask { background: #ffd36b; color: #222; }
 body.writing .seq-hint { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 .chats .c-lmedia { margin-top: 12px; position: relative; } .chats .c-lmedia img, .chats .c-lmedia video { width: 100%; border-radius: 4px; display: block; }
 .chats .c-lmedia span { display: block; margin-top: 8px; font: 600 24px/1.2 'Caveat', cursive; }
 @media (prefers-reduced-motion: reduce) { .compose .cp-ic svg, .compose .cp-trail, .compose .cp-wave, .compose .cb-cork, .compose .cp-hint { animation: none !important; } .compose .cp-hint { opacity: 1; } }
 body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
-.letter-nav .ln-pill[hidden] { display: none; }
 .cp-toast { pointer-events: none; }
 
 /* compose, 3D picker: the objects are drawn in .cp-3d; the buttons become their labels */
@@ -1406,12 +1380,35 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .compose.three .cp-item.lift b::after, .compose.three .cp-item.active b::after { width: 46px; }
 .compose.three .cp-item.dim { opacity: 0.45; }
 .compose.three .cp-item .cp-dot { position: absolute; top: -16px; left: 53px; right: auto; }
-.compose.three .cp-hint { top: 36%; }
 .compose.launch-plane .cp-item, .compose.launch-bottle .cp-item, .compose.launch-plane .cp-hint, .compose.launch-bottle .cp-hint { opacity: 0; transition: opacity 0.2s; }
 /* the camera opens through the bottle's glass: a curved lens that widens, edges bent, then clears */
-.bcam.in.lens { animation: bc-lens 0.85s cubic-bezier(.3, .8, .3, 1); }
-@keyframes bc-lens { 0% { clip-path: ellipse(14% 10% at 50% 52%); filter: blur(6px) saturate(1.3); }
-  55% { clip-path: ellipse(60% 46% at 50% 50%); filter: blur(2px); } 100% { clip-path: ellipse(100% 100% at 50% 50%); filter: none; } }
-.bcam.in.lens .bc-view video { animation: bc-bend 0.85s ease-out; }
-@keyframes bc-bend { 0% { transform: scale(1.35, 1.15); } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .bcam.in.lens, .bcam.in.lens .bc-view video { animation: none; } }
+
+/* the bottle camera's review: the shot full screen; retake (top left), discard (top right), send (bottom right) */
+.bcam .bc-review { background: #000; display: block; }
+.bcam .bc-full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.bcam .bc-full[hidden] { display: none; }
+.bcam .bc-review.in .bc-full { animation: bc-show 0.25s ease-out; }
+@keyframes bc-show { from { opacity: 0; transform: scale(1.03); } }
+.bcam .bc-rl, .bcam .bc-rr { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); }
+.bcam .bc-rl { left: 14px; } .bcam .bc-rr { right: 14px; }
+.bcam .bc-cap { position: absolute; left: 0; right: 0; bottom: 34%; padding: 10px 18px; border: 0; outline: none; text-align: center; color: #fff;
+  background: rgba(0, 0, 0, 0.45); font: 600 17px/1.3 'Figtree', system-ui, sans-serif; }
+.bcam .bc-cap::placeholder { color: rgba(255, 255, 255, 0.7); }
+.bcam .bc-cap:placeholder-shown:not(:focus) { background: rgba(0, 0, 0, 0.25); }
+.bcam .bc-sendic { position: absolute; right: 18px; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); width: 60px; height: 60px; border: 0; border-radius: 50%; display: grid; place-items: center;
+  background: #1d3a8a; color: #fff; cursor: pointer; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4); }
+.bcam .bc-sendic svg { width: 28px; height: 28px; margin-left: -2px; }
+.bcam .bc-sendic:active { transform: scale(0.94); }
+/* compose 3D: the objects are their own buttons (the hidden buttons stay for the keyboard) */
+.compose.three .cp-item b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.compose.three .cp-item { height: 24px; }
+.compose.three .cp-item:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 12px; }
+/* the letter's bottle (switch to the camera) */
+.letter-nav .ln-bottle { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: 64px; height: 72px; padding: 0; border: 0; background: none; cursor: pointer;
+  filter: drop-shadow(0 6px 10px rgba(10, 25, 70, 0.35)); }
+.letter-nav .ln-bottle svg { width: 100%; height: 100%; transform-origin: 50% 90%; animation: ln-bob 2.6s ease-in-out infinite; }
+@keyframes ln-bob { 0%, 100% { transform: rotate(-7deg) translateY(0); } 50% { transform: rotate(6deg) translateY(-4px); } }
+.letter-nav .ln-bottle .lb-cork { transform-box: fill-box; transform-origin: 50% 100%; animation: cp-cork 2.6s ease-in-out infinite; }
+.letter-nav .ln-bottle:active svg { transform: scale(0.92); }
+.letter-nav .ln-bottle[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .letter-nav .ln-bottle svg, .letter-nav .ln-bottle .lb-cork { animation: none; } }
