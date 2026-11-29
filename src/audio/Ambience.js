@@ -161,6 +161,21 @@ export class Ambience {
     this._noiseHit(0.18, 'highpass', 3500, 0.5, 0.05, 0.08);
   }
 
+  /** A paper plane taking off: a rising swish of air. */
+  whoosh() {
+    if (!this.ctx || this.muted || !this._whiteBuf) return;
+    const ctx = this.ctx, t = ctx.currentTime, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = this._whiteBuf; f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.35);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    src.connect(f); f.connect(g); g.connect(this.master); src.start(t); src.stop(t + 0.5);
+  }
+
+  /** Bubbles fizzing out of a bottle. */
+  fizz() {
+    for (let k = 0; k < 6; k++) this._noiseHit(0.05 + Math.random() * 0.04, 'highpass', 4000 + Math.random() * 3000, 0.8, 0.03 + Math.random() * 0.02, k * 0.05 + Math.random() * 0.03);
+  }
+
   /** A paper crease for fold step n (each a little higher and crisper than the last). */
   crease(n = 0) {
     this._noiseHit(0.16, 'bandpass', 900 + n * 260, 1.4, 0.05);

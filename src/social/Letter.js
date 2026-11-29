@@ -227,8 +227,7 @@ export class Letter {
     else if (this.pen && m === 'card') text = null;
     else if (m === 'shaping') text = v >= 0.99 ? (this.learned ? 'Flick to throw · slide sideways to steer' : 'Keep pulling down and let go fast to throw · slide sideways to steer · drag up to unfold')
       : v <= -0.99 ? (this.learned ? 'Flick up to drop it in the sea' : 'Keep pushing up and let go fast to drop it in the sea · drag down to unroll') : null;
-    else if (m === 'card') text = document.activeElement === this.text ? null
-      : this.learned ? '↓ paper plane · ↑ bottle · swipe to choose' : 'Drag down: paper plane · drag up: bottle · swipe sideways to choose · hold for more';
+    else if (m === 'card') text = null;   // the flat letter: the "Bottle instead" pill has this spot (the first-letter walkthrough teaches the drags)
     if (text) this.hint.textContent = text;
     this.hint.hidden = !text;
   }
@@ -868,6 +867,19 @@ export class Letter {
     if (this.pen) this._setPen(false);
   }
 
+  /** The friends row on its own (the compose screen picks who it's for before the letter opens). */
+  peekRow(on) {
+    if (on) {
+      if (this.visible) return;
+      this.visible = true; this._peek = true; this.row.hidden = false;
+      document.body.classList.add('writing'); this._applyLook(true);
+      requestAnimationFrame(() => this._layoutRow()); this.circles.open();
+    } else if (this._peek) {
+      this._peek = false;
+      if (this.seq.mode === 'idle') { this.visible = false; this.row.hidden = true; document.body.classList.remove('writing'); this.circles.close(); }
+    }
+  }
+
   /** Call when the sequence changes mode. */
   onMode(mode) {
     const writing = mode === 'card' || mode === 'held';
@@ -879,6 +891,7 @@ export class Letter {
       this.audio?.rustle();
     }
     if (mode === 'card' && this._shaped) { this._shaped = false; this.seq.paint(); }   // unfolded again: back to writing on it
+    if (writing && this._peek) { this._peek = false; this.visible = false; }   // the compose screen's row: now the whole letter
     if (writing && this.visible && this.el.hidden) { this.el.hidden = false; requestAnimationFrame(() => this._redrawDoodles()); }
     if (writing && !this.visible) {
       this.visible = true;

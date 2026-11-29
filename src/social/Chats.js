@@ -839,15 +839,16 @@ export class Chats {
     const mine = m.from === 'me', who = mine ? 'You' : (this.friends.find(x => x.id === m.from)?.name || this._threadWho);
     const v = document.createElement('div'); v.className = 'c-lview'; v.setAttribute('role', 'dialog');
     v.innerHTML = `<div class="c-lpaper"><span class="c-ltag">${m.kind === 'bottle' ? IC.bottle : IC.planeIc} ${mine ? `You → ${esc(this._threadWho)}` : `From ${esc(who)}`} · ${ago(m.at)}</span>
-      <p>${esc(m.text)}</p><button type="button" class="c-round dark" data-act="close-letter" aria-label="Close the letter">${IC.close}</button></div>`;
+      ${m.photo ? `<div class="c-lmedia"><img src="${m.photo}" alt="">${m.text ? `<span>${esc(m.text)}</span>` : ''}</div>` : m.video ? `<div class="c-lmedia"><video src="${m.video}" playsinline controls autoplay loop></video>${m.text ? `<span>${esc(m.text)}</span>` : ''}</div>` : `<p>${esc(m.text)}</p>`}<button type="button" class="c-round dark" data-act="close-letter" aria-label="Close the letter">${IC.close}</button></div>`;
     v.addEventListener('click', e => { if (e.target === v || e.target.closest('[data-act=close-letter]')) { e.stopPropagation(); v.classList.add('out'); setTimeout(() => v.remove(), 200); } });
     this.el.appendChild(v);
   }
 
   /** A letter sent from the ocean shows up in that friend's chat (plane or bottle). */
-  logLetter(id, kind, text) {
+  logLetter(id, kind, text, media = {}) {
     if (!this.friends.some(f => f.id === id)) return;
-    (this.data.messages[id] ||= []).push({ from: 'me', letter: true, kind, text: text || 'A letter with drawings and stickers', at: Date.now() });
+    // a bottle's photo travels with it (small JPEG); a video only lasts this visit (too big to keep)
+    (this.data.messages[id] ||= []).push({ from: 'me', letter: true, kind, text: text || (media.photo || media.video ? '' : 'A letter with drawings and stickers'), photo: media.photo, video: media.video, at: Date.now() });
     this._save();
   }
 
