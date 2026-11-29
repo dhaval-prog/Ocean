@@ -26,7 +26,7 @@ const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced
 // 2 s in all, overlapping: the boat sinks over 1.1 s; at 0.5 s the paper breaks free and rises while it
 // is still going down (0.8 s), glides to you (0.4 s) and settles (0.3 s)
 const DUR = { sink: 1.1, release: 0.5, fly: 0.8, toScreen: 0.4, hover: 0.3,
-  fold: 1.4, plane: 1.3, bottle: 2.2, reform: 2.2 };
+  fold: 1.4, plane: 1.6, bottle: 2.2, reform: 2.2 };
 
 if (REDUCED) { DUR.fold *= 0.55; DUR.plane *= 0.6; DUR.bottle *= 0.6; DUR.reform *= 0.6; }   // reduced motion: quicker folds and flights
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -295,6 +295,16 @@ export class SinkSequence {
   _glass() { return this.bottle.children[0].material; }
 
   /** The letter is on its way: put the paper away and bring the boat back up. */
+  /** After a paper plane: a fresh sheet rises into place to write the next letter (no boat in between). */
+  _freshLetter() {
+    const P = this.paper, tg = this._cardTarget();
+    this._flatten(); P.scale.setScalar(1); P.visible = true; this.paint(); this.wet.value = 0;
+    const down = new V3(0, -1, 0).applyQuaternion(tg.q);
+    this._fromP = tg.p.clone().addScaledVector(down, tg.D * 0.9); this._fromQ = tg.q.clone();
+    this._dry = true;
+    this.setMode('toScreen');
+  }
+
   _arrive() {
     const P = this.paper;
     P.visible = false; this._flatten();
@@ -604,7 +614,8 @@ export class SinkSequence {
         this.setMode(this.sendKind, this.t0 + DUR.fold * 1000);
       }
     } else if (this.mode === 'plane') {
-      // the paper plane flies up into the chosen contact's circle at the top of the screen
+      // the paper plane swells toward you, then flies up into the chosen contact's circle at the top,
+      // getting smaller and smaller as it goes
       const k = Math.min(1, t / DUR.plane), e = k * k * (3 - 2 * k);
       if (!this._planeEnd) {
         this._s0 = P.scale.x;                                              // shrink from the size it was folded at
@@ -623,8 +634,10 @@ export class SinkSequence {
         .multiply(new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), -PLANE_TILT * 0.8))            // nose still dipped away from you
         .multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), Math.PI + Math.sin(k * Math.PI * 2) * 0.45));   // top up, banking as it swoops
       P.quaternion.slerpQuaternions(this._fromQ, qF, smoothstep(0, 0.3, k));                              // turns smoothly from how you held it
-      P.scale.setScalar(this._s0 * (1 - 0.72 * e));
-      if (k >= 1) { this._planeEnd = null; this.onSent?.('plane'); this._arrive(); }
+      const grow = Math.sin(Math.min(1, k / 0.22) * Math.PI / 2);          // big first…
+      const away = smoothstep(0.12, 1, k);                                 // …then smaller as it rises
+      P.scale.setScalar(this._s0 * (1 + 0.7 * grow) * (1 - 0.92 * away));
+      if (k >= 1) { this._planeEnd = null; this.onSent?.('plane'); if (this.reopenAfterPlane) this._freshLetter(); else this._arrive(); }
     } else if (this.mode === 'bottle') {
       // a glass bottle closes round the scroll, drops into the sea, bobs and sinks away
       const k = Math.min(1, t / DUR.bottle), Bt = this.bottle, s = this.spot;

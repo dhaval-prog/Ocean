@@ -883,13 +883,15 @@ export class Letter {
   /** Call when the sequence changes mode. */
   onMode(mode) {
     const writing = mode === 'card' || mode === 'held';
-    const rowOn = writing || mode === 'shaping' || mode === 'fold' || mode === 'plane' || mode === 'bottle';
+    const rowOn = writing || mode === 'shaping' || mode === 'fold' || mode === 'plane' || mode === 'bottle' || ((mode === 'toScreen' || mode === 'hover') && (this._fresh || this._lastMode === 'plane'));
     if (mode !== 'card' && mode !== 'held') { this._stopDictation(); this._audioEl?.pause(); }   // leaving the letter: stop listening / playing
     if (mode === 'shaping') {                                    // folding / rolling by hand: the letter goes onto the paper
       this.text.blur(); this._toggleTray(false);
       this.seq.paint(this._composition()); this._shaped = true;
       this.audio?.rustle();
     }
+    if (mode === 'toScreen' && this._lastMode === 'plane') { this._clear(); this._fresh = true; }   // the plane's gone: a fresh sheet for the next letter (the row stays)
+    if (mode === 'card') this._fresh = false;
     if (mode === 'card' && this._shaped) { this._shaped = false; this.seq.paint(); }   // unfolded again: back to writing on it
     if (writing && this._peek) { this._peek = false; this.visible = false; }   // the compose screen's row: now the whole letter
     if (writing && this.visible && this.el.hidden) { this.el.hidden = false; requestAnimationFrame(() => this._redrawDoodles()); }
@@ -906,7 +908,7 @@ export class Letter {
       this.circles.open();
     }
     if (mode === 'fold') { this.text.blur(); this._toggleTray(false); this.seq.paint(this._composition()); this._shaped = true; }
-    if (mode === 'plane' || mode === 'bottle') { this._closeMenu(); this._coachOff(); this._offerUnsend(); }   // thrown: a moment to take it back   // everything on the letter goes onto the paper as it folds
+    if (mode === 'plane' || mode === 'bottle') { this._closeMenu(); this._coachOff(); if (mode === 'bottle') this._offerUnsend(); }   // (a plane goes straight on to a fresh letter: nothing to take back)   // thrown: a moment to take it back   // everything on the letter goes onto the paper as it folds
     if (!writing && this.el && !this.el.hidden) { this.el.hidden = true; this.text.blur(); }
     if (!rowOn && this.visible && !this._peek) {                 // (not the compose screen's row: it stays)
       this.visible = false;
@@ -916,6 +918,7 @@ export class Letter {
     }
     if (mode === 'idle') { if (this.keepDraft) this.keepDraft = false; else { this._clear(); this.select(0); } }   // put away: the words wait for next time
     this._syncHint();
+    this._lastMode = mode;
   }
 
   /** The letter arrived: the chosen contact's circle catches it with a splash. */

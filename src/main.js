@@ -180,10 +180,12 @@ compose = new Compose({
   onPlane: () => { const go = () => { if (seq.mode === 'idle') seq.openNow(); else if (seq.mode === 'reform') setTimeout(go, 100); }; go(); },   // (after the boat is back up, if it was just put away)
   onChats: (x, y) => chats.openFrom(x, y),
   onOpenChange: open => { chats.btn.hidden = open || seq.mode !== 'idle'; },
-  onBottleSent: ({ id, name, photo, video, caption }) => {
-    chats.logLetter(id, 'bottle', caption, { photo, video });
+  onBottleSent: ({ to, photo, video, caption }) => {
+    for (const r of to) chats.logLetter(r.id, 'bottle', caption, { photo, video });   // one bottle each
     ocean.addRipple(boat.position.x, boat.position.y, 1); ambience.plop(5);
-    const t = document.createElement('div'); t.className = 'cp-toast'; t.textContent = id === 'me' ? 'Bottle kept for yourself' : `Bottle on its way to ${name}`;
+    const names = to.map(r => r.id === 'me' ? 'yourself' : r.name);
+    const who = names.length <= 2 ? names.join(' & ') : `${names[0]} & ${names.length - 1} others`;
+    const t = document.createElement('div'); t.className = 'cp-toast'; t.textContent = to.length > 1 ? `Bottles on their way to ${who}` : (to[0].id === 'me' ? 'Bottle kept for yourself' : `Bottle on its way to ${who}`);
     app.appendChild(t); setTimeout(() => t.remove(), 2400);
   },
 });
@@ -237,6 +239,7 @@ post.setUninked(seq.paper);   // no ink outlines on the letter paper
 const ambience = new Ambience();
 letter.audio = ambience;                                  // writing sounds, plops, mood music
 chats.audio = ambience;                                   // a plop as each chat bubble lands
+seq.reopenAfterPlane = true;                              // after a paper plane: straight back to a fresh letter
 seq.planeTarget = () => letter.targetPoint();             // the paper plane flies into the chosen contact's circle
 seq.onSent = kind => {
   letter.caught(kind);

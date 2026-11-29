@@ -1412,3 +1412,27 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .letter-nav .ln-bottle:active svg { transform: scale(0.92); }
 .letter-nav .ln-bottle[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .letter-nav .ln-bottle svg, .letter-nav .ln-bottle .lb-cork { animation: none; } }
+
+/* bottle review → send: pick who gets it (one or several) */
+.bcam .bc-pick { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 16px calc(104px + env(safe-area-inset-bottom, 0px)); border-radius: 26px 26px 0 0;
+  background: rgba(12, 24, 52, 0.78); backdrop-filter: blur(14px); }
+.bcam .bc-pick[hidden] { display: none; }
+.bcam .bc-pick.in { animation: bp-up 0.3s cubic-bezier(.2, .9, .3, 1); }
+@keyframes bp-up { from { transform: translateY(100%); } }
+.bcam .bp-title { margin: 0 4px 14px; font: 700 17px/1 'Figtree', system-ui, sans-serif; }
+.bcam .bp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 14px 8px; max-height: 42vh; overflow-y: auto; }
+.bcam .bp-p { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.bcam .bp-av { position: relative; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; color: #fff; font: 800 18px/1 'Figtree', system-ui, sans-serif;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25); transition: box-shadow 0.15s, transform 0.15s; }
+.bcam .bp-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.bcam .bp-tick { position: absolute; right: -3px; bottom: -3px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #3fbf7a; color: #fff;
+  font: 800 13px/1 system-ui, sans-serif; font-style: normal; border: 2px solid #0c1834; transform: scale(0); transition: transform 0.15s; }
+.bcam .bp-p[aria-pressed=true] .bp-av { box-shadow: 0 0 0 3px #fff; transform: scale(1.04); }
+.bcam .bp-p[aria-pressed=true] .bp-tick { transform: scale(1); }
+.bcam .bp-n { font: 600 13px/1.1 'Figtree', system-ui, sans-serif; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bcam .bc-sendic { z-index: 2; }
+.bcam .bc-sendic:disabled { opacity: 0.45; cursor: default; }
+.bcam .bp-count { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: #fff; color: #1d3a8a; font: 800 13px/22px 'Figtree', system-ui, sans-serif; }
+.bcam .bp-count[hidden] { display: none; }
+.bcam .bc-cap[hidden] { display: none; }
+.compose .cp-hint { pointer-events: none; }

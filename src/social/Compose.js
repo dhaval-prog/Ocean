@@ -52,10 +52,16 @@ export class Compose {
     for (const t of ['pointerdown', 'pointerup', 'wheel', 'touchstart']) this.el.addEventListener(t, e => e.stopPropagation(), { passive: true });
     this.el.addEventListener('click', e => this._click(e));
     // a swipe down on the empty sea closes it
-    let y0 = null;
-    this.el.addEventListener('pointerdown', e => { y0 = e.target === this.el || e.target === this.picker?.canvas ? e.clientY : null; });
-    this.el.addEventListener('pointerup', e => { if (y0 != null && e.clientY - y0 > 80) this.close(true); y0 = null; });
-    this.cam = new BottleCam({ root, onClose: () => this._afterCam(), onSend: d => this._sendBottle(d), reduce: this.reduce });
+    // …and a flick left / right (anywhere on the open sea: just under the friends row) picks the next / previous friend
+    let s0 = null;
+    this.el.addEventListener('pointerdown', e => { s0 = !e.target.closest('button') ? { x: e.clientX, y: e.clientY } : null; });
+    this.el.addEventListener('pointerup', e => {
+      if (!s0) return;
+      const dx = e.clientX - s0.x, dy = e.clientY - s0.y; s0 = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) this._flickFriend(dx < 0 ? 1 : -1);
+      else if (dy > 80) this.close(true);
+    });
+    this.cam = new BottleCam({ root, people: () => this.letter.recipients, onClose: () => this._afterCam(), onSend: (d, to) => this._sendBottle(d, to), reduce: this.reduce });
   }
 
   /** The two real objects (a small 3D scene of their own); the SVG carousel stays if WebGL can't start. */
@@ -70,6 +76,13 @@ export class Compose {
     return this.picker;
   }
   /** Labels sit just under each object; the pressed one rises with a tiny wave under it. */
+  /** The next / previous friend (a flick under the row): the row follows, the name swaps over. */
+  _flickFriend(dir) {
+    const L = this.letter, i = L.index + dir;
+    if (i < 0 || i >= L.recipients.length) return;
+    L.select(i);
+    try { navigator.vibrate?.(5); } catch {}
+  }
   _placeLabels() {
     const P = this.picker;
     for (const b of this.el.querySelectorAll('.cp-item')) {
@@ -137,17 +150,16 @@ export class Compose {
   }
 
   /** Sent: back to the choice (with a little toast). */
-  _sendBottle(d) {
-    const r = this.letter.recipient;
-    this.onBottleSent?.({ id: r.id, name: r.name, ...d });
+  _sendBottle(d, to) {
+    this.onBottleSent?.({ to: to.map(r => ({ id: r.id, name: r.name })), ...d });
     this._afterCam();
   }
 }
 
 /** The bottle's camera: Snapchat-like — tap for a photo, hold for a short video. */
 class BottleCam {
-  constructor({ root, onClose, onSend, reduce }) {
-    Object.assign(this, { onClose, onSend, reduce });
+  constructor({ root, people, onClose, onSend, reduce }) {
+    Object.assign(this, { people, onClose, onSend, reduce });
     this.facing = 'environment'; this.draft = null;
     this.el = document.createElement('section');
     this.el.className = 'bcam'; this.el.hidden = true;
@@ -163,7 +175,11 @@ class BottleCam {
         <input class="bc-cap" type="text" maxlength="80" placeholder="Add a caption" aria-label="Caption (optional)">
         <button type="button" class="bc-btn bc-rl" data-bc="retake" aria-label="Retake">${IC.retake}</button>
         <button type="button" class="bc-btn bc-rr" data-bc="discard" aria-label="Discard">${IC.close}</button>
-        <button type="button" class="bc-sendic" data-bc="send" aria-label="Send">${IC.send}</button>
+        <div class="bc-pick" hidden>
+          <p class="bp-title">Send to</p>
+          <div class="bp-list" role="group" aria-label="Who gets the bottle"></div>
+        </div>
+        <button type="button" class="bc-sendic" data-bc="send" aria-label="Send">${IC.send}<b class="bp-count" hidden></b></button>
       </div>
       <input type="file" accept="image/*,video/*" hidden>`;
     root.appendChild(this.el);
@@ -191,6 +207,7 @@ class BottleCam {
     this.el.querySelector('.bc-to').textContent = to?.id === 'me' ? 'to myself' : `to ${to?.name || ''}`;
     this.el.hidden = false; this.el.classList.remove('leaving'); this.el.classList.add('in');
     setTimeout(() => this.el.classList.remove('in'), 450);
+    this._pick(false);
     if (this.draft) { this._review(this.draft); return; }
     this.el.querySelector('.bc-review').hidden = true;
     await this._startCamera();
@@ -227,9 +244,11 @@ class BottleCam {
     else if (a === 'flip') { this.facing = this.facing === 'user' ? 'environment' : 'user'; this._stopCamera(); this._startCamera(); }
     else if (a === 'flash') { const t = this.stream?.getVideoTracks()[0]; this._torch = !this._torch; t?.applyConstraints({ advanced: [{ torch: this._torch }] }).catch(() => {}); b.classList.toggle('on', this._torch); }
     else if (a === 'gallery') this.file.click();
+    else if (a === 'retake' && this._picking) this._pick(false);
     else if (a === 'retake') { this.draft = null; this.el.querySelector('.bc-review').hidden = true; this._startCamera(); }
-    else if (a === 'discard') { this.draft = null; this.el.querySelector('.bc-review').hidden = true; this.close(); }
-    else if (a === 'send') this._send();
+    else if (a === 'person') this._toggle(b);
+    else if (a === 'discard') { this._pick(false); this.draft = null; this.el.querySelector('.bc-review').hidden = true; this.close(); }
+    else if (a === 'send') { if (this._picking) this._send(); else this._pick(true); }
   }
 
   /** Tap: a photo (square-ish, kept small so it can travel). */
@@ -284,15 +303,47 @@ class BottleCam {
     R.hidden = false; R.classList.remove('in'); void R.offsetWidth; R.classList.add('in');
   }
 
-  /** Send: it goes into the bottle and off to sea; back to the choice. */
+  /** Send (first tap): choose who gets it — one or several friends (whoever it was for is ticked already). */
+  _pick(on) {
+    const S = this.el.querySelector('.bc-pick'), rl = this.el.querySelector('.bc-rl');
+    this._picking = on; S.hidden = !on;
+    rl.innerHTML = on ? IC.back : IC.retake; rl.setAttribute('aria-label', on ? 'Back' : 'Retake');
+    this.el.querySelector('.bc-cap').hidden = on;
+    if (!on) { this._count(); return; }
+    const list = S.querySelector('.bp-list');
+    this._sel = new Set(this.to?.id ? [this.to.id] : []);
+    list.innerHTML = (this.people?.() || []).map(p => `<button type="button" class="bp-p" data-bc="person" data-id="${esc(p.id)}" aria-pressed="false">
+        <span class="bp-av" style="background:${esc(p.color || '#9cc0ec')}">${p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc(p.initials || p.name[0])}<i class="bp-tick">✓</i></span>
+        <span class="bp-n">${p.id === 'me' ? 'Myself' : esc(p.name)}</span></button>`).join('');
+    list.querySelectorAll('.bp-p').forEach(b => b.setAttribute('aria-pressed', String(this._sel.has(b.dataset.id))));
+    S.classList.remove('in'); void S.offsetWidth; S.classList.add('in');
+    this._count();
+  }
+  _toggle(b) {
+    const id = b.dataset.id;
+    if (this._sel.has(id)) this._sel.delete(id); else this._sel.add(id);
+    b.setAttribute('aria-pressed', String(this._sel.has(id)));
+    try { navigator.vibrate?.(5); } catch {}
+    this._count();
+  }
+  /** The send button shows how many it's going to (and can't send to nobody). */
+  _count() {
+    const btn = this.el.querySelector('.bc-sendic'), c = btn.querySelector('.bp-count'), n = this._picking ? this._sel.size : 0;
+    c.hidden = !n; c.textContent = n; btn.disabled = this._picking && !n;
+  }
+
+  /** Send (second tap): into the bottle and off to sea for each one chosen; back to the choice. */
   _send() {
     const d = this.draft; if (!d) return;
+    const all = this.people?.() || [], to = all.filter(p => this._sel?.has(p.id));
+    if (!to.length) return;
+    this._pick(false);
     d.caption = this.el.querySelector('.bc-cap').value.trim();
     try { navigator.vibrate?.([10, 60, 20]); } catch {}
     this.draft = null; this._stopCamera();
     this.el.querySelector('.bc-review').hidden = true; this.el.hidden = true;
     this.el.querySelector('.bc-review video.bc-full').pause();
-    this.onSend?.(d);
+    this.onSend?.(d, to);
   }
 }
 
