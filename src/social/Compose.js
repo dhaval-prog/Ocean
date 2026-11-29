@@ -42,7 +42,6 @@ export class Compose {
     this.el.className = 'compose'; this.el.hidden = true;
     this.el.innerHTML = `
       <p class="cp-hint">Throw a paper plane or a message in a bottle</p>
-      <div class="cp-who" aria-live="polite"><button type="button" class="cw-arr" data-who="-1" aria-label="Previous friend">‹</button><span class="cw-name"></span><button type="button" class="cw-arr" data-who="1" aria-label="Next friend">›</button></div>
       <div class="cp-carousel" role="listbox" aria-label="What to send">
         <button type="button" class="cp-item" data-kind="plane" role="option" aria-label="Paper plane"><span class="cp-ic plane">${PLANE}<i class="cp-trail"></i></span><b>Paper plane</b><i class="cp-dot" hidden></i></button>
         <button type="button" class="cp-item" data-kind="bottle" role="option" aria-label="Bottle"><span class="cp-ic bottle">${BOTTLE}<i class="cp-wave"></i></span><b>Bottle</b><i class="cp-dot" hidden></i></button>
@@ -53,16 +52,15 @@ export class Compose {
     for (const t of ['pointerdown', 'pointerup', 'wheel', 'touchstart']) this.el.addEventListener(t, e => e.stopPropagation(), { passive: true });
     this.el.addEventListener('click', e => this._click(e));
     // a swipe down on the empty sea closes it
-    // …and a flick left / right (under the friends row, above the plane and bottle) picks the next / previous friend
+    // …and a flick left / right (anywhere on the open sea: just under the friends row) picks the next / previous friend
     let s0 = null;
-    this.el.addEventListener('pointerdown', e => { s0 = !e.target.closest('button') || e.target.closest('.cp-who') ? { x: e.clientX, y: e.clientY } : null; });
+    this.el.addEventListener('pointerdown', e => { s0 = !e.target.closest('button') ? { x: e.clientX, y: e.clientY } : null; });
     this.el.addEventListener('pointerup', e => {
       if (!s0) return;
       const dx = e.clientX - s0.x, dy = e.clientY - s0.y; s0 = null;
       if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) this._flickFriend(dx < 0 ? 1 : -1);
       else if (dy > 80) this.close(true);
     });
-    this._who = this.el.querySelector('.cp-who');
     this.cam = new BottleCam({ root, people: () => this.letter.recipients, onClose: () => this._afterCam(), onSend: (d, to) => this._sendBottle(d, to), reduce: this.reduce });
   }
 
@@ -81,27 +79,11 @@ export class Compose {
   /** The next / previous friend (a flick under the row): the row follows, the name swaps over. */
   _flickFriend(dir) {
     const L = this.letter, i = L.index + dir;
-    if (i < 0 || i >= L.recipients.length) { this._who.classList.remove('bump'); void this._who.offsetWidth; this._who.classList.add('bump'); return; }
+    if (i < 0 || i >= L.recipients.length) return;
     L.select(i);
     try { navigator.vibrate?.(5); } catch {}
-    this._who.dataset.dir = dir > 0 ? 'l' : 'r';
   }
-  /** Keep the "to …" line in step with the row (it can also change by tapping a circle) and just under it. */
-  _syncWho() {
-    const r = this.letter.recipient, w = this._who; if (!r) return;
-    if (w._id !== r.id) {
-      w._id = r.id; const n = w.querySelector('.cw-name');
-      n.textContent = r.id === 'me' ? 'to myself' : `to ${r.name}`;
-      n.classList.remove('swap'); void n.offsetWidth; n.classList.add('swap');
-      w.querySelector('[data-who="-1"]').disabled = this.letter.index <= 0;
-      w.querySelector('[data-who="1"]').disabled = this.letter.index >= this.letter.recipients.length - 1;
-    }
-    const row = this.letter.row?.getBoundingClientRect();
-    if (row && row.height) w.style.top = Math.round(row.bottom + 10) + 'px';
-  }
-
   _placeLabels() {
-    this._syncWho();
     const P = this.picker;
     for (const b of this.el.querySelectorAll('.cp-item')) {
       const k = b.dataset.kind, p = P.labelAt(k), it = P.items[k];
@@ -115,7 +97,7 @@ export class Compose {
     P.setSaver(!!this.saver?.());
     const l = this.light?.(); if (l) P.setLight(l.color, l.light);
     P.setDrafts({ letter: this.letter.hasContent(), photo: this.cam.draft?.photo || null });
-    P.reset(); P.canvas.hidden = false; P.start();
+    P.canvas.hidden = false; P.start();
   }
   _pickerOff() { if (this.picker) { this.picker.stop(); } }
 
@@ -131,7 +113,6 @@ export class Compose {
     document.body.classList.add('composing');
     this.onOpenChange?.(true);
     this._pickerOn();
-    this._who._id = null; requestAnimationFrame(() => this._syncWho());
   }
 
   /** Close (back to the boat): the sea un-blurs. keepRow: the letter is taking over. */
@@ -145,7 +126,6 @@ export class Compose {
   }
 
   _click(e) {
-    const w = e.target.closest('[data-who]'); if (w) { this._flickFriend(+w.dataset.who); return; }
     const item = e.target.closest('.cp-item'), b = e.target.closest('[data-cp]');
     if (item) { this._choose(item); return; }
     if (!b) return;

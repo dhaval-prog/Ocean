@@ -1413,18 +1413,6 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .letter-nav .ln-bottle[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .letter-nav .ln-bottle svg, .letter-nav .ln-bottle .lb-cork { animation: none; } }
 
-/* compose: the friend it's for, under the row — flick left / right (or the arrows) to change */
-.compose .cp-who { position: absolute; left: 50%; top: 200px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 99px;
-  background: rgba(255, 255, 255, 0.16); backdrop-filter: blur(6px); color: #fff; font: 700 15px/1 'Figtree', system-ui, sans-serif; text-shadow: 0 1px 4px rgba(0, 30, 60, 0.5); touch-action: pan-y; }
-.compose .cp-who .cw-name { min-width: 110px; text-align: center; white-space: nowrap; }
-.compose .cp-who .cw-name.swap { animation: cw-swap 0.28s ease-out; }
-.compose .cp-who[data-dir=r] .cw-name.swap { animation-name: cw-swap-r; }
-@keyframes cw-swap { from { opacity: 0; transform: translateX(18px); } }
-@keyframes cw-swap-r { from { opacity: 0; transform: translateX(-18px); } }
-.compose .cp-who.bump { animation: cw-bump 0.3s; }
-@keyframes cw-bump { 30% { transform: translateX(calc(-50% + 6px)); } 60% { transform: translateX(calc(-50% - 4px)); } }
-.compose .cp-who .cw-arr { width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.2); color: #fff; font: 700 20px/1 'Figtree', system-ui, sans-serif; cursor: pointer; }
-.compose .cp-who .cw-arr:disabled { opacity: 0.3; cursor: default; }
 /* bottle review → send: pick who gets it (one or several) */
 .bcam .bc-pick { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 16px calc(104px + env(safe-area-inset-bottom, 0px)); border-radius: 26px 26px 0 0;
   background: rgba(12, 24, 52, 0.78); backdrop-filter: blur(14px); }
