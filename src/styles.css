@@ -2054,3 +2054,26 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .chats.page-all .c-row { background: rgba(255, 255, 255, 0.95); }
 .chats.page-all .c-row.unread { background: linear-gradient(#ffffff, #eaf6f9); }
 .chats .c-row mark { padding: 0; border-radius: 3px; }
+
+/* ===== All chats: turtle bay — the water shimmers, three turtles swim slowly up the screen ===== */
+.chats .c-bay { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #1fa3a0; }
+.chats .cb-img { position: absolute; inset: -4%; background: url(/sea/turtle-bay.jpg) center / cover no-repeat; animation: cb-drift 26s ease-in-out infinite alternate; }
+@keyframes cb-drift { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.05) translate(-1.2%, -1.6%); } }
+/* moving light on the water: two caustic layers drifting different ways */
+.chats .cb-caus { position: absolute; inset: -20%; background: url(/sea/caustics.png) 0 0 / 300px 300px repeat; mix-blend-mode: soft-light; opacity: 0.55; }
+.chats .cb-caus.a { animation: cb-caus-a 22s linear infinite; }
+.chats .cb-caus.b { background-size: 420px 420px; opacity: 0.4; animation: cb-caus-b 31s linear infinite; }
+@keyframes cb-caus-a { from { transform: translate(0, 0); } to { transform: translate(-300px, -300px); } }
+@keyframes cb-caus-b { from { transform: translate(-420px, 0) rotate(0.001deg); } to { transform: translate(0, -420px); } }
+/* the turtles: up from below the screen to above it, gently swaying, their shadows on the sand below */
+.chats .cb-t { position: absolute; top: 0; width: 62px; margin-left: -31px; animation: cb-swim var(--d) linear var(--dl) infinite; }
+.chats .cb-t img { position: relative; display: block; width: 100%; animation: cb-paddle 3.6s ease-in-out infinite; transform-origin: 50% 40%; }
+.chats .cb-t img.sh { position: absolute; left: 16px; top: 26px; filter: brightness(0) blur(4px); opacity: 0.28; }
+@keyframes cb-swim { from { transform: translate(0, 110vh); } 50% { transform: translate(14px, 45vh); } to { transform: translate(-6px, -22vh); } }
+@keyframes cb-paddle { 0%, 100% { transform: rotate(-4deg) scaleX(1); } 25% { transform: rotate(0deg) scaleX(0.94); } 50% { transform: rotate(4deg) scaleX(1); } 75% { transform: rotate(0deg) scaleX(0.95); } }
+/* on the photo the title and pill need a touch more contrast */
+.chats.page-all .c-top h1 { color: #fff; text-shadow: 0 2px 10px rgba(4, 40, 60, 0.55); }
+.chats.page-all .c-search, .chats.page-all .c-chip:not(.on) { background: rgba(255, 255, 255, 0.88); }
+.chats.page-all .c-noresult { color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4); }
+@media (prefers-reduced-motion: reduce) { .chats .cb-img, .chats .cb-caus, .chats .cb-t img { animation: none !important; } .chats .cb-t { animation-play-state: paused; } }
+.chats.saver .cb-caus.b { display: none; } .chats.saver .cb-img { animation: none; }

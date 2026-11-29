@@ -127,7 +127,7 @@ export class Chats {
   }
 
   /** Battery saver: only the drift and an occasional rising bubble keep going. */
-  setSaver(on) { this.saver = on; this.btn.classList.toggle('saver', on); }
+  setSaver(on) { this.saver = on; this.btn.classList.toggle('saver', on); this.el?.classList.toggle('saver', on); }
 
   /** Every frame from the app: tiny bubbles rise now and then; a new letter sends up a burst. */
   update(dt) {
@@ -345,7 +345,7 @@ export class Chats {
     // the list and the threads sit in a frosted glass sheet over the live ocean (tap the sea above it,
     // or drag the handle down, to close; drag it up for the full height); the rest are full pages
     const sheet = page === 'thread';
-    this.el.className = 'chats page-' + page + (sheet ? ' sheet-mode' : '');
+    this.el.className = 'chats page-' + page + (sheet ? ' sheet-mode' : '') + (this.saver ? ' saver' : '');
     this.el.innerHTML = sheet
       ? `<div class="c-sky" data-act="back" aria-hidden="true"></div>
          <div class="c-sheet full${forward === true && !this._noRise ? ' rise' : ''}">
@@ -702,7 +702,8 @@ export class Chats {
     this._allFilter ||= 'all';
     const chip = (k, label) => `<button type="button" class="c-chip${this._allFilter === k ? ' on' : ''}" role="tab" aria-selected="${this._allFilter === k}" data-act="allfilter" data-f="${k}">${label}</button>`;
     return `
-      <div class="c-tide" aria-hidden="true">${TIDE_BG()}</div>
+      <div class="c-bay" aria-hidden="true"><div class="cb-img"></div><div class="cb-caus a"></div><div class="cb-caus b"></div>
+        ${[[22, 0, 46, 0], [62, 1, 58, -21], [40, 2, 52, -38]].map(([x, k, d, dl]) => `<div class="cb-t" style="left:${x}%;--d:${d}s;--dl:${dl}s"><img class="sh" src="/sea/turtle${k}.png" alt=""><img src="/sea/turtle${k}.png" alt=""></div>`).join('')}</div>
       <header class="c-top">
         <button type="button" class="c-round" data-act="back" aria-label="Back">${IC.back}</button>
         <h1>All chats</h1>
