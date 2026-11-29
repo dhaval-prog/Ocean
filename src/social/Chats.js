@@ -11,7 +11,7 @@
 import QRCode from 'qrcode';
 import { ME, OTHERS, addFriend } from './people.js';
 import { burst } from '../ui/burst.js';
-import { ART_DEFS, scallop, star, spiral, conch, dollar, coral, wash, oysterLid, pearl, conchIcon } from './shellArt.js';
+import { ART_DEFS, scallop, star, spiral, conch, dollar, coral, wash, oysterLid, pearl, conchIcon, seagrass } from './shellArt.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEY = 'ocean.chats', CODE_KEY = 'ocean.inviteCode';
@@ -44,6 +44,16 @@ const IC = {
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-.9-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.4" fill="currentColor"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.4" fill="currentColor"/></svg>',
+  write: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L19.5 7.5a2.1 2.1 0 0 0-3-3L5 16z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+  reply: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6L4 12l6 6M4.5 12H14a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6l-1 5.5 3.5 3.5v1.5h-11V12.5L10 9z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 14v6.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  unpin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6l-1 5.5 3.5 3.5v1.5h-11V12.5L10 9z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 14v6.5M4 4l16 16" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  unlock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 6.8-1.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  bellOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 9.6-4.8M18 11v5.5l1.5 1.5H8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0M4 4l16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  anchor: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.6" r="2.1" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 6.7V21M7.5 10h9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M4 13.5c.4 4.2 3.8 7.5 8 7.5s7.6-3.3 8-7.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M2.6 15.4L4 13.2l2.1 1.6M21.4 15.4L20 13.2l-2.1 1.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  buoy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h8l-1.5-9h-5z" fill="#ff8f70" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.2 14.5h5.6" stroke="#fff" stroke-width="2"/><path d="M12 11V4M12 4l4 2-4 2" fill="#ffd36b" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+  zz: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13 4h5l-5 6h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   shellIc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5L3.6 9.4A9.6 9.6 0 0 1 12 3.5a9.6 9.6 0 0 1 8.4 5.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 20.5V3.6M12 20.5L7.4 4.6M12 20.5l4.6-15.9M12 20.5L4.4 7.4M12 20.5l7.6-13.1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
   starIc: '<svg viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0 -44 L10 -14 L42 -14 L16 6 L26 38 L0 18 L-26 38 L-16 6 L-42 -14 L-10 -14 Z" fill="#f7a991" stroke="#e2735a" stroke-width="5" stroke-linejoin="round"/><circle r="4" fill="#fff" opacity=".7"/><circle cx="0" cy="-24" r="3" fill="#fff" opacity=".7"/><circle cx="22" cy="-7" r="3" fill="#fff" opacity=".7"/><circle cx="-22" cy="-7" r="3" fill="#fff" opacity=".7"/><circle cx="14" cy="20" r="3" fill="#fff" opacity=".7"/><circle cx="-14" cy="20" r="3" fill="#fff" opacity=".7"/></svg>',
   flip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2M20 4v4h-4M4 20v-4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -125,10 +135,16 @@ export class Chats {
   }
 
   /** Battery saver: only the drift and an occasional rising bubble keep going. */
-  setSaver(on) { this.saver = on; this.btn.classList.toggle('saver', on); }
+  setSaver(on) { this.saver = on; this.btn.classList.toggle('saver', on); this.el?.classList.toggle('saver', on); }
 
   /** Every frame from the app: tiny bubbles rise now and then; a new letter sends up a burst. */
   update(dt) {
+    if (this.isOpen && this.stack.at(-1)?.page === 'all' && (this._allAt = (this._allAt || 0) - dt) <= 0) {
+      this._allAt = 0.5;                                                  // a letter arrived while the list is open: that row glides to the top
+      const now = this._unreadMap(), prev = this._allUnread || now, grew = Object.keys(now).filter(id => now[id] > (prev[id] || 0));
+      this._allUnread = now;
+      if (grew.length) { grew.forEach(id => { const f = this.friends.find(x => x.id === id); if (f) f._arrivedAt = Date.now(); }); this._allRefresh(grew); this._badge(); }
+    }
     if (this.isOpen) { if (this._bubs && !this.reduce && !this.saver && this.stack.at(-1)?.page === 'list') { this._bubStep(Math.min(dt, 0.05)); this._bubPlace(); } return; }
     if (this.btn.hidden || this.reduce) return;
     if ((this._unreadAt -= dt) <= 0) {
@@ -301,6 +317,8 @@ export class Chats {
   _clean(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); }
   get inviteUrl() { return `${location.origin}${location.pathname}?invite=${this.code}`; }
 
+  _unreadMap() { const m = {}; for (const f of this.friends) m[f.id] = f.unread || 0; return m; }
+
   _badge() {
     const n = this.friends.reduce((s, f) => s + (f.unread || 0), 0);
     const b = this.btn.querySelector('.badge');
@@ -335,7 +353,7 @@ export class Chats {
     // the list and the threads sit in a frosted glass sheet over the live ocean (tap the sea above it,
     // or drag the handle down, to close; drag it up for the full height); the rest are full pages
     const sheet = page === 'thread';
-    this.el.className = 'chats page-' + page + (sheet ? ' sheet-mode' : '');
+    this.el.className = 'chats page-' + page + (sheet ? ' sheet-mode' : '') + (this.saver ? ' saver' : '');
     this.el.innerHTML = sheet
       ? `<div class="c-sky" data-act="back" aria-hidden="true"></div>
          <div class="c-sheet full${forward === true && !this._noRise ? ' rise' : ''}">
@@ -343,6 +361,7 @@ export class Chats {
       : `<div class="c-page ${anim}">${html}</div>`;
     if (page === 'add') { this._drawQR(); this._wireAdd(arg); }
     if (page === 'add' || page === 'all') this._wireLane();
+    if (page === 'all') { this._wireAll(); this._allUnread = this._unreadMap(); }
     if (page === 'lockcode') this._wireLockCode();
     if (page === 'settings') this._wireBio();
     if (page === 'locklevel') this._wirePreviews();
@@ -684,24 +703,242 @@ export class Chats {
   }
 
   /** All chats: the full list on a solid cream page. */
+  /** All chats — simple and calm: the turtle bay at the top, then a soft sheet with "New letters" (an
+   *  envelope per friend who's written) and "Conversations"; a bottom dock (back · search · write).
+   *  Tap an envelope (or hold a row) for the letter view: Write back · Chat · Pin · Mute · Lock. */
   _all() {
-    const req = this.data.requests, chats = this._chats();
+    this._allFilter ||= 'all';
+    const tab = (k, l) => `<button type="button" class="al-tab${this._allFilter === k ? ' on' : ''}" role="tab" aria-selected="${this._allFilter === k}" data-act="allfilter" data-f="${k}">${l}</button>`;
     return `
-      <header class="c-top">
-        <h1>All chats</h1>
-      </header>
-      <div class="c-scroll">
-        <div class="c-list">
-          ${chats.map((c, i) => `
-            <button type="button" class="c-row" data-chat="${c.id}" style="--i:${i}">
-              ${c.kind === 'group' ? `<span class="c-stack">${c.who.slice(0, 2).map(p => avatar(p, 'sm')).join('')}</span>` : avatar(c.who[0])}
-              <span class="c-mid"><span class="c-name">${esc(c.name)}</span><span class="c-line${c.unread ? ' new' : ''}">${esc(c.line)}</span></span>
-              <span class="c-end"><span class="c-when">${ago(c.at)}</span>${c.unread ? `<span class="c-dot">${c.unread > 99 ? '99+' : c.unread}</span>` : ''}</span>
-            </button>`).join('')}
-          ${req.length ? this._laneHTML() : ''}
-        </div>
+      <svg class="c-artdefs" width="0" height="0" aria-hidden="true">${ART_DEFS}</svg>
+      <div class="c-bay" aria-hidden="true"><div class="cb-img"></div><div class="cb-caus a"></div><div class="cb-caus b"></div>
+        ${[[22, 0, 46, 0], [62, 1, 58, -21], [40, 2, 52, -38]].map(([x, k, d, dl]) => `<div class="cb-t" style="left:${x}%;--d:${d}s;--dl:${dl}s"><img class="sh" src="/sea/turtle${k}.png" alt=""><img src="/sea/turtle${k}.png" alt=""></div>`).join('')}</div>
+      <div class="al-scrim" aria-hidden="true"></div>
+      <header class="al-hd"><h1>All chats</h1><p class="al-sum">${this._allSummary()}</p></header>
+      <div class="al-sheet c-allsc">
+        <div class="al-grab" aria-hidden="true"></div>
+        <div class="al-tabs" role="tablist" aria-label="Show">${tab('all', 'All')}${tab('unread', 'Unread')}${tab('groups', 'Groups')}${tab('locked', 'Locked')}</div>
+        <div class="al-body">${this._allBody(true)}</div>
       </div>
-      <button type="button" class="c-sq c-sqback" data-act="back" aria-label="Back">${IC.back}</button>`;
+      <div class="al-dock">
+        <button type="button" class="al-db" data-act="back" aria-label="Back">${IC.back}</button>
+        <label class="al-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 15.5L20 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <input type="search" placeholder="Search" aria-label="Search chats" autocomplete="off" value="${esc(this._allQuery || '')}"></label>
+        <button type="button" class="al-db w" data-act="letter" aria-label="Write a letter">${IC.write}</button>
+      </div>`;
+  }
+
+  _allSummary() {
+    const n = this.friends.reduce((s, f) => s + (f.unread || 0), 0), w = this.data.requests.length;
+    return `${n ? `${n} new letter${n > 1 ? 's' : ''}` : 'All caught up'}${w ? ` · <button type="button" class="al-wait" data-act="waitall">${w} waiting</button>` : ''}`;
+  }
+
+  _allChats() {
+    const pins = this.data.pins ||= [], mutes = this.data.mutes ||= [];
+    return this._chats().map(c => ({ ...c, at: Math.max(c.at, c.who[0]?._arrivedAt || 0), locked: !!this.data.locks[c.id], pinned: pins.includes(c.id), muted: mutes.includes(c.id) }));
+  }
+
+  /** The sheet's content for the current tab / search. */
+  _allBody(arrive = false) {
+    const q = (this._allQuery || '').trim().toLowerCase(), F = this._allFilter || 'all';
+    const all = this._allChats(), sort = L => L.sort((a, b) => (b.pinned - a.pinned) || (b.at - a.at));
+    const empty = (t, add) => `<div class="al-empty"><p>${t}</p>${add ? '<button type="button" class="al-pill" data-act="add">Add a friend</button>' : ''}</div>`;
+    if (q) {
+      const hits = sort(all.filter(c => c.name.toLowerCase().includes(q) || (!c.locked && c.line.toLowerCase().includes(q))));
+      return hits.length ? `<div class="al-list">${hits.map((c, i) => this._allRow(c, i, arrive, q)).join('')}</div>` : empty('No one by that name', true);
+    }
+    const shelfOn = F === 'all' || F === 'unread';
+    const letters = all.filter(c => c.kind === 'friend' && c.unread && !c.locked).sort((a, b) => b.at - a.at);
+    let list = all.filter(c => !(shelfOn && letters.includes(c)));
+    if (F === 'unread') list = list.filter(c => c.unread); else if (F === 'groups') list = list.filter(c => c.kind === 'group'); else if (F === 'locked') list = list.filter(c => c.locked);
+    sort(list);
+    let html = '';
+    if (shelfOn && letters.length) html += `<p class="al-lbl">New letters</p><div class="al-shelf">${letters.map((c, i) => this._allEnv(c, i, arrive)).join('')}</div>`;
+    if (list.length) html += `<p class="al-lbl">${F === 'groups' ? 'Groups' : F === 'locked' ? 'Locked' : 'Conversations'}</p><div class="al-list">${list.map((c, i) => this._allRow(c, i, arrive)).join('')}</div>`;
+    return html || empty(F === 'unread' ? 'All caught up' : F === 'groups' ? 'No groups yet' : F === 'locked' ? 'No locked chats' : 'Nothing here yet');
+  }
+
+  /** A new letter: a soft envelope — a folded flap, a single coral dot, their face, name and count. */
+  _allEnv(c, i, arrive) {
+    const f = c.who[0], n = c.unread;
+    return `<button type="button" class="al-env${n > 1 ? ' many' : ''}${arrive ? ' arrive' : ''}" data-letter-of="${c.id}" style="--i:${i}" aria-label="${esc(f.name)}, ${n} new letter${n > 1 ? 's' : ''}${f.online ? ', on the ocean now' : ''}">
+      <i class="al-under" aria-hidden="true"></i><span class="al-eb"><i class="al-fl" aria-hidden="true"></i><i class="al-dot" aria-hidden="true"></i>
+      <span class="al-who">${avatar(f, 'sm')}<b>${esc(f.name)}</b><small>${n} letter${n > 1 ? 's' : ''}</small></span></span></button>`;
+  }
+
+  /** A conversation: photo (green dot when they're on the ocean), name, last line, date. Swipe for
+   *  pin / lock / mute; hold for the letter view. Quiet ones (read, 3+ days) grow a little ocean grass. */
+  _allRow(c, i, arrive, q = '') {
+    const f = c.kind === 'friend' ? c.who[0] : null, msgs = this.data.messages[c.id] || [];
+    const hl = name => { if (!q) return esc(name); const k = name.toLowerCase().indexOf(q); return k < 0 ? esc(name) : esc(name.slice(0, k)) + `<mark>${esc(name.slice(k, k + q.length))}</mark>` + esc(name.slice(k + q.length)); };
+    const line = c.locked ? 'Locked' : c.unread && !msgs.length ? `${c.unread} new letter${c.unread > 1 ? 's' : ''}` : !msgs.length && f ? (f.lastLetter ? f.lastLetter : 'You threw a letter') : c.line;
+    const av = c.kind === 'group' ? `<span class="c-stack">${c.who.slice(0, 2).map(p => avatar(p, 'sm')).join('')}</span>` : `<span class="al-avw">${avatar(f)}${f.online ? '<i class="al-on" aria-hidden="true"></i>' : ''}</span>`;
+    const quiet = !c.unread && Date.now() - c.at > 3 * DAY;
+    const label = `${c.name}${c.unread ? `, ${c.unread} unread` : ''}${f?.online ? ', on the ocean now' : ''}${c.locked ? ', locked' : ''}${c.pinned ? ', pinned' : ''}${c.muted ? ', muted' : ''}`;
+    return `<div class="al-row${arrive ? ' arrive' : ''}" data-row="${c.id}" style="--i:${i}">
+      <div class="al-acts" aria-hidden="true">
+        <button type="button" data-act="pin" data-id="${c.id}" tabindex="-1" aria-label="${c.pinned ? 'Unpin' : 'Pin'}">${c.pinned ? IC.unpin : IC.pin}</button>
+        <button type="button" data-act="lockchat" data-id="${c.id}" tabindex="-1" aria-label="${c.locked ? 'Unlock' : 'Lock'}">${c.locked ? IC.unlock : IC.lock}</button>
+        <button type="button" data-act="mute" data-id="${c.id}" tabindex="-1" aria-label="${c.muted ? 'Unmute' : 'Mute'}">${c.muted ? IC.bell : IC.bellOff}</button></div>
+      <button type="button" class="al-r${c.unread ? ' unread' : ''}${c.locked ? ' locked' : ''}" data-chat="${c.id}" aria-label="${esc(label)}">
+        ${quiet ? seagrass([...c.id].reduce((a, ch) => a + ch.charCodeAt(0), 0)) : ''}${av}
+        <span class="al-m"><span class="al-t"><b>${hl(c.name)}</b>${c.pinned ? `<i class="al-tag">${IC.pin}</i>` : ''}${c.muted ? `<i class="al-tag">${IC.bellOff}</i>` : ''}<span class="al-when">${ago(c.at)}</span></span>
+          <small>${c.locked ? `<i class="al-tag">${IC.lock}</i>` : ''}${esc(line)}</small></span>${c.unread ? '<i class="al-udot" aria-hidden="true"></i>' : ''}</button></div>`;
+  }
+
+  /** Re-draw the sheet (a tab, a search, a pin, a letter read or arrived). */
+  _allRefresh(changed) {
+    const body = this.el.querySelector('.al-body'); if (!body) return;
+    body.innerHTML = this._allBody(false);
+    const sum = this.el.querySelector('.al-sum'); if (sum) sum.innerHTML = this._allSummary();
+    this._wireAll();
+    if (changed && !this.reduce) for (const id of changed) this.el.querySelector(`.al-env[data-letter-of="${CSS.escape(id)}"]`)?.classList.add('arrive');
+  }
+
+  /** Search in the dock; swipe a row for pin / lock / mute; hold a row for the letter view. */
+  _wireAll() {
+    const sc = this.el.querySelector('.al-sheet'); if (!sc) return;
+    const inp = this.el.querySelector('.al-search input');
+    if (inp && !inp._wired) { inp._wired = true; inp.addEventListener('input', () => { this._allQuery = inp.value; this._allRefresh(); }); }
+    for (const w of sc.querySelectorAll('.al-row')) {
+      if (w._wired) continue; w._wired = true;
+      const row = w.querySelector('.al-r'); let d = null, holdT = 0;
+      row.addEventListener('pointerdown', e => {
+        d = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: w._open ? -168 : 0, moved: false };
+        clearTimeout(holdT); holdT = setTimeout(() => { if (d && !d.moved) { d = null; this._suppress = performance.now(); this._letterView(w.dataset.row, row); } }, 480);
+      });
+      row.addEventListener('pointermove', e => {
+        if (!d || e.pointerId !== d.id) return;
+        const dx = e.clientX - d.x, dy = e.clientY - d.y;
+        if (!d.moved && Math.hypot(dx, dy) > 8) { clearTimeout(holdT); if (Math.abs(dx) > Math.abs(dy)) { d.moved = true; w.classList.add('swiping'); row.setPointerCapture?.(e.pointerId); row.style.transition = 'none'; } else { d = null; return; } }
+        if (d.moved) row.style.transform = `translateX(${Math.max(-184, Math.min(0, d.x0 + dx))}px)`;
+      });
+      const close = o => { o._open = false; o.querySelector('.al-r').style.transform = ''; setTimeout(() => { if (!o._open) o.classList.remove('swiping'); }, 260); };
+      const up = e => {
+        clearTimeout(holdT);
+        if (!d || e.pointerId !== d.id) return;
+        const moved = d.moved, x = d.x0 + (e.clientX - d.x); d = null; row.style.transition = '';
+        if (!moved) { if (w._open) { this._suppress = performance.now(); close(w); } return; }
+        this._suppress = performance.now();
+        for (const o of sc.querySelectorAll('.al-row')) if (o !== w && o._open) close(o);
+        if (x < -60) { w._open = true; row.style.transform = 'translateX(-168px)'; } else close(w);
+      };
+      row.addEventListener('pointerup', up); row.addEventListener('pointercancel', up);
+      row.addEventListener('contextmenu', e => { e.preventDefault(); this._letterView(w.dataset.row, row); });
+    }
+  }
+
+  /** Tap an envelope: its flap folds back, then the letter opens out of it. */
+  _openEnvelope(el) {
+    if (this.reduce) { this._letterView(el.dataset.letterOf, el); return; }
+    el.classList.add('opening'); this.audio?.rustle?.(); try { navigator.vibrate?.(6); } catch {}
+    setTimeout(() => this._letterView(el.dataset.letterOf, el), 240);
+  }
+
+  /** The letter view: one card in a reading serif, the friend's face, where and when; Write back, and
+   *  Chat · Pin · Mute · Lock underneath. Closing marks their letters read. */
+  _letterView(id, fromEl) {
+    this.el.querySelector('.al-lv')?.remove();
+    const f = this.friends.find(x => x.id === id), g = this.data.groups.find(x => x.id === id), msgs = this.data.messages[id] || [];
+    const theirs = msgs.filter(m => m.letter && m.from !== 'me').map(m => m.text).filter(Boolean);
+    const pages = f ? [...(f.lastLetter ? [f.lastLetter] : []), ...theirs] : [msgs.at(-1)?.text || `${g?.name} — ${(g?.members.length || 0) + 1} people`];
+    if (!pages.length) pages.push(msgs.at(-1)?.text || 'A letter on the waves');
+    const name = f?.name || g?.name || '', more = f && f.unread > pages.length ? f.unread - pages.length : 0;
+    const when = f ? (f.unread ? `${f.city || ''}${f.city ? ' · ' : ''}${ago(Date.now() - (f.lastWrote || 1) * DAY)} ago` : `${f.city || ''}`) : `${(g?.members.length || 0) + 1} people`;
+    const r = fromEl?.getBoundingClientRect(), pinned = (this.data.pins || []).includes(id), muted = (this.data.mutes || []).includes(id), locked = !!this.data.locks[id];
+    const v = document.createElement('div');
+    v.className = 'al-lv'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', `Letter from ${name}`); v.dataset.id = id; v._page = 0; v._pages = pages; v._wasUnread = !!f?.unread;
+    v.innerHTML = `<div class="al-veil" data-act="lvclose"></div>
+      <div class="al-lvtop"><button type="button" class="al-x" data-act="lvclose" aria-label="Close">${IC.close}</button>
+        ${pages.length > 1 ? `<span class="al-dots" aria-hidden="true">${pages.map((_, k) => `<i${k ? '' : ' class="on"'}></i>`).join('')}</span>` : ''}</div>
+      <div class="al-card"${r ? ` style="--fx:${(r.left + r.width / 2 - innerWidth / 2).toFixed(0)}px;--fy:${(r.top + r.height / 2 - innerHeight * 0.34).toFixed(0)}px;--fs:${Math.min(0.6, r.width / (innerWidth - 48)).toFixed(2)}"` : ''}>
+        <div class="al-lh">${f ? `<span class="al-avw">${avatar(f)}${f.online ? '<i class="al-on"></i>' : ''}</span>` : `<span class="c-stack">${(g?.members || []).slice(0, 2).map(m => avatar(this.friends.find(x => x.id === m) || { name: m }, 'sm')).join('')}</span>`}
+          <span><b>${esc(name)}</b><small>${esc(when)}</small></span><i class="al-pinmark"${pinned ? '' : ' hidden'}>${IC.pin}</i></div>
+        <p class="al-text">${esc(pages[0])}</p>${f ? `<p class="al-sig">${esc(f.name)}</p>` : ''}</div>
+      ${more ? `<p class="al-more">${more} more in your chat with ${esc(f.name)}</p>` : pages.length > 1 ? '<p class="al-more">Swipe for the next one</p>' : ''}
+      <div class="al-bar">
+        ${f ? `<button type="button" class="al-wb" data-act="write" data-id="${esc(id)}">${IC.reply}<span>Write back</span></button>` : ''}
+        <div class="al-ic">
+          <button type="button" data-act="lvchat">${IC.chat}<em>Chat</em></button>
+          <button type="button" data-act="lvpin" aria-pressed="${pinned}">${pinned ? IC.unpin : IC.pin}<em>${pinned ? 'Unpin' : 'Pin'}</em></button>
+          <button type="button" data-act="lvmute" aria-pressed="${muted}">${muted ? IC.bell : IC.bellOff}<em>${muted ? 'Unmute' : 'Mute'}</em></button>
+          <button type="button" data-act="lvlock">${locked ? IC.unlock : IC.lock}<em>${locked ? 'Unlock' : 'Lock'}</em></button></div></div>`;
+    this.el.appendChild(v);
+    if (r && !this.reduce) v.classList.add('from');
+    // swipe between their letters
+    const card = v.querySelector('.al-card'); let sx = null;
+    card.addEventListener('pointerdown', e => { sx = e.clientX; });
+    card.addEventListener('pointerup', e => {
+      if (sx == null) return; const dx = e.clientX - sx; sx = null;
+      if (Math.abs(dx) < 50 || v._pages.length < 2) return;
+      const n = Math.max(0, Math.min(v._pages.length - 1, v._page + (dx < 0 ? 1 : -1))); if (n === v._page) return;
+      v._page = n; card.classList.remove('next', 'prev'); void card.offsetWidth; card.classList.add(dx < 0 ? 'next' : 'prev');
+      card.querySelector('.al-text').textContent = v._pages[n];
+      v.querySelectorAll('.al-dots i').forEach((d, k) => d.classList.toggle('on', k === n));
+    });
+    v.querySelector('.al-x')?.focus({ preventScroll: true });
+  }
+
+  _lvClose(after) {
+    const v = this.el.querySelector('.al-lv'); if (!v) { after?.(); return; }
+    const id = v.dataset.id, wasUnread = v._wasUnread;
+    v.classList.add('out');
+    setTimeout(() => { v.remove(); if (wasUnread) { this._markRead(id); this._allRefresh(); } after?.(); }, this.reduce ? 0 : 220);
+  }
+
+  /** A small pill at the top: "Pinned · Undo". */
+  _pillToast(html, undo) {
+    this.el.querySelector('.al-ptoast')?.remove();
+    const t = document.createElement('div'); t.className = 'al-ptoast'; t.setAttribute('role', 'status');
+    t.innerHTML = html + (undo ? '<button type="button">Undo</button>' : '');
+    if (undo) t.querySelector('button').addEventListener('click', e => { e.stopPropagation(); undo(); t.remove(); });
+    this.el.appendChild(t); setTimeout(() => t.classList.add('out'), 2200); setTimeout(() => t.remove(), 2500);
+  }
+
+  /** Pin / Mute / Lock from the letter view. */
+  _lvAction(kind) {
+    const v = this.el.querySelector('.al-lv'); if (!v) return;
+    const id = v.dataset.id, name = v.querySelector('.al-lh b')?.textContent || '';
+    if (kind === 'pin') {
+      const L = this.data.pins ||= [], on = !L.includes(id);
+      const set = val => { const k = L.indexOf(id); if (val && k < 0) L.push(id); if (!val && k >= 0) L.splice(k, 1); this._save(); this._allRefresh();
+        const b = v.querySelector('[data-act=lvpin]'); if (b) { b.innerHTML = `${val ? IC.unpin : IC.pin}<em>${val ? 'Unpin' : 'Pin'}</em>`; b.setAttribute('aria-pressed', String(val)); }
+        v.querySelector('.al-pinmark')?.toggleAttribute('hidden', !val); };
+      set(on); this.audio?.plop?.(1);
+      this._pillToast(`${IC.pin}<span>${on ? 'Pinned' : 'Unpinned'}</span>`, () => set(!on));
+      return;
+    }
+    if (kind === 'mute') {
+      const L = this.data.mutes ||= [];
+      if (L.includes(id)) { L.splice(L.indexOf(id), 1); delete (this.data.muteUntil ||= {})[id]; this._save(); this._allRefresh(); this._pillToast(`${IC.bell}<span>Unmuted</span>`); this._lvRefreshBtn('lvmute', false); return; }
+      this._lvSheet(`<p class="al-st">${IC.bellOff}Mute ${esc(name)}</p><p class="al-ss">Letters still arrive quietly</p>
+        <div class="al-ch">${[['1h', '1 hour'], ['8h', '8 hours'], ['1w', '1 week'], ['always', 'Always']].map(([k, l]) => `<button type="button" data-mute="${k}">${l}</button>`).join('')}</div>`, e => {
+        const b = e.target.closest('[data-mute]'); if (!b) return false;
+        const H = 3600000, until = { '1h': H, '8h': 8 * H, '1w': 7 * 24 * H }[b.dataset.mute];
+        L.push(id); (this.data.muteUntil ||= {})[id] = until ? Date.now() + until : null; this._save(); this._allRefresh();
+        this._pillToast(`${IC.bellOff}<span>Muted${until ? ` for ${b.textContent}` : ''}</span>`); this._lvRefreshBtn('lvmute', true); return true;
+      });
+      return;
+    }
+    if (kind === 'lock') {
+      const locked = !!this.data.locks[id];
+      this._lvSheet(`<p class="al-st">${locked ? IC.unlock : IC.lock}${locked ? 'Remove the lock' : 'Lock this chat'}</p><p class="al-ss">${locked ? "You'll need its code to remove it" : 'It will need your code or Face ID'}</p>
+        <div class="al-two"><button type="button" data-lock="no">Cancel</button><button type="button" class="p" data-lock="yes">${locked ? 'Enter the code' : 'Choose a code'}</button></div>`, e => {
+        const b = e.target.closest('[data-lock]'); if (!b) return false;
+        if (b.dataset.lock === 'yes') this._lvClose(() => { if (locked) this.go('lockcode', 'remove:' + id); else { this._lockDraft = { ids: [id] }; this.go('locklevel'); } });
+        return true;
+      });
+    }
+  }
+  _lvRefreshBtn(act, on) { const b = this.el.querySelector(`.al-lv [data-act=${act}]`); if (b) { b.innerHTML = `${on ? IC.bell : IC.bellOff}<em>${on ? 'Unmute' : 'Mute'}</em>`; b.setAttribute('aria-pressed', String(on)); } }
+  /** A small sheet over the letter view; pick(e) returns true once it's done. */
+  _lvSheet(html, pick) {
+    const v = this.el.querySelector('.al-lv'); if (!v) return;
+    v.querySelector('.al-sheet2')?.remove();
+    const s = document.createElement('div'); s.className = 'al-sheet2'; s.innerHTML = `<div class="al-grab"></div>${html}`;
+    const shut = () => { s.classList.add('out'); setTimeout(() => s.remove(), this.reduce ? 0 : 220); };
+    s.addEventListener('click', e => { e.stopPropagation(); if (pick(e)) shut(); });
+    v.appendChild(s); v.addEventListener('pointerdown', function off(e) { if (!s.contains(e.target)) { shut(); v.removeEventListener('pointerdown', off, true); } }, true);
   }
 
   // --- the bubbles drift slowly, nudging each other, inside the sea above the panel -----------
@@ -1051,8 +1288,11 @@ export class Chats {
 
   // --- interaction ----------------------------------------------------------------------
   _click(e) {
+    const env = e.target.closest('[data-letter-of]');
+    if (env) { this._openEnvelope(env); return; }
     const lt = e.target.closest('[data-letter]');
     if (lt) { this._showLetter(+lt.dataset.letter); return; }
+    if (this._suppress && performance.now() - this._suppress < 400 && e.target.closest('.al-r')) return;   // (a swipe / a hold, not a tap)
     const sa = e.target.closest('.c-carddeco .sa-item, .c-floor .sa-item');
     if (sa) { this._wiggle(sa); return; }                               // a shell / starfish: it wiggles (just for fun)
     const a = e.target.closest('[data-act]'), chat = e.target.closest('[data-chat]'), bub = e.target.closest('.c-bub');
@@ -1100,6 +1340,13 @@ export class Chats {
     else if (act === 'nearadd') this._nearAdd(a);
     else if (act === 'cancelreq') this._cancelReq(a.dataset.req);
     else if (act === 'waitall') this._waitSheet(true);
+    else if (act === 'allfilter') { this._allFilter = a.dataset.f; this.el.querySelectorAll('.al-tab').forEach(c => { c.classList.toggle('on', c === a); c.setAttribute('aria-selected', String(c === a)); }); this._allRefresh(); }
+    else if (act === 'pin' || act === 'mute') { const k = act === 'pin' ? 'pins' : 'mutes', L = this.data[k] ||= [], id = a.dataset.id, i = L.indexOf(id); if (i < 0) L.push(id); else L.splice(i, 1); this._save(); this.audio?.plop?.(1); this._toast(act === 'pin' ? (i < 0 ? 'Pinned to the top' : 'Unpinned') : (i < 0 ? 'Muted' : 'Unmuted')); this._allRefresh(); }
+    else if (act === 'lockchat') { const id = a.dataset.id; if (this.data.locks[id]) this.go('lockcode', 'remove:' + id); else { this._lockDraft = { ids: [id] }; this.go('locklevel'); } }
+    else if (act === 'lvclose') this._lvClose();
+    else if (act === 'lvchat') { const id = this.el.querySelector('.al-lv')?.dataset.id; this._lvClose(() => { if (this.data.locks[id]) this._challenge(id, a, () => this.go('thread', id)); else this.go('thread', id); }); }
+    else if (act === 'lvpin' || act === 'lvmute' || act === 'lvlock') this._lvAction(act.slice(2));
+    else if (act === 'peekclose' || act === 'peekopen') { const o = this.el.querySelector('.c-peekov'); o?.classList.add('out'); setTimeout(() => o?.remove(), this.reduce ? 0 : 220); if (act === 'peekopen') { const id = a.dataset.id; if (this.data.locks[id]) this._challenge(id, a, () => this.go('thread', id)); else this.go('thread', id); } }
     else if (act === 'waitclose') this._waitSheet(false);
     else if (act === 'nudgeall') this._nudgeAll();
     else if (act === 'resend') this._resend(a.dataset.req);
@@ -1112,7 +1359,7 @@ export class Chats {
     else if (act === 'notthem') this._scanResume(false);
     else if (act === 'typecode') { this.back(); setTimeout(() => this.el.querySelector('.c-code.six input')?.focus(), 350); }
     else if (act === 'create') this._createGroup();
-    else if (act === 'write') { const id = a.dataset.id; this.close(); this.onWrite?.(id); }
+    else if (act === 'write') { const id = a.dataset.id; if (this.el.querySelector('.al-lv')) this._markRead(id); this.close(); this.onWrite?.(id); }
   }
 
   _shrinkBack() {
