@@ -11,7 +11,7 @@
 import QRCode from 'qrcode';
 import { ME, OTHERS, addFriend } from './people.js';
 import { burst } from '../ui/burst.js';
-import { ART_DEFS, scallop, star, spiral, conch, dollar, coral, wash, oysterLid, pearl, conchIcon } from './shellArt.js';
+import { ART_DEFS, scallop, star, spiral, conch, dollar, coral, wash, oysterLid, pearl, conchIcon, seagrass } from './shellArt.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEY = 'ocean.chats', CODE_KEY = 'ocean.inviteCode';
@@ -44,6 +44,11 @@ const IC = {
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-.9-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>',
   list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="4.5" cy="6.5" r="1.4" fill="currentColor"/><circle cx="4.5" cy="12" r="1.4" fill="currentColor"/><circle cx="4.5" cy="17.5" r="1.4" fill="currentColor"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6l-1 5.5 3.5 3.5v1.5h-11V12.5L10 9z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 14v6.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  unpin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6l-1 5.5 3.5 3.5v1.5h-11V12.5L10 9z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 14v6.5M4 4l16 16" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  unlock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 6.8-1.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  bellOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 9.6-4.8M18 11v5.5l1.5 1.5H8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0M4 4l16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   anchor: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.6" r="2.1" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 6.7V21M7.5 10h9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M4 13.5c.4 4.2 3.8 7.5 8 7.5s7.6-3.3 8-7.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M2.6 15.4L4 13.2l2.1 1.6M21.4 15.4L20 13.2l-2.1 1.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   buoy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h8l-1.5-9h-5z" fill="#ff8f70" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9.2 14.5h5.6" stroke="#fff" stroke-width="2"/><path d="M12 11V4M12 4l4 2-4 2" fill="#ffd36b" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   zz: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13 4h5l-5 6h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -703,6 +708,7 @@ export class Chats {
     this._allFilter ||= 'all';
     const chip = (k, label) => `<button type="button" class="c-chip${this._allFilter === k ? ' on' : ''}" role="tab" aria-selected="${this._allFilter === k}" data-act="allfilter" data-f="${k}">${label}</button>`;
     return `
+      <svg class="c-artdefs" width="0" height="0" aria-hidden="true">${ART_DEFS}</svg>
       <div class="c-bay" aria-hidden="true"><div class="cb-img"></div><div class="cb-caus a"></div><div class="cb-caus b"></div>
         ${[[22, 0, 46, 0], [62, 1, 58, -21], [40, 2, 52, -38]].map(([x, k, d, dl]) => `<div class="cb-t" style="left:${x}%;--d:${d}s;--dl:${dl}s"><img class="sh" src="/sea/turtle${k}.png" alt=""><img src="/sea/turtle${k}.png" alt=""></div>`).join('')}</div>
       <header class="c-top">
@@ -739,10 +745,11 @@ export class Chats {
       const label = `${c.name}${c.unread ? `, ${c.unread} unread` : ''}${f?.online ? ', on the ocean now' : ''}${c.locked ? ', locked' : ''}${c.pinned ? ', pinned' : ''}${c.muted ? ', muted' : ''}`;
       return `<div class="c-srow${arrive ? ' arrive' : ''}" data-row="${c.id}" style="--i:${i}">
         <div class="c-sacts" aria-hidden="true">
-          <button type="button" data-act="pin" data-id="${c.id}" tabindex="-1">${c.pinned ? 'Unpin' : 'Pin'}</button>
-          <button type="button" class="lk" data-act="lockchat" data-id="${c.id}" tabindex="-1">${c.locked ? 'Unlock' : 'Lock'}</button>
-          <button type="button" class="mu" data-act="mute" data-id="${c.id}" tabindex="-1">${c.muted ? 'Unmute' : 'Mute'}</button></div>
+          <button type="button" data-act="pin" data-id="${c.id}" tabindex="-1" aria-label="${c.pinned ? 'Unpin' : 'Pin'}" title="${c.pinned ? 'Unpin' : 'Pin'}">${c.pinned ? IC.unpin : IC.pin}</button>
+          <button type="button" class="lk" data-act="lockchat" data-id="${c.id}" tabindex="-1" aria-label="${c.locked ? 'Unlock' : 'Lock'}" title="${c.locked ? 'Unlock' : 'Lock'}">${c.locked ? IC.unlock : IC.lock}</button>
+          <button type="button" class="mu" data-act="mute" data-id="${c.id}" tabindex="-1" aria-label="${c.muted ? 'Unmute' : 'Mute'}" title="${c.muted ? 'Unmute' : 'Mute'}">${c.muted ? IC.bell : IC.bellOff}</button></div>
         <button type="button" class="c-row${c.unread ? ' unread' : ''}${c.locked ? ' locked' : ''}" data-chat="${c.id}" aria-label="${esc(label)}">
+          ${!c.unread && Date.now() - c.at > 3 * DAY ? seagrass([...c.id].reduce((a, ch) => a + ch.charCodeAt(0), 0)) : ''}
           ${av}
           <span class="c-mid"><span class="c-name">${hl(c.name)}${c.pinned ? `<i class="c-tagic pin" title="Pinned">${IC.buoy}</i>` : ''}${c.muted ? `<i class="c-tagic" title="Muted">${IC.zz}</i>` : ''}</span><span class="c-line${c.unread ? ' new' : ''}">${line}</span></span>
           <span class="c-end"><span class="c-when">${ago(c.at)}</span>${c.unread ? `<span class="c-dot buoy">${c.unread > 99 ? '99+' : c.unread}</span>` : ''}</span>

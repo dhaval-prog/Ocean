@@ -85,3 +85,42 @@ export const wash = (x, y, rx, ry, col, op = 0.5) => `<ellipse cx="${x}" cy="${y
 
 /** A small standalone conch icon (the Waiting lane). */
 export const conchIcon = () => `<svg viewBox="-34 -64 68 128" aria-hidden="true">${ART_DEFS}${conch(0, 0, 1, 0, '#fbe3c8', '#e7a66a', '#b8743f')}</svg>`;
+
+/** A clump of ocean grass (in the style of a reference the user shared): fern-like sprigs at the back,
+ *  a wavy yellow-green kelp leaf, long dark ribbon blades that sway, and soft rounded mounds at the base.
+ *  The same for the same seed. */
+export function seagrass(seed = 1) {
+  let st = seed * 7919 + 13; const r = (a, b) => { st = (st * 9301 + 49297) % 233280; return a + (st / 233280) * (b - a); };
+  let back = '', mid = '', blades = '', front = '';
+  // fern-like sprigs: a thin stem with little leaves either side
+  for (let i = 0; i < 2; i++) {
+    const x = 26 + i * 58 + r(-4, 4), h = r(62, 80), lean = r(-10, 8), c = i ? '#5fae5c' : '#3f8f58';
+    let leaves = '';
+    for (let k = 1; k < 10; k++) {
+      const t = k / 10, lx = x + lean * t * t, ly = 100 - h * t, s = 5.5 * (1 - t * 0.55);
+      leaves += `<ellipse cx="${f(lx - s * 0.9)}" cy="${f(ly)}" rx="${f(s)}" ry="${f(s * 0.45)}" transform="rotate(-28 ${f(lx - s * 0.9)} ${f(ly)})" fill="${c}"/><ellipse cx="${f(lx + s * 0.9)}" cy="${f(ly - 2)}" rx="${f(s)}" ry="${f(s * 0.45)}" transform="rotate(28 ${f(lx + s * 0.9)} ${f(ly - 2)})" fill="${c}"/>`;
+    }
+    back += `<g class="sg-blade" style="--sd:${f(r(3.4, 4.6))}s;--sl:-${f(r(0, 3))}s"><path d="M${f(x)} 100 Q${f(x + lean * 0.4)} ${f(100 - h * 0.5)} ${f(x + lean)} ${f(100 - h)}" stroke="${c}" stroke-width="2" fill="none"/>${leaves}</g>`;
+  }
+  // a wavy kelp leaf, yellow-green
+  { const x = 44 + r(-4, 4), h = r(70, 86), w = 13; let L = `M${x - 3} 100`, R = '';
+    for (let k = 1; k <= 8; k++) { const t = k / 8, y = 100 - h * t, wob = Math.sin(k * 1.7) * 3.2, ww = w * (1 - t * 0.6);
+      L += ` Q${f(x - ww - 2 + wob)} ${f(y + h / 16)} ${f(x - ww * 0.7 + wob)} ${f(y)}`; R = ` Q${f(x + ww + 2 + wob)} ${f(y + h / 16)} ${f(x + ww * 0.7 + wob)} ${f(y)}` + R; }
+    mid += `<g class="sg-blade" style="--sd:4.8s;--sl:-1.3s"><path d="${L} L${f(x + 1)} ${f(100 - h - 4)}${R.replace(/ Q/g, ' Q')} L${x + 3} 100 Z" fill="url(#sg-kelp)"/><path d="M${x} 100 Q${x + 2} ${f(100 - h * 0.5)} ${f(x + 1)} ${f(100 - h)}" stroke="#a9c43a" stroke-width="1.2" fill="none" opacity=".7"/></g>`; }
+  // long dark ribbon blades
+  const greens = ['#0f6b4f', '#1f7a5a', '#2b8c66', '#17604a', '#2f9a6e'];
+  for (let i = 0; i < 9; i++) {
+    const x = 50 + i * 6 + r(-5, 5), h = r(48, 90), lean = r(-24, 22), w = r(3.5, 6.5), c = greens[Math.floor(r(0, greens.length))];
+    const tx = x + lean, ty = 100 - h, cx = x + lean * 0.15 + r(-6, 6);
+    blades += `<path class="sg-blade" style="--sd:${f(r(2.6, 4))}s;--sl:-${f(r(0, 3))}s" d="M${f(x - w / 2)} 100 Q${f(cx - w)} ${f(100 - h * 0.55)} ${f(tx)} ${f(ty)} Q${f(cx + w * 0.4)} ${f(100 - h * 0.5)} ${f(x + w / 2)} 100 Z" fill="${c}"/>`;
+  }
+  // soft rounded mounds at the base, with a few veins
+  for (const [cx, rx, ry, c1, c2] of [[30, 26, 15, '#7cbf4a', '#5a9e36'], [66, 22, 13, '#8fcc55', '#64a83c'], [98, 22, 12, '#9ad35f', '#6aac40']]) {
+    const x = cx + r(-3, 3);
+    front += `<path d="M${x - rx} 100 Q${x - rx} ${100 - ry * 1.4} ${x - rx * 0.4} ${100 - ry * 1.5} Q${x} ${100 - ry * 2.1} ${x + rx * 0.4} ${100 - ry * 1.5} Q${x + rx} ${100 - ry * 1.4} ${x + rx} 100 Z" fill="${c1}"/>`
+      + `<path d="M${x} 100 Q${x - 2} ${100 - ry} ${x - rx * 0.5} ${100 - ry * 1.3} M${x} 100 Q${x + 3} ${100 - ry} ${x + rx * 0.5} ${100 - ry * 1.25} M${x} 100 V${100 - ry * 1.6}" stroke="${c2}" stroke-width="1.4" fill="none" opacity=".8"/>`;
+  }
+  return `<svg class="c-grass" viewBox="0 0 120 100" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+    <defs><linearGradient id="sg-kelp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d34c"/><stop offset="1" stop-color="#9cc23a"/></linearGradient></defs>
+    <g filter="url(#sa-wc2)">${back}${mid}${blades}${front}</g></svg>`;
+}

@@ -2105,3 +2105,15 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .chats .c-srow.arrive { animation-fill-mode: backwards; }
 .chats.page-all .c-row { background: linear-gradient(135deg, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.28)); }
 .chats.page-all .c-row.unread { background: linear-gradient(135deg, rgba(255, 255, 255, 0.62), rgba(225, 246, 250, 0.4)); }
+
+/* ocean grass in the corner of quiet chats (read, nothing for 3+ days) */
+.chats .c-artdefs { position: absolute; width: 0; height: 0; }
+.chats.page-all .c-row > :not(.c-grass) { position: relative; z-index: 1; }
+.chats .c-grass { position: absolute; right: -4px; bottom: -6px; z-index: 0; width: 112px; height: 94px; pointer-events: none; opacity: 0.92; }
+.chats .c-grass .sg-blade { transform-box: fill-box; transform-origin: 50% 100%; animation: sg-sway var(--sd, 3.4s) ease-in-out var(--sl, 0s) infinite alternate; }
+@keyframes sg-sway { from { rotate: -4deg; } to { rotate: 5deg; } }
+.chats.page-all .c-row:has(.c-grass) .c-when { text-shadow: 0 0 6px rgba(255, 255, 255, 0.9); }
+@media (prefers-reduced-motion: reduce) { .chats .c-grass .sg-blade { animation: none; } }
+/* Pin / Lock / Mute as icons */
+.chats .c-sacts button { display: grid; place-items: center; }
+.chats .c-sacts button svg { width: 24px; height: 24px; }
