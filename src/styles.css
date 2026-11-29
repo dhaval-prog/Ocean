@@ -1739,3 +1739,8 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
   .chats .c-sview, .chats .c-mine { transition: opacity 0.25s; }
 }
 .chats .c-nocam .c-primary span { white-space: nowrap; } .chats .c-nocam .c-primary { width: 100%; }
+/* the QR card: the code fits its white square exactly, the logo dead centre */
+.chats .c-qr { display: block; padding: 0; font: inherit; line-height: 0; }
+.chats .c-qr canvas { position: absolute; left: 7%; top: 7%; width: 86%; height: 86%; }
+.chats .c-qr .c-qr-logo { left: 50%; top: 50%; }
+.chats .c-qr-sweep { left: 7%; right: 7%; }
