@@ -647,7 +647,7 @@ function endSteer(e) {
   if (steer.moved < 8) compose.open();         // a tap on the boat: choose a paper plane or a bottle (no sinking)
   else if (steer.last) marker.place(steer.last.x, steer.last.z, ocean.base);
   steer = null;
-  controls.enabled = !seq.active;
+  controls.enabled = !seq.active && !chase.on;
 }
 window.addEventListener('pointerup', endSteer);
 window.addEventListener('pointercancel', endSteer);
@@ -741,7 +741,7 @@ function setChase(on) {
   if (on === chase.on) return;
   chase.on = on; helm.setChase(on); controls.enabled = !on && !seq.active;
   document.body.classList.toggle('helm-view', on);
-  if (on) { chase.init = false; setFollow(true); }
+  if (on) { chase.init = false; chase.lastH = undefined; setFollow(true); }
 }
 // a sky for the low view: the same colours as the page's sky (horizon → top), a soft glow
 // where the sun or moon is, and the sea fading into a hazy horizon
@@ -763,6 +763,7 @@ scene.add(skyDome);
 const chTmp = new THREE.Vector3(), chQ = new THREE.Quaternion(), chMapQ = new THREE.Quaternion(), chMapP = new THREE.Vector3(), chUp = new THREE.Vector3(0, 1, 0);
 const chM = new THREE.Matrix4(), baseFov = camera.fov, chLean = new THREE.Quaternion(), chZ = new THREE.Vector3(0, 0, 1);
 function chaseCamera(dt) {
+  if (chase.on) { controls.enabled = false; follow || setFollow(true); }   // in the helm view the camera belongs to the boat
   const target = chase.on && !seq.active ? 1 : 0;
   chase.k += (target - chase.k) * Math.min(1, dt / 0.32);     // ≈0.8 s swoop
   if (Math.abs(chase.k - target) < 0.002) chase.k = target;
@@ -775,13 +776,18 @@ function chaseCamera(dt) {
   const bx = boat.position.x, bz = boat.position.y, h = boat.heading;
   // smooth the follow so the boat's bobbing doesn't shake the view
   if (!chase.init) { chase.heading = h; chase.init = true; }
-  chase.heading += Math.atan2(Math.sin(h - chase.heading), Math.cos(h - chase.heading)) * Math.min(1, dt * 2.2);
-  chase.turn += ((boat.input.turn || 0) - chase.turn) * Math.min(1, dt * 2);
+  // stay right behind the boat: follow its heading closely, and lean / drift by how fast it is actually turning
+  // (wheel, keys or a tap-to-sail course change alike)
+  const dh = Math.atan2(Math.sin(h - chase.heading), Math.cos(h - chase.heading));
+  chase.heading += dh * Math.min(1, dt * 4);
+  const turnRate = THREE.MathUtils.clamp(Math.atan2(Math.sin(h - (chase.lastH ?? h)), Math.cos(h - (chase.lastH ?? h))) / Math.max(dt, 1e-3) / 1.2, -1, 1);
+  chase.lastH = h;
+  chase.turn += (turnRate - chase.turn) * Math.min(1, dt * 2);
   chase.sp += (Math.max(0, boat.speed) / boat.maxSpeed - chase.sp) * Math.min(1, dt * 1.5);
   const ch = chase.heading, fx = Math.cos(ch), fz = -Math.sin(ch), rx = Math.sin(ch), rz = Math.cos(ch);
-  const D = 14 + 3.5 * chase.sp, H = 5.4 + 0.8 * chase.sp, drift = chase.turn * 1.6;   // pulls back at speed; drifts out of a turn
+  const D = 21 + 4 * chase.sp, H = 8.6 + 1.2 * chase.sp, drift = chase.turn * 1.2;   // well back and up; pulls back more at speed; drifts out of a turn
   chase.pos.set(bx - fx * D + rx * drift, ocean.base + H, bz - fz * D + rz * drift);
-  chase.look.set(bx + fx * 6, ocean.base + 0.2, bz + fz * 6);
+  chase.look.set(bx + fx * 4, ocean.base + 0.4, bz + fz * 4);   // aimed just ahead of the boat, so it stays framed
   // a whale breaching nearby: a short swing toward it
   const bw = whales.find(w => w.active && (w.event === 'breach' || w.event === 'bubble' && w.eventT > 7) && w._centre().distanceTo(boat.group.position) < 34);
   chase.swing += ((bw ? 0.55 : 0) - chase.swing) * Math.min(1, dt * (bw ? 1.6 : 0.8));
