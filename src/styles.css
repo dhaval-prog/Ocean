@@ -2921,3 +2921,51 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .whale-toast b { font-size: 15px; font-weight: 700; }
 .whale-toast span { opacity: 0.75; }
 .whale-toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* --- the helm: a ship's wheel rising from the bottom of the screen + a brass throttle lever --- */
+.helm { position: absolute; z-index: 8; left: 50%; bottom: 0; width: 0; height: 0; pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(.3,1.4,.5,1); }
+.helm.hidden { opacity: 0; transform: translateY(60px); }
+.helm.hidden * { pointer-events: none !important; }
+.helm-wheel-wrap { position: absolute; left: -118px; bottom: calc(-118px + env(safe-area-inset-bottom, 0px)); width: 236px; height: 236px;
+  pointer-events: auto; touch-action: none; cursor: grab; outline: none; border-radius: 50%;
+  transition: transform 0.6s cubic-bezier(.3,1.3,.5,1); transform-origin: 50% 50%; -webkit-tap-highlight-color: transparent; }
+.helm.held .helm-wheel-wrap { cursor: grabbing; }
+.helm-wheel-wrap:focus-visible { box-shadow: 0 0 0 3px rgba(255,255,255,0.7); }
+.helm.chase .helm-wheel-wrap { transform: scale(1.2) translateY(10px); }
+.helm-wheel { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 8px 12px rgba(10, 20, 40, 0.38)) drop-shadow(0 1px 1px rgba(10, 20, 40, 0.3)); }
+/* a white-painted wheel: soft shading, a fine dark edge, a chrome hub */
+.helm-wheel .w-spoke { fill: url(#hw-spoke); stroke: #5b6676; stroke-width: 1.2; }
+.helm-wheel .w-handle { fill: url(#hw-handle); stroke: #5b6676; stroke-width: 1.3; }
+.helm-wheel .w-shine { fill: none; stroke: rgba(255, 255, 255, 0.95); stroke-width: 1.6; stroke-linecap: round; }
+.helm-wheel .w-rim-shadow { fill: none; stroke: #5b6676; stroke-width: 23; }
+.helm-wheel .w-rim { fill: none; stroke: url(#hw-rim); stroke-width: 20.5; }
+.helm-wheel .w-rim-hi { fill: none; stroke: rgba(255, 255, 255, 0.9); stroke-width: 2; stroke-dasharray: 120 60 40 200; }
+.helm-wheel .w-hub { fill: url(#hw-hub); stroke: #5b6676; stroke-width: 1.4; }
+.helm-wheel .w-cap { fill: url(#hw-chrome); stroke: #48525f; stroke-width: 1.2; }
+.helm-wheel .w-cap-hi { fill: rgba(255, 255, 255, 0.85); }
+/* lantern light at night */
+.helm-glow { position: absolute; left: -170px; bottom: -120px; width: 340px; height: 260px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 186, 90, 0.38), rgba(255, 160, 60, 0) 75%); opacity: 0; transition: opacity 1.5s; }
+:root[data-dark="1"] .helm-glow { opacity: 1; }
+:root[data-dark="1"] .helm-wheel { filter: drop-shadow(0 0 14px rgba(255, 170, 70, 0.4)) brightness(0.9) sepia(0.25); }
+/* throttle: one lever that tilts forward (ahead) and back (astern) */
+.helm-lever { position: absolute; left: -186px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); width: 78px; height: 86px;
+  pointer-events: auto; touch-action: none; cursor: grab; outline: none; -webkit-tap-highlight-color: transparent; }
+.helm-lever.held { cursor: grabbing; }
+.helm-lever:focus-visible { box-shadow: 0 0 0 3px rgba(255,255,255,0.7); border-radius: 12px; }
+.helm-lever-svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 8px rgba(10, 20, 40, 0.35)); }
+.helm-lever .l-arm { transition: transform 0.12s ease-out; }
+.helm-lever .l-shaft { fill: url(#hw-spoke); stroke: #5b6676; stroke-width: 1.3; }
+.helm-lever .l-knob { fill: url(#hl-knob); stroke: #5b6676; stroke-width: 1.4; }
+.helm-lever .l-knob-hi { fill: rgba(255, 255, 255, 0.95); }
+.helm-lever .l-box { fill: url(#hl-box); stroke: #5b6676; stroke-width: 1.4; stroke-linejoin: round; }
+.helm-lever .l-pivot { fill: url(#hw-chrome); stroke: #48525f; stroke-width: 1; }
+.helm-lever .l-arc { fill: none; stroke: rgba(255, 255, 255, 0.75); stroke-width: 2.5; stroke-dasharray: 2 7; stroke-linecap: round; }
+.helm-lever .l-mark { font: 800 16px/1 'Figtree', system-ui, sans-serif; fill: rgba(255, 255, 255, 0.9); paint-order: stroke; stroke: rgba(20, 30, 50, 0.45); stroke-width: 3px; }
+/* the chase view: speed blur at the edges */
+.speed-blur { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
+  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  -webkit-mask-image: radial-gradient(ellipse 70% 65% at 50% 45%, transparent 55%, #000 100%); mask-image: radial-gradient(ellipse 70% 65% at 50% 45%, transparent 55%, #000 100%); }
+body.chats-open .helm, body.writing .helm { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .speed-blur { display: none; } }

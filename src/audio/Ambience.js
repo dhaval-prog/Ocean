@@ -367,6 +367,17 @@ export class Ambience {
     this.splash(0.45 * size, pan);
   }
 
+  /** The helm: a soft wooden tick as a spoke passes ('spoke'), a brass clunk for the throttle ('lever'). */
+  helmTick(kind = 'spoke') {
+    if (!this.ctx || this.muted) return;
+    const ctx = this.ctx, t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    const lever = kind === 'lever';
+    o.type = lever ? 'triangle' : 'sine';
+    o.frequency.setValueAtTime(lever ? 520 : 1500, t); o.frequency.exponentialRampToValueAtTime(lever ? 260 : 900, t + 0.05);
+    g.gain.setValueAtTime(lever ? 0.12 : 0.05, t); g.gain.exponentialRampToValueAtTime(0.0005, t + (lever ? 0.14 : 0.05));
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.16);
+  }
+
   /** Thunder after `delay` seconds; strength 0 … 1. Close strikes open with a sharp crack. */
   thunder(delay = 1, strength = 1, near = strength > 0.75) {
     if (!this.ctx || this.muted || !this._noiseBuf) return;
