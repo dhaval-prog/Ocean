@@ -28,6 +28,7 @@ import { Waterspout } from './weather/Waterspout.js';
 import { Clouds } from './weather/Clouds.js';
 import { FindPeople } from './find/FindPeople.js';
 import { Whale, UNDER_LAYER } from './whale/Whale.js';
+import { Helm } from './ui/Helm.js';
 import './styles.css';
 
 const app = document.getElementById('app');
@@ -639,7 +640,7 @@ window.addEventListener('pointermove', e => {
   steer.moved = Math.max(steer.moved, Math.hypot(e.clientX - steer.x, e.clientY - steer.y));
   if (steer.moved < 8) return;
   const p = waterPoint(e);
-  if (p) { boat.sailTo(p.x, p.z); steer.last = { x: p.x, z: p.z }; marker.hide(); setFollow(true); }
+  if (p) { helm.stop(); boat.sailTo(p.x, p.z); steer.last = { x: p.x, z: p.z }; marker.hide(); setFollow(true); }
 });
 function endSteer(e) {
   if (!steer || e.pointerId !== steer.id) return;
@@ -663,7 +664,8 @@ window.addEventListener('pointerup', e => {
     const p = waterPoint(e);
     const hitW = p && whales.find(w => w.hit(p.x, p.z));
     if (hitW) hitW.poke();                          // a tap on a whale: it calls back (the boat stays put)
-    else if (p) { boat.sailTo(p.x, p.z); marker.place(p.x, p.z, ocean.base); setFollow(true); }
+    else if (chase.on) setChase(false);             // in the helm view, a tap on the sea goes back to the usual view
+    else if (p) { helm.stop(); boat.sailTo(p.x, p.z); marker.place(p.x, p.z, ocean.base); setFollow(true); }
   }
   down = null;
 });
@@ -675,9 +677,11 @@ renderer.domElement.addEventListener('pointermove', e => {
 // --- keyboard (desktop): arrows / WASD to drive, Space for the horn ----------
 const keys = new Set();
 const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+const keyIn = { throttle: 0, turn: 0 };
 function applyKeys() {
-  boat.input.throttle = (keys.has('up') ? 1 : 0) - (keys.has('down') ? 1 : 0);
-  boat.input.turn = (keys.has('left') ? 1 : 0) - (keys.has('right') ? 1 : 0);
+  keyIn.throttle = (keys.has('up') ? 1 : 0) - (keys.has('down') ? 1 : 0);
+  keyIn.turn = (keys.has('left') ? 1 : 0) - (keys.has('right') ? 1 : 0);
+  if (keyIn.throttle || keyIn.turn) helm.stop();
 }
 window.addEventListener('keydown', e => {
   if (e.target.closest?.('input, button, textarea, select')) return;   // let sliders keep their arrow keys
@@ -722,12 +726,86 @@ function followBoat(dt) {
   controls.velocity.set(0, 0);
 }
 
+// --- the helm: a ship's wheel + throttle lever at the bottom of the screen ---------
+const helm = new Helm(app, {
+  onTap: () => setChase(!chase.on),                 // tap the wheel: the helm view (tap the sea to come back)
+  onTick: kind => { ambience.helmTick(kind); if (!fewerSurprises) try { navigator.vibrate?.(kind === 'lever' ? 14 : 6); } catch {} },
+  onUse: () => { boat.target = null; marker.hide(); setFollow(true); },   // taking the wheel cancels a tap destination
+});
+// --- the helm view (chase camera): low behind the boat, looking ahead to the horizon.
+// It leans into turns and drifts out a little, pulls back with the edges blurring at full
+// speed, and swings toward a whale breaching nearby.
+const chase = { on: false, k: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), heading: 0, turn: 0, sp: 0, swing: 0, init: false };
+const speedBlur = document.createElement('div'); speedBlur.className = 'speed-blur'; speedBlur.setAttribute('aria-hidden', 'true'); app.appendChild(speedBlur);
+function setChase(on) {
+  if (on === chase.on) return;
+  chase.on = on; helm.setChase(on); controls.enabled = !on && !seq.active;
+  document.body.classList.toggle('helm-view', on);
+  if (on) { chase.init = false; setFollow(true); }
+}
+// a sky for the low view: the same colours as the page's sky (horizon → top), a soft glow
+// where the sun or moon is, and the sea fading into a hazy horizon
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(360, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, transparent: true, fog: false,
+  uniforms: { uLow: { value: skyNow }, uTop: { value: skyTopNow }, uSun: { value: new THREE.Vector3(0.2, 0.25, -1).normalize() }, uSunCol: { value: ocean.uniforms.uLightCol.value }, uA: { value: 0 } },
+  vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; }',
+  fragmentShader: `uniform vec3 uLow; uniform vec3 uTop; uniform vec3 uSun; uniform vec3 uSunCol; uniform float uA; varying vec3 vD;
+    void main(){ float h = clamp(vD.y, 0.0, 1.0);
+      vec3 c = mix(uLow, uTop, smoothstep(0.0, 0.3, h));
+      c = mix(c, uTop * vec3(0.72, 0.84, 1.0), smoothstep(0.25, 0.9, h));   // deeper overhead
+      float s = max(dot(vD, uSun), 0.0);
+      c += uSunCol * (pow(s, 80.0) * 0.35 + pow(s, 10.0) * 0.05);
+      c = mix(c, uLow * 1.04, smoothstep(0.06, 0.0, abs(vD.y)) * 0.6);   // a hazy band along the horizon
+      gl_FragColor = vec4(c, uA); }`,
+}));
+skyDome.renderOrder = -10; skyDome.frustumCulled = false; skyDome.visible = false;
+scene.add(skyDome);
+const chTmp = new THREE.Vector3(), chQ = new THREE.Quaternion(), chMapQ = new THREE.Quaternion(), chMapP = new THREE.Vector3(), chUp = new THREE.Vector3(0, 1, 0);
+const chM = new THREE.Matrix4(), baseFov = camera.fov, chLean = new THREE.Quaternion(), chZ = new THREE.Vector3(0, 0, 1);
+function chaseCamera(dt) {
+  const target = chase.on && !seq.active ? 1 : 0;
+  chase.k += (target - chase.k) * Math.min(1, dt / 0.32);     // ≈0.8 s swoop
+  if (Math.abs(chase.k - target) < 0.002) chase.k = target;
+  if (chase.k <= 0 || !boat.ready) {
+    if (camera.fov !== baseFov) { camera.fov = baseFov; camera.updateProjectionMatrix(); }
+    speedBlur.style.opacity = '0'; ocean.uniforms.uViewDir.value.set(0, -1); skyDome.visible = false;
+    return;
+  }
+  const e = chase.k * chase.k * (3 - 2 * chase.k);
+  const bx = boat.position.x, bz = boat.position.y, h = boat.heading;
+  // smooth the follow so the boat's bobbing doesn't shake the view
+  if (!chase.init) { chase.heading = h; chase.init = true; }
+  chase.heading += Math.atan2(Math.sin(h - chase.heading), Math.cos(h - chase.heading)) * Math.min(1, dt * 2.2);
+  chase.turn += ((boat.input.turn || 0) - chase.turn) * Math.min(1, dt * 2);
+  chase.sp += (Math.max(0, boat.speed) / boat.maxSpeed - chase.sp) * Math.min(1, dt * 1.5);
+  const ch = chase.heading, fx = Math.cos(ch), fz = -Math.sin(ch), rx = Math.sin(ch), rz = Math.cos(ch);
+  const D = 10.5 + 3.5 * chase.sp, H = 4.1 + 0.8 * chase.sp, drift = chase.turn * 1.4;   // pulls back at speed; drifts out of a turn
+  chase.pos.set(bx - fx * D + rx * drift, ocean.base + H, bz - fz * D + rz * drift);
+  chase.look.set(bx + fx * 6, ocean.base + 0.2, bz + fz * 6);
+  // a whale breaching nearby: a short swing toward it
+  const bw = whales.find(w => w.active && (w.event === 'breach' || w.event === 'bubble' && w.eventT > 7) && w._centre().distanceTo(boat.group.position) < 34);
+  chase.swing += ((bw ? 0.55 : 0) - chase.swing) * Math.min(1, dt * (bw ? 1.6 : 0.8));
+  if (chase.swing > 0.01) { const c = (bw || whale)._centre(); chTmp.set(c.x, Math.max(ocean.base + 1, c.y), c.z); chase.look.lerp(chTmp, chase.swing); }
+  // blend from the usual view along a little arc
+  chMapP.copy(camera.position); chMapQ.copy(camera.quaternion);
+  chM.lookAt(chase.pos, chase.look, chUp); chQ.setFromRotationMatrix(chM);
+  chQ.multiply(chLean.setFromAxisAngle(chZ, chase.turn * 0.07));   // lean into the turn
+  camera.position.lerpVectors(chMapP, chase.pos, e); camera.position.y += Math.sin(Math.PI * e) * 3;
+  camera.quaternion.slerpQuaternions(chMapQ, chQ, e);
+  const fov = baseFov + (6 + 9 * chase.sp) * e;
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+  ocean.uniforms.uViewDir.value.set(fx * e, -1 + (fz + 1) * e).normalize();
+  skyDome.visible = true; skyDome.position.copy(camera.position); skyDome.material.uniforms.uA.value = e;
+  const ld = ocean.uniforms.uLightDir.value; skyDome.material.uniforms.uSun.value.set(ld.x, 0.22, ld.y).normalize();
+  speedBlur.style.opacity = fewerSurprises ? '0' : (e * THREE.MathUtils.smoothstep(chase.sp, 0.55, 1)).toFixed(3);
+}
+
 // --- whale camera: while a whale passes close, the view rises and tilts to take it in whole.
 // Touching the view hands it straight back to you (and the tilt eases back once the whale has gone).
 const whaleCam = { p: 0, h: 0, base: null, user: false, visit: 0 };
 function whaleCamera(dt) {
   if (whale.visits !== whaleCam.visit) { whaleCam.visit = whale.visits; whaleCam.user = false; }
-  const want = seq.active || !follow ? 0 : whale.cameraWant;
+  const want = seq.active || !follow || chase.on ? 0 : whale.cameraWant;
   const k = Math.min(1, dt * 0.7);
   whaleCam.p += (want - whaleCam.p) * k;
   whaleCam.h += ((whaleCam.user ? 0 : want) - whaleCam.h) * k;
@@ -881,6 +959,12 @@ renderer.setAnimationLoop(() => {
   followBoat(dt);
   whaleCamera(dt);
   controls.update(dt);
+  helm.update(dt);
+  // the boat's controls: the keyboard wins while keys are down, otherwise the wheel and the lever
+  if (keyIn.throttle || keyIn.turn) { boat.input.throttle = keyIn.throttle; boat.input.turn = keyIn.turn; }
+  else { boat.input.throttle = helm.throttle; boat.input.turn = helm.turn; }
+  helm.setHidden(!!(seq.active || chats?.isOpen || compose?.isOpen || findPeople.isOpen || mapView?.isOpen));
+  chaseCamera(dt);
   if (camShake > 0.002) {                                   // a whale crashing down nearby shakes the view a little
     camera.position.x += (Math.random() - 0.5) * camShake; camera.position.z += (Math.random() - 0.5) * camShake;
     camShake *= 1 - Math.min(1, dt * 5);
@@ -955,4 +1039,4 @@ if (params.has('whale')) {
   const ev = params.get('whale'), EV = ['breach', 'bubble', 'dive', 'pass', 'pecslap', 'taillob', 'spyhop', 'log', 'under'];
   whale.visit({ event: EV.includes(ev) ? ev : undefined, group: params.get('whalegroup') || undefined, kind: params.get('whalekind') || undefined });
 }
-window.oceanApp = { whale, whales, calf, pod, whaleCam, setFewerSurprises, pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, findPeople, particles, post, ambience, quality, get compose() { return compose; } };
+window.oceanApp = { helm, chase, setChase, whale, whales, calf, pod, whaleCam, setFewerSurprises, pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, findPeople, particles, post, ambience, quality, get compose() { return compose; } };
