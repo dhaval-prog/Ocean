@@ -139,26 +139,81 @@ function paint(mat, uni, ink) {
   return mat;
 }
 
-// ---------------------------------------------------------------- white foam
-// Soft white flecks on (and spray above) the water where the whale breaks the surface.
+// ---------------------------------------------------------------- cartoon foam
+// Flat foam-coloured blobs with crisp edges, drawn like the sea's own foam: each
+// one holds its shape, then dissolves into lace (holes open until only the
+// outline is left) instead of blurring away. Four blob shapes in one atlas.
+function foamAtlas() {
+  const N = 128, c = document.createElement('canvas'); c.width = c.height = N * 2;
+  const x = c.getContext('2d'), img = x.createImageData(N * 2, N * 2), d = img.data;
+  const hash = (a, b, s) => { const h = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return h - Math.floor(h); };
+  const noise = (u, v, s) => {
+    const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g);
+    return (hash(i, j, s) * (1 - a) + hash(i + 1, j, s) * a) * (1 - b) + (hash(i, j + 1, s) * (1 - a) + hash(i + 1, j + 1, s) * a) * b;
+  };
+  for (let cell = 0; cell < 4; cell++) {
+    const ox = (cell % 2) * N, oy = Math.floor(cell / 2) * N, ph = [0, 1, 2, 3].map(k => hash(cell, k, 9) * 6.283);
+    for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
+      const u = (px + 0.5) / N * 2 - 1, v = (py + 0.5) / N * 2 - 1, r = Math.hypot(u, v), a = Math.atan2(v, u);
+      // a wobbly, lumpy outline (a few lobes), like the sea's foam patches
+      const R = 0.72 + 0.1 * Math.sin(a * 3 + ph[0]) + 0.07 * Math.sin(a * 5 + ph[1]) + 0.05 * Math.sin(a * 7 + ph[2]) + (noise(u * 3 + cell * 5, v * 3, 3) - 0.5) * 0.12;
+      const field = Math.max(0, Math.min(1, 1 - r / R));                          // 1 in the middle → 0 at the edge
+      const holes = noise(u * 4.2 + cell * 9, v * 4.2 + ph[3], 7) * 0.7 + noise(u * 9, v * 9 + cell, 11) * 0.3;
+      const k = ((oy + py) * N * 2 + ox + px) * 4;
+      d[k] = field * 255; d[k + 1] = holes * 255; d[k + 2] = 0; d[k + 3] = 255;
+    }
+  }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+
 class Foam {
   constructor(scene, max = 420, { glow = false } = {}) {
-    const c = document.createElement('canvas'); c.width = c.height = 64;
-    const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.45, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-    this.mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: glow ? 1 : 0.85, depthWrite: false, color: glow ? '#7ff0ff' : '#ffffff', blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
-    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.mat, max);
+    this.uni = { uMap: { value: foamAtlas() }, uCol: { value: new THREE.Color(glow ? '#7ff0ff' : '#f2ffff') }, uOpacity: { value: 1 } };
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: this.uni, transparent: true, depthWrite: false,
+      blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
+      vertexShader: `
+        attribute float aCell; attribute float aLace; attribute float aFade;
+        varying vec2 vUv; varying float vLace; varying float vFade;
+        void main() {
+          vUv = (uv + vec2(mod(aCell, 2.0), floor(aCell / 2.0))) * 0.5;
+          vLace = aLace; vFade = aFade;
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        uniform sampler2D uMap; uniform vec3 uCol; uniform float uOpacity;
+        varying vec2 vUv; varying float vLace; varying float vFade;
+        void main() {
+          vec4 tx = texture2D(uMap, vUv);
+          float f = tx.r, aa = max(fwidth(f) * 1.2, 0.004);
+          float body = smoothstep(0.03, 0.03 + aa, f);
+          float rim = body * (1.0 - smoothstep(0.17, 0.17 + aa, f));                 // clean outline band
+          float ht = mix(1.05, 0.34, vLace);                                          // lace opens as it fades
+          float hole = smoothstep(ht - 0.015, ht, tx.g);
+          float a = max(body * (1.0 - hole), rim * (1.0 - vLace * 0.35)) * vFade * uOpacity;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(uCol, a);
+        }`,
+    });
+    const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.aCell = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
+    this.aLace = new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
+    this.aFade = new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
+    this.aCell.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aCell', this.aCell); geo.setAttribute('aLace', this.aLace); geo.setAttribute('aFade', this.aFade);
+    this.mesh = new THREE.InstancedMesh(geo, this.mat, max);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.count = 0;
     scene.add(this.mesh);
     this.max = max; this.p = [];
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._v = new THREE.Vector3(); this._up = new THREE.Vector3(0, 1, 0);
   }
-  /** A fleck: on the surface (vy = 0) or flying (spray falls back and settles as surface foam). */
+  /** A blob: on the surface (vy = 0) or flying (spray falls back and settles as surface foam). */
   add(x, y, z, size, life, vx = 0, vy = 0, vz = 0, stretch = 1, rot = Math.random() * 6.28) {
     if (this.p.length >= this.max) this.p.shift();
-    this.p.push({ x, y, z, vx, vy, vz, size, life, age: 0, rot, stretch, fly: vy !== 0 });
+    this.p.push({ x, y, z, vx, vy, vz, size: size * 1.35, life, age: 0, rot, stretch, cell: Math.floor(Math.random() * 4), fly: vy !== 0 });
   }
   update(dt, base) {
     const P = this.p;
@@ -173,15 +228,17 @@ class Foam {
     const m = this._m, q = this._q, s = this._s, v = this._v;
     for (let i = 0; i < P.length; i++) {
       const f = P[i], k = f.age / f.life;
-      const grow = f.fly ? 1 : 0.7 + 0.6 * Math.min(1, k * 2);
-      const fade = Math.min(1, f.age * 6) * (1 - smooth(Math.max(0, (k - 0.55) / 0.45)));
+      // pops in, spreads a little as it settles, then dissolves into lace (the size holds, like the sea's patches)
+      const sz = f.size * (f.fly ? 0.8 : 0.85 + 0.3 * Math.min(1, k * 2.5)) * Math.min(1, 0.4 + f.age * 6);
       q.setFromAxisAngle(this._up, f.rot);
-      const sz = Math.max(0.001, f.size * grow * fade);
       m.compose(v.set(f.x, f.y, f.z), q, s.set(sz * f.stretch, 1, sz));
       this.mesh.setMatrixAt(i, m);
+      this.aCell.setX(i, f.cell);
+      this.aLace.setX(i, f.fly ? 0 : smooth(Math.max(0, (k - 0.35) / 0.6)));
+      this.aFade.setX(i, 1 - smooth(Math.max(0, (k - 0.88) / 0.12)));
     }
     this.mesh.count = P.length;
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.instanceMatrix.needsUpdate = this.aCell.needsUpdate = this.aLace.needsUpdate = this.aFade.needsUpdate = true;
   }
 }
 
@@ -412,7 +469,8 @@ export class Whale {
     U.uMid.value.copy(o.uPalA.value[2]).lerp(o.uPalB.value[2], m);
     U.uSurf.value = this.ocean.base; U.uLight.value = THREE.MathUtils.clamp(light, 0.25, 1);
     U.uT.value += dt;
-    this.foam.mat.color.setRGB(1 - night * 0.35, 1 - night * 0.28, 1 - night * 0.12);
+    // the same foam colour as the sea's own foam (quieter at night)
+    this.foam.uni.uCol.value.copy(o.uPalA.value[5]).lerp(o.uPalB.value[5], m).multiplyScalar(1 - night * 0.3);
     this.foam.update(dt, this.ocean.base);
     this.glow.update(dt, this.ocean.base);
     this._updateRainbow(dt);
@@ -595,15 +653,15 @@ export class Whale {
     const base = this.ocean.base;
     this.on?.('splash', size);
     for (let i = 0; i < 4; i++) this.ocean.addRipple(at.x + (Math.random() - 0.5) * 3, at.z + (Math.random() - 0.5) * 3, 1);
-    const n = Math.round(70 * size);
+    const n = Math.round(48 * size);
     for (let i = 0; i < n; i++) {                       // the crown: spray thrown up and out
       const a = Math.random() * 6.283, r = (1.5 + Math.random() * 2) * size, sp = (2 + Math.random() * 3) * size;
       this.foam.add(at.x + Math.cos(a) * r, base + 0.2, at.z + Math.sin(a) * r, (0.25 + Math.random() * 0.4) * size, 2 + Math.random() * 1.5,
         Math.cos(a) * sp, (kind === 'in' ? 6 : 4.5) + Math.random() * 5 * size, Math.sin(a) * sp);
     }
-    for (let i = 0; i < 50 * size; i++) {               // the pool of foam left behind
+    for (let i = 0; i < 26 * size; i++) {               // the pool of foam left behind
       const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 4 * size;
-      this.foam.add(at.x + Math.cos(a) * r, base, at.z + Math.sin(a) * r, (0.5 + Math.random() * 0.8) * size, 3 + Math.random() * 2.5, Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4);
+      this.foam.add(at.x + Math.cos(a) * r, base, at.z + Math.sin(a) * r, (0.45 + Math.random() * 0.7) * size, 2.4 + Math.random() * 2.2, Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5);
     }
   }
 }
