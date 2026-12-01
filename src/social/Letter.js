@@ -35,12 +35,11 @@ export class Letter {
         <button type="button" data-act="mic" class="primary" aria-label="Record a voice note">${ICONS.mic}</button>
         <button type="button" data-act="bell" aria-label="Remind me">${ICONS.bell}</button>
         <button type="button" data-act="inbox" aria-label="Letters in your inbox">${ICONS.inbox}<span class="badge">${INBOX}</span></button>
-        <button type="button" data-act="find" class="find" aria-label="Find people">${ICONS.find}</button>
       </div>`;
     root.appendChild(this.el);
     this.text = this.el.querySelector('.letter-text');
     this.text.addEventListener('input', () => this._syncHint());
-    this.el.querySelector('[data-act="find"]').addEventListener('click', e => { e.stopPropagation(); this.text.blur(); this.onFind?.(); });
+
 
     // a tap on the paper writes; a drag on it picks the paper up to flick it
     let press = null;
@@ -77,10 +76,16 @@ export class Letter {
       <div class="people-track">
         <div class="person extra"><span class="face bell">${ICONS.bell}<span class="badge warm">${NOTIFICATIONS > 9 ? '9+' : NOTIFICATIONS}</span></span><span class="name">Notifications</span></div>
         <div class="person extra"><span class="face status">${ICONS.person}<span class="plus">+</span></span><span class="name">Add Status</span></div>
+        <button type="button" class="person extra find" aria-label="Find people"><span class="face find">${ICONS.find}</span><span class="name">Find</span></button>
         ${this.recipients.map(avatar).join('')}
       </div>`;
     root.appendChild(this.row);
     this.track = this.row.querySelector('.people-track');
+    this.row.querySelector('button.find').addEventListener('click', e => {
+      e.stopPropagation();
+      if (performance.now() - this._swipedAt < 350) return;
+      this.text.blur(); this.onFind?.();
+    });
     this.people = [...this.row.querySelectorAll('.person[data-i]')];
     this.people.forEach(b => this._bindPerson(b));
     this._swipedAt = 0;

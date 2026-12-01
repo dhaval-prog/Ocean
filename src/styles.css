@@ -138,14 +138,13 @@ input[type='range'] { width: 100%; accent-color: var(--accent); margin: 4px 0; h
   pointer-events: none; caret-color: #3d4aa3;
 }
 .letter-text::placeholder { color: #4a56b0; opacity: 0.95; }
-.letter-actions { display: flex; gap: calc(var(--u) * 3); justify-content: center; }
+.letter-actions { display: flex; gap: calc(var(--u) * 4); justify-content: center; }
 .letter-actions button {
-  position: relative; width: calc(var(--u) * 14); height: calc(var(--u) * 14); min-width: 38px; min-height: 38px;
+  position: relative; width: calc(var(--u) * 16); height: calc(var(--u) * 16); min-width: 40px; min-height: 40px;
   border: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
   background: #e3e8f6; color: #2a2433; box-shadow: 0 calc(var(--u) * 1.4) calc(var(--u) * 3.5) rgba(40, 60, 120, 0.16);
 }
 .letter-actions button.primary { background: #cdd9f7; }
-.letter-actions button.find { background: linear-gradient(160deg, #f6a06a, #e2552f 55%, #7a2340); color: #fff; }
 .letter-actions button svg { width: 42%; height: 42%; }
 .letter-actions .badge, .people .badge {
   position: absolute; top: -6%; right: -6%; min-width: 1.7em; height: 1.7em; padding: 0 0.4em; box-sizing: border-box;
@@ -175,6 +174,8 @@ input[type='range'] { width: 100%; accent-color: var(--accent); margin: 4px 0; h
 .person.selected .face { width: 96px; height: 96px; font-size: 32px; }
 .person .face.bell { background: #8e8a76; color: #fff; }
 .person .face.status { background: #5d5847; color: #fff; }
+.person.find { opacity: 1; cursor: pointer; }
+.person .face.find { background: linear-gradient(160deg, #a7a9d8, #f39a63 30%, #e2552f 60%, #7a2340); color: #fff; box-shadow: 0 4px 14px rgba(226, 85, 47, 0.45); }
 .person .face svg { width: 38%; height: 38%; }
 .person .face .plus {
   position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
