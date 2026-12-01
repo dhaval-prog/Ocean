@@ -1054,6 +1054,9 @@ body.writing .seq-hint { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); 
   background: #fff; color: #111; border: 2px solid #1d3a8a; text-align: center; }
 .chats .c-sq.popping { animation: c-sq-pop 0.2s ease-out forwards; }
 @keyframes c-sq-pop { to { transform: scale(1.3); opacity: 0; border-radius: 50%; } }
+/* Find people sits right beside All chats, in the Golden Hour colours of the page it opens */
+.chats .c-sqpair { display: flex; gap: 12px; }
+.chats .c-sq.find { background: linear-gradient(160deg, #a7a9d8 0%, #f39a63 32%, #e2552f 62%, #7a2340 100%); box-shadow: 0 8px 20px rgba(160, 50, 40, 0.42); }
 
 /* --- the lock challenge: bubbles of different sizes drifting about; tapped ones burst ----------- */
 .chats .c-chb { left: 0; top: 0; padding: 0; background: none; box-shadow: none; animation: none; text-shadow: none; will-change: transform; }
@@ -2836,3 +2839,55 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .chats .gx-mem-s .gr-mb { margin: 0; } .chats .gx-mem-s .gr-mb.gone { margin-right: -56px; }
 .chats .gx-img { inset: auto 0 auto 0; top: -72vw; width: 100%; height: auto; aspect-ratio: 736 / 1308; background-size: 100% 100%; background-position: 0 0; }
 .chats .gx-bay.s3 .gx-img { top: -46vw; }
+
+/* ======================= Find people (Golden Hour) ======================= */
+.find-page {
+  position: fixed; inset: 0; z-index: 100; overflow: hidden; color: #fff;
+  font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  background: linear-gradient(180deg, #a7a9d8 0%, #f39a63 14%, #f2652d 36%, #c63a2d 56%, #5b1c35 80%, #2a0d22 100%);
+  opacity: 0; transform: scale(1.04); transition: opacity 0.25s ease, transform 0.35s cubic-bezier(.2,.9,.25,1);
+  touch-action: none; user-select: none;
+}
+.find-page[hidden] { display: none; }
+.find-page.shown { opacity: 1; transform: none; }
+.find-stage, .find-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.find-back {
+  position: absolute; z-index: 3; top: calc(14px + env(safe-area-inset-top, 0px)); left: calc(14px + env(safe-area-inset-left, 0px));
+  width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); cursor: pointer;
+  background: rgba(40,10,25,.25); color: #fff; display: grid; place-items: center; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.find-back svg { width: 20px; height: 20px; }
+.find-head { position: absolute; z-index: 2; top: calc(10vh + env(safe-area-inset-top, 0px)); left: 24px; right: 24px; text-align: center; pointer-events: none; }
+.find-kicker { font-size: 10px; letter-spacing: .32em; text-transform: uppercase; opacity: .78; }
+.find-head h1 { margin: 10px 0 8px; font: 400 clamp(30px, 8.5vw, 44px)/1.05 "Instrument Serif", Georgia, "Times New Roman", serif; }
+.find-head h1 i { font-style: italic; }
+.find-head p { margin: 0 auto; max-width: 260px; font-size: 13px; line-height: 1.4; opacity: .78; }
+.find-actions { position: absolute; z-index: 2; left: 24px; right: 24px; bottom: calc(62px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; max-width: 420px; margin: 0 auto; }
+.find-btn { height: 50px; border: 0; border-radius: 999px; font-size: 15px; font-weight: 600; font-family: inherit; cursor: pointer; }
+.find-btn.light { background: rgba(255,255,255,.93); color: #c2513a; }
+.find-btn.dark { background: rgba(25,8,20,.55); color: #fff; border: 1px solid rgba(255,255,255,.12); }
+.find-btn:active { transform: scale(.98); }
+.find-fine { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); text-align: center; font-size: 11px; opacity: .65; pointer-events: none; }
+.find-rim {
+  position: absolute; z-index: 1; left: 50%; top: 50%; width: 160vmax; height: 160vmax; border-radius: 50%; pointer-events: none;
+  transform: translate(-50%, -50%) scale(0.2); opacity: 0;
+  background: conic-gradient(from 200deg, #ff8ad8, #ffd36e, #8affc1, #7ad0ff, #b98aff, #ff8ad8);
+  -webkit-mask: radial-gradient(circle, transparent 66.5%, #000 67.5%, #000 69.5%, transparent 70.5%);
+          mask: radial-gradient(circle, transparent 66.5%, #000 67.5%, #000 69.5%, transparent 70.5%);
+  transition: transform .6s cubic-bezier(.2,.9,.25,1), opacity .3s;
+}
+.find-rim.on { transform: translate(-50%, -50%) scale(.62); opacity: .9; }
+.find-card {
+  position: absolute; z-index: 3; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  width: min(360px, calc(100% - 32px)); padding: 22px 18px 18px; border-radius: 28px; text-align: center; color: #fff; box-sizing: border-box;
+  background: rgba(60,18,36,.35); border: 1px solid rgba(255,255,255,.28); backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  box-shadow: 0 24px 60px rgba(20,0,10,.45); animation: find-card-in .4s cubic-bezier(.2,.9,.25,1.15);
+}
+.find-card[hidden] { display: none; }
+@keyframes find-card-in { from { opacity: 0; transform: translate(-50%, 24px) scale(.96); } }
+.find-card-pic canvas { width: 92px; height: 92px; border-radius: 50%; border: 3px solid rgba(255,255,255,.9); box-shadow: 0 0 0 4px rgba(255,180,220,.35); }
+.find-card-name { margin-top: 10px; font: 400 28px/1.1 "Instrument Serif", Georgia, serif; }
+.find-card-city { font-size: 13px; opacity: .8; margin-top: 2px; }
+.find-card-row { display: flex; gap: 10px; margin-top: 16px; }
+.find-card-row .find-btn { flex: 1; height: 46px; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .find-page, .find-rim { transition: none; } .find-card { animation: none; } }
