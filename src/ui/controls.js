@@ -26,7 +26,7 @@ const MODES = [
   { id: 'manual', name: 'Manual', hint: 'Pick a time below' },
 ];
 
-export function createControls(panel, { initial, onTimeOfDay, onMode, onStyle, onWeatherMode, onPreset, onStorm, onFoam, onClouds, onGlitter, onReef, onGraphics, onSound }) {
+export function createControls(panel, { initial, onTimeOfDay, onMode, onStyle, onWeatherMode, onPreset, onStorm, onFoam, onClouds, onGlitter, onReef, onGraphics, onSound, onCalmer }) {
   panel.innerHTML = `
     <div class="panel-head">
       <span class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="4" fill="currentColor"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0z" fill="currentColor"/></svg></span>
@@ -71,6 +71,8 @@ export function createControls(panel, { initial, onTimeOfDay, onMode, onStyle, o
       <div class="divider"></div>
       <div class="row head"><span class="eyebrow">Sound</span><span class="value" data-snd-label></span></div>
       <label class="check gfx"><input type="checkbox" switch data-snd> Sound</label>
+      <label class="check gfx"><input type="checkbox" switch data-calmer> Fewer surprises</label>
+      <div class="hint">No screen shake or water drops on the screen, no buzz, and quieter whales.</div>
       <div class="divider"></div>
       <div class="row head"><span class="eyebrow">Graphics</span><span class="value" data-gfx-label></span></div>
       <label class="check gfx"><input type="checkbox" switch data-gfx> High-quality graphics</label>
@@ -148,6 +150,8 @@ export function createControls(panel, { initial, onTimeOfDay, onMode, onStyle, o
   setSound(initial.sound !== false);
   snd.addEventListener('change', () => { setSound(snd.checked); onSound?.(snd.checked); });
   gfx.addEventListener('change', () => { setGraphics(gfx.checked); onGraphics?.(gfx.checked); });
+  const calmer = $('[data-calmer]'); calmer.checked = !!initial.calmer;
+  calmer.addEventListener('change', () => onCalmer?.(calmer.checked));
 
   return {
     setTimeOfDay(v, name) { slider.value = v; setLabel(name); },

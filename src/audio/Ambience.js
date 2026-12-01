@@ -238,19 +238,36 @@ export class Ambience {
     }
   }
 
-  // one whale moan: rising then falling, with a wobble, through a lowpass and an underwater echo
-  _moan(t, f0, f1, f2, dur, vol, cutoff = 900, echo = 0.38) {
+  // --- whale sounds: each one is placed left/right where the whale is (pan −1 … 1), sent through a
+  // shared underwater reverb, and scaled by whaleVol (lower in "fewer surprises")
+  _whaleOut(pan = 0, vol = 1, wet = 0.45) {
     const ctx = this.ctx;
+    if (!this._rev) {                                       // one soft, long "sea" reverb, built once
+      const len = Math.round(ctx.sampleRate * 2.6), ir = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < len; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.25; d[i] = lp * Math.pow(1 - i / len, 2.6); } }
+      this._rev = ctx.createConvolver(); this._rev.buffer = ir;
+      const rg = ctx.createGain(); rg.gain.value = 0.9; this._rev.connect(rg); rg.connect(this.master);
+    }
+    const g = ctx.createGain(); g.gain.value = vol * (this.whaleVol ?? 1);
+    const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (p) { p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); p.connect(this.master); } else g.connect(this.master);
+    const send = ctx.createGain(); send.gain.value = wet; g.connect(send); send.connect(this._rev);
+    return g;
+  }
+
+  // one whale moan: a voice with a few harmonics, gliding up then down, a slow wobble and a breathy
+  // "throat" formant, so it sounds sung rather than beeped
+  _moan(t, f0, f1, f2, dur, vol, cutoff = 900, pan = 0, wet = 0.45) {
+    const ctx = this.ctx, dest = this._whaleOut(pan, 1, wet);
     const out = ctx.createGain(); out.gain.value = 0;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cutoff; lp.Q.value = 2;
-    const dl = ctx.createDelay(1); dl.delayTime.value = echo;
-    const fb = ctx.createGain(); fb.gain.value = 0.4;
-    out.connect(lp); lp.connect(this.master); lp.connect(dl); dl.connect(fb); fb.connect(dl); fb.connect(this.master);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cutoff; lp.Q.value = 1.2;
+    const form = ctx.createBiquadFilter(); form.type = 'peaking'; form.frequency.value = cutoff * 0.55; form.Q.value = 3; form.gain.value = 7;
+    out.connect(form); form.connect(lp); lp.connect(dest);
     out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(vol, t + Math.min(0.5, dur * 0.25));
-    out.gain.setValueAtTime(vol, t + dur * 0.65); out.gain.linearRampToValueAtTime(0, t + dur);
-    const lfo = ctx.createOscillator(); lfo.frequency.value = 5.5;
-    const depth = ctx.createGain(); depth.gain.value = f0 * 0.04; lfo.connect(depth);
-    for (const [mul, type, g] of [[1, 'sine', 0.6], [2.01, 'triangle', 0.18], [0.5, 'sine', 0.3]]) {
+    out.gain.setValueAtTime(vol, t + dur * 0.62); out.gain.linearRampToValueAtTime(0, t + dur);
+    const lfo = ctx.createOscillator(); lfo.frequency.setValueAtTime(3.5, t); lfo.frequency.linearRampToValueAtTime(6.5, t + dur);
+    const depth = ctx.createGain(); depth.gain.value = f0 * 0.035; lfo.connect(depth);
+    for (const [mul, type, g] of [[1, 'sine', 0.55], [2.01, 'triangle', 0.16], [3.02, 'sine', 0.06], [0.5, 'sine', 0.3]]) {
       const o = ctx.createOscillator(); o.type = type;
       o.frequency.setValueAtTime(f0 * mul, t);
       o.frequency.exponentialRampToValueAtTime(f1 * mul, t + dur * 0.4);
@@ -258,50 +275,96 @@ export class Ambience {
       depth.connect(o.frequency);
       const gg = ctx.createGain(); gg.gain.value = g; o.connect(gg); gg.connect(out); o.start(t); o.stop(t + dur + 0.1);
     }
+    if (this._noiseBuf) {                                    // a little breath in the voice
+      const n = ctx.createBufferSource(); n.buffer = this._noiseBuf; n.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f1 * 2; bp.Q.value = 4;
+      const ng = ctx.createGain(); ng.gain.value = 0.18; n.connect(bp); bp.connect(ng); ng.connect(out); n.start(t); n.stop(t + dur + 0.1);
+    }
     lfo.start(t); lfo.stop(t + dur + 0.1);
   }
 
   /** A humpback's call (tap it): a slow, gliding moan. volume < 1 for a softer "hello". */
-  whaleCall(volume = 1) {
+  whaleCall(volume = 1, pan = 0) {
     if (!this.ctx || this.muted) return;
-    this._moan(this.ctx.currentTime, 170, 310, 130, 2.8, 0.2 * volume);
+    const t = this.ctx.currentTime, up = Math.random() < 0.5;
+    this._moan(t, 170, up ? 330 : 260, 130, 2.6, 0.2 * volume, 900, pan);
+    if (volume > 0.6) this._moan(t + 2.2, 300, 420, 360, 0.9, 0.08 * volume, 1200, pan);   // a little "whoop" after
   }
 
-  /** Far-off whale song on a calm night: a few moans and whoops, quiet and muffled by distance. */
-  whaleSong() {
+  /** Far-off whale song on a calm night: moans, whoops and grunts, quiet and muffled by distance. */
+  whaleSong(pan = 0) {
     if (!this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
-    this._moan(t, 120, 210, 95, 3.4, 0.07, 520, 0.55);
-    this._moan(t + 3.8, 260, 420, 300, 1.6, 0.05, 620, 0.55);
-    this._moan(t + 5.9, 300, 180, 140, 2.6, 0.06, 560, 0.55);
-    this._moan(t + 9.2, 110, 160, 90, 3.8, 0.06, 480, 0.6);
+    this._moan(t, 120, 210, 95, 3.4, 0.07, 520, pan, 0.8);
+    this._moan(t + 3.8, 260, 420, 300, 1.6, 0.05, 620, pan, 0.8);
+    this._moan(t + 5.9, 300, 180, 140, 2.6, 0.06, 560, pan, 0.8);
+    this._moan(t + 8.6, 80, 95, 70, 1.1, 0.07, 380, pan, 0.8);
+    this._moan(t + 10.2, 110, 160, 90, 3.8, 0.06, 480, pan, 0.8);
   }
 
-  /** A soft sonar ping (a whale is coming): two gentle pings with a long echo. */
-  sonar() {
+  /** A soft sonar ping (a whale is coming): two gentle pings ringing out through the water. */
+  sonar(pan = 0) {
     if (!this.ctx || this.muted) return;
-    const ctx = this.ctx, t0 = ctx.currentTime;
-    const dl = ctx.createDelay(1); dl.delayTime.value = 0.42;
-    const fb = ctx.createGain(); fb.gain.value = 0.42;
-    dl.connect(fb); fb.connect(dl); fb.connect(this.master);
+    const ctx = this.ctx, t0 = ctx.currentTime, dest = this._whaleOut(pan, 1, 1.1);
     for (const [dt, v] of [[0, 0.07], [1.7, 0.045]]) {
-      const t = t0 + dt, o = ctx.createOscillator(), g = ctx.createGain();
+      const t = t0 + dt, o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
       o.type = 'sine'; o.frequency.setValueAtTime(1240, t); o.frequency.exponentialRampToValueAtTime(1120, t + 0.5);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.9);
-      o.connect(g); g.connect(this.master); g.connect(dl); o.start(t); o.stop(t + 1);
+      o2.type = 'sine'; o2.frequency.setValueAtTime(1866, t);                // a faint bell overtone
+      const g2 = ctx.createGain(); g2.gain.value = 0.25; o2.connect(g2); g2.connect(g);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + 1.1);
+      o.connect(g); g.connect(dest); o.start(t); o.stop(t + 1.2); o2.start(t); o2.stop(t + 1.2);
     }
   }
 
-  /** A big splash of water; size ~0.5 (a tail) … 1.6 (a whale crashing down). */
-  splash(size = 1) {
+  /** A big splash of water; size ~0.5 (a tail) … 1.6 (a whale crashing down): a deep thump, the crash, then droplets. */
+  splash(size = 1, pan = 0) {
     if (!this.ctx || this.muted || !this._noiseBuf) return;
-    const ctx = this.ctx, t = ctx.currentTime, dur = 0.8 + size * 0.9;
+    const ctx = this.ctx, t = ctx.currentTime, dur = 0.8 + size * 0.9, dest = this._whaleOut(pan, 1, 0.3);
     const src = ctx.createBufferSource(); src.buffer = this._noiseBuf; src.playbackRate.value = 1.6;
     const bp = ctx.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.setValueAtTime(2600, t); bp.frequency.exponentialRampToValueAtTime(380, t + dur);
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5 * Math.min(1.3, size), t + 0.03);
     g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(bp); bp.connect(g); g.connect(this.master);
+    src.connect(bp); bp.connect(g); g.connect(dest);
     src.start(t, Math.random() * 2); src.stop(t + dur + 0.05);
+    if (size > 0.7) {                                       // the body hitting the water: a low thump
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.45);
+      og.gain.setValueAtTime(0.5 * Math.min(1.3, size), t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+      o.connect(og); og.connect(dest); o.start(t); o.stop(t + 0.6);
+    }
+    if (this._whiteBuf) for (let i = 0; i < 6 + size * 6; i++) {   // droplets raining back down
+      const d = ctx.createBufferSource(); d.buffer = this._whiteBuf; const tt = t + 0.25 + Math.random() * dur * 0.8;
+      const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 1800 + Math.random() * 2500; hp.Q.value = 6;
+      const dg = ctx.createGain(); dg.gain.setValueAtTime(0.12, tt); dg.gain.exponentialRampToValueAtTime(0.001, tt + 0.06);
+      d.connect(hp); hp.connect(dg); dg.connect(dest); d.start(tt, Math.random()); d.stop(tt + 0.08);
+    }
+  }
+
+  /** The blow: a deep "pfffhoo" of breath and spray from the blowhole. */
+  blowSound(size = 1, pan = 0) {
+    if (!this.ctx || this.muted || !this._noiseBuf) return;
+    const ctx = this.ctx, t = ctx.currentTime, dur = 1.1 + size * 0.5, dest = this._whaleOut(pan, 1, 0.35);
+    const src = ctx.createBufferSource(); src.buffer = this._noiseBuf; src.playbackRate.value = 2.2;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
+    bp.frequency.setValueAtTime(1600, t); bp.frequency.exponentialRampToValueAtTime(420, t + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.32 * size, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(bp); bp.connect(g); g.connect(dest); src.start(t, Math.random() * 2); src.stop(t + dur + 0.05);
+  }
+
+  /** A fin or tail slapping the water: a sharp clap with a low thud under it. */
+  slap(size = 1, pan = 0) {
+    if (!this.ctx || this.muted || !(this._whiteBuf || this._noiseBuf)) return;
+    const ctx = this.ctx, t = ctx.currentTime, dest = this._whaleOut(pan, 1, 0.5);
+    const src = ctx.createBufferSource(); src.buffer = this._whiteBuf || this._noiseBuf;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.55 * size, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    src.connect(hp); hp.connect(g); g.connect(dest); src.start(t, Math.random()); src.stop(t + 0.2);
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.2);
+    og.gain.setValueAtTime(0.35 * size, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    o.connect(og); og.connect(dest); o.start(t); o.stop(t + 0.3);
+    this.splash(0.45 * size, pan);
   }
 
   /** Thunder after `delay` seconds; strength 0 … 1. Close strikes open with a sharp crack. */
