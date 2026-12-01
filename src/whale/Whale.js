@@ -7,17 +7,20 @@
 // colours (deeper = more tinted, very deep = gone), mottled skin, pale scars, a
 // soft rim light and caustic light rippling over its back.
 //
-// A visit: it swims in from off screen, passes beside the boat, and leaves —
-// sometimes leaping clear of the water on the way (a breach) and sometimes
-// lifting its tail and diving at the end. White foam marks where it breaks the
-// surface. Tap it and it calls back.
+// A visit: a faint sonar ping, then a dark shadow rises from the deep and it
+// passes beside the boat, blowing now and then (a little rainbow in the sun,
+// glowing plankton at night). If the boat is close it slows, rolls to look up
+// at it with one eye and swims alongside for a while. Some visits it leaps
+// clear of the water (a breach), some it blows a ring of bubbles and lunges up
+// through the middle with its throat full, some end with a tail-up dive. On
+// calm nights its song drifts in before it arrives. Tap it and it calls back.
 //
-//   const whale = new Whale(scene, ocean, { onSound });
-//   whale.update(dt, { focus, allowed, light, night });
+//   const whale = new Whale(scene, ocean, { camera, on });   // on(kind, info): 'call' | 'splash' | 'ping' | 'song' | 'crash'
+//   whale.update(dt, { focus, boat, boatSpeed, allowed, light, night, rain, calm });
 //   whale.cameraWant           // 0 … 1: how much the camera should rise to show it whole
 //   whale.hit(x, z)            // is (x, z) on the whale's back?
 //   whale.poke()               // it calls back
-//   whale.visit({ event })     // start a visit now ('breach' | 'dive' | 'pass')
+//   whale.visit({ event })     // start a visit now ('breach' | 'bubble' | 'dive' | 'pass')
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -26,6 +29,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const MODEL = '/models/whale.glb';
 const SCALE = 1.55;            // ≈ 23 units nose to fluke: about ten boat lengths
 const DEPTH = 2.7;             // swimming depth: the back just under the surface
+const DEEP = 6.4;              // arriving: a dark shadow down in the deep
 const SPEED = 2.4;             // units / s — slow and majestic
 const REACH = 46;              // it appears / leaves this far from the view centre
 const BODY_HALF = 7.6 * SCALE, BODY_W = 2.5 * SCALE;   // hit ellipse
@@ -75,7 +79,7 @@ function paint(mat, uni, ink) {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute float aKind; attribute float aFin;
-        uniform float uPhase; uniform float uBeat; uniform float uSway; uniform float uFlex; uniform float uCurl;
+        uniform float uPhase; uniform float uBeat; uniform float uSway; uniform float uFlex; uniform float uCurl; uniform float uGulp;
         varying vec3 vLoc; varying vec3 vW; varying float vKind;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vLoc = transformed; vKind = aKind;
@@ -84,6 +88,11 @@ function paint(mat, uni, ink) {
         if (cw > 0.0 && uCurl != 0.0) {
           vec2 r = vec2(transformed.x + 6.2, transformed.y - 0.9); float ca0 = cos(uCurl * cw), sa0 = sin(uCurl * cw);
           transformed.x = -6.2 + r.x * ca0 - r.y * sa0; transformed.y = 0.9 + r.x * sa0 + r.y * ca0;
+        }
+        // lunge feeding: the pleated throat balloons
+        if (uGulp > 0.0 && aFin == 0.0) {
+          float gw = smoothstep(0.0, 2.5, transformed.x) * smoothstep(-0.1, -1.1, transformed.y) * (1.0 - smoothstep(6.0, 7.4, transformed.x));
+          transformed.y -= uGulp * gw * 1.1; transformed.z *= 1.0 + 0.4 * uGulp * gw;
         }
         // the swim: a wave runs down the body, growing toward the tail (up-and-down beat, a little sway)
         float bt = clamp((2.0 - transformed.x) / 9.0, 0.0, 1.0); bt *= bt;
@@ -119,10 +128,13 @@ function paint(mat, uni, ink) {
         float d = clamp(depth / 4.0, 0.0, 1.0), under = step(0.0, depth);
         float ca = sin(vW.x * 1.7 + sin(vW.z * 1.3 + uT) * 1.4) * sin(vW.z * 1.9 + sin(vW.x * 1.1 - uT * 0.8) * 1.2);
         c += vec3(0.55, 0.85, 0.85) * pow(max(ca, 0.0), 6.0) * 0.22 * under * (1.0 - d) * uLight;
-        c = mix(c, mix(uMid, uDeep, d) * 0.85, under * (0.16 + 0.34 * d));
+        c = mix(c, mix(uMid, uDeep, d) * 0.85, 0.16 + 0.34 * d * under);      // continuous across the waterline
+        // deeper still it is just a dark shape: a shadow rising from the deep
+        float sh = smoothstep(3.6, 6.2, depth);
+        c = mix(c, uDeep * 0.45, sh * 0.8);
         gl_FragColor.rgb = c;
         float a = ${ink ? '0.32 * (1.0 - 0.7 * d)' : 'mix(1.0, 0.96 - 0.2 * d, under)'};
-        gl_FragColor.a = a * uFade * (1.0 - smoothstep(5.0, 11.0, depth));`);
+        gl_FragColor.a = a * uFade * (1.0 - 0.3 * sh) * (1.0 - smoothstep(7.5, 13.0, depth));`);
   };
   return mat;
 }
@@ -130,12 +142,12 @@ function paint(mat, uni, ink) {
 // ---------------------------------------------------------------- white foam
 // Soft white flecks on (and spray above) the water where the whale breaks the surface.
 class Foam {
-  constructor(scene, max = 420) {
+  constructor(scene, max = 420, { glow = false } = {}) {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.45, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
     x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-    this.mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.85, depthWrite: false, color: '#ffffff' });
+    this.mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: glow ? 1 : 0.85, depthWrite: false, color: glow ? '#7ff0ff' : '#ffffff', blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.mat, max);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.count = 0;
@@ -175,21 +187,23 @@ class Foam {
 
 // ---------------------------------------------------------------- the whale
 export class Whale {
-  constructor(scene, ocean, { onSound } = {}) {
-    this.scene = scene; this.ocean = ocean; this.onSound = onSound;
+  constructor(scene, ocean, { camera, on } = {}) {
+    this.scene = scene; this.ocean = ocean; this.camera = camera; this.on = on;
     this.ready = false; this.active = false; this.cameraWant = 0;
     this.event = null; this.visits = 0;
     this.wait = 22 + Math.random() * 10;                     // the first visit comes fairly soon
     this.uni = {
       uSurf: { value: ocean.base }, uDeep: { value: new THREE.Color() }, uMid: { value: new THREE.Color() },
       uT: { value: 0 }, uFade: { value: 0 }, uLight: { value: 1 },
-      uPhase: { value: 0 }, uBeat: { value: 0.55 }, uSway: { value: 0.22 }, uFlex: { value: 0 }, uCurl: { value: 0 },
+      uPhase: { value: 0 }, uBeat: { value: 0.55 }, uSway: { value: 0.22 }, uFlex: { value: 0 }, uCurl: { value: 0 }, uGulp: { value: 0 },
     };
     this.group = new THREE.Group(); this.group.visible = false;   // position + heading on the sea
     this.body = new THREE.Group(); this.group.add(this.body);     // pitch / roll / scale
     this.body.scale.setScalar(SCALE);
     scene.add(this.group);
     this.foam = new Foam(scene);
+    this.glow = new Foam(scene, 160, { glow: true });           // night: the blow sparkles with plankton
+    this.rainbow = this._makeRainbow(); scene.add(this.rainbow);
     this.pos = new THREE.Vector3(); this.dir = new THREE.Vector3(1, 0, 0);
     this.heading = 0; this.pitch = 0; this.roll = 0; this.depth = DEPTH; this.flex = 0;
     this._load();
@@ -209,6 +223,10 @@ export class Whale {
       if (tail) {      // big symmetrical two-lobed fluke, flat, on the slim stock
         for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); v.x = -6.4 + (v.x + 6.4) * FLUKE_LEN; v.z *= FLUKE_SPAN; v.y = YC + (v.y - YC) * 0.6 + 1.15; pos.setXYZ(i, v.x, v.y, v.z); }
       } else if (fin) (fins[fin] ||= []).push(g);
+      else if (/^eye_(left|right)$/.test(o.name)) {            // a slightly bigger eye, so its look reads from above
+        g.computeBoundingBox(); const c0 = g.boundingBox.getCenter(new THREE.Vector3());
+        for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).sub(c0).multiplyScalar(1.7).add(c0); shape(v); pos.setXYZ(i, v.x, v.y, v.z); }
+      }
       else for (let i = 0; i < pos.count; i++) { shape(v.fromBufferAttribute(pos, i)); pos.setXYZ(i, v.x, v.y, v.z); }
       // colour per vertex (the body keeps the model's painted shading), skin flag, fin flag
       const name = o.material.name;
@@ -273,15 +291,16 @@ export class Whale {
     const right = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
     this.pos.copy(f).addScaledVector(this.dir, -REACH).addScaledVector(right, off); this.pos.y = 0;
     this.travelled = 0; this.active = true; this.group.visible = true; this.uni.uFade.value = 0; this.diveAfter = 7;
-    this.pitch = 0; this.roll = 0; this.depth = DEPTH; this.speed = SPEED;
+    this.pitch = 0; this.roll = 0; this.depth = DEEP; this.speed = SPEED; this.curious = 0; this._curiousDone = false;
     const r = Math.random();
-    this.plan = event || (r < 0.4 ? 'breach' : r < 0.8 ? 'dive' : 'pass');
+    this.plan = event || (r < 0.28 ? 'breach' : r < 0.52 ? 'bubble' : r < 0.82 ? 'dive' : 'pass');
     this.event = null; this.eventT = 0; this.visits++;
-    this._wander = Math.random() * 10;
+    this._wander = Math.random() * 10; this._blowAt = 6 + Math.random() * 4; this._sung = false;
+    this.on?.('ping');                                          // a faint ping before the shadow shows
   }
 
   _end() {
-    this.uni.uCurl.value = 0;
+    this.uni.uCurl.value = 0; this.uni.uGulp.value = 0; this._sung = false;
     this.active = false; this.group.visible = false; this.event = null;
     this.wait = 70 + Math.random() * 70;
   }
@@ -297,15 +316,52 @@ export class Whale {
   /** Tapped: a deep call, the fins sweep, a blow of spray from the blowhole, rings on the water. */
   poke() {
     if (!this.active) return;
-    this.onSound?.('call');
+    this.on?.('call');
     this.flex = 1;
     this.rollKick = (Math.random() < 0.5 ? -1 : 1) * 0.35;
-    const b = this._point(4.2, 1.2), base = this.ocean.base;
-    for (let i = 0; i < 28; i++) {
-      const a = Math.random() * 6.283, s = 0.6 + Math.random() * 1.4;
-      this.foam.add(b.x, base + 0.3, b.z, 0.25 + Math.random() * 0.35, 1.6 + Math.random(), Math.cos(a) * s, 5 + Math.random() * 4, Math.sin(a) * s);
+    this.blow(1.2);
+  }
+
+  /** A blow from the blowhole: a column of spray (a small rainbow in the sun, glowing plankton at night). */
+  blow(size = 1) {
+    const b = this._point(4.2, 1.2), base = this.ocean.base, env = this._env || {};
+    const glow = (env.night || 0) > 0.5, F = glow ? this.glow : this.foam;
+    for (let i = 0; i < 34 * size; i++) {
+      const a = Math.random() * 6.283, sp = (0.3 + Math.random() * 0.9) * size;
+      F.add(b.x + Math.cos(a) * 0.2, base + 0.3, b.z + Math.sin(a) * 0.2, (0.22 + Math.random() * 0.3) * size, 1.8 + Math.random() * 0.8,
+        Math.cos(a) * sp + (env.windX || 0), (6.5 + Math.random() * 4) * size, Math.sin(a) * sp + (env.windZ || 0));
     }
-    this.ocean.addRipple(b.x, b.z, 1);
+    if (glow) for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283, r = Math.random() * 2.2; this.glow.add(b.x + Math.cos(a) * r, base, b.z + Math.sin(a) * r, 0.18 + Math.random() * 0.2, 2.5 + Math.random()); }
+    this.ocean.addRipple(b.x, b.z, 0.8);
+    // sunny and dry: the spray catches a little rainbow
+    if (!glow && (env.light || 0) > 0.62 && (env.rain || 0) < 0.15) { this._bow = { t: 0, x: b.x, y: base + 2.6 * size, z: b.z, s: size }; }
+  }
+
+  _makeRainbow() {
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uA: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uA; varying vec2 vUv;
+        vec3 hue(float h){ return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
+        void main(){ float r = length(vUv - vec2(0.5, 0.0)) * 2.0; float band = smoothstep(0.62, 0.7, r) * (1.0 - smoothstep(0.92, 1.0, r));
+          float ends = smoothstep(0.0, 0.25, vUv.y);
+          gl_FragColor = vec4(hue((1.0 - (r - 0.66) / 0.3) * 0.8) * band * ends * uA * 0.55, 1.0); }`,
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5).translate(0, 0.25, 0), mat);
+    m.visible = false; m.renderOrder = 4; m.frustumCulled = false;
+    return m;
+  }
+
+  _updateRainbow(dt) {
+    const B = this._bow, m = this.rainbow;
+    if (!B) { m.visible = false; return; }
+    B.t += dt;
+    const a = Math.min(1, B.t / 0.4) * (1 - THREE.MathUtils.smoothstep(B.t, 1.4, 2.8));
+    if (B.t > 2.8) { this._bow = null; m.visible = false; return; }
+    m.visible = true; m.material.uniforms.uA.value = a;
+    m.position.set(B.x, B.y - 1.4 * B.s, B.z);
+    if (this.camera) m.quaternion.copy(this.camera.quaternion);   // always faces you
+    m.scale.setScalar(5.5 * B.s);
   }
 
   // a point on the whale in its own (unscaled model) coordinates → world, ignoring the swim wave
@@ -341,11 +397,14 @@ export class Whale {
   // ------------------------------------------------------------------ frame
   /**
    * @param {number} dt
-   * @param {{ focus: THREE.Vector3, boat?: THREE.Vector3, allowed: boolean, light: number, night: number }} env
-   *   focus: the centre of the view; boat: where the boat is (no breaching on top of it);
-   *   allowed: false while something covers the sea (no new visits)
+   * @param {{ focus: THREE.Vector3, boat?: THREE.Vector3, boatSpeed?: number, allowed: boolean, light: number,
+   *   night: number, rain?: number, calm?: boolean, windX?: number, windZ?: number }} env
+   *   focus: the centre of the view; boat: where the boat is (no breaching on top of it, swims alongside it);
+   *   allowed: false while something covers the sea (no new visits); calm: quiet weather (night song)
    */
-  update(dt, { focus, boat, allowed = true, light = 1, night = 0 } = {}) {
+  update(dt, env = {}) {
+    const { focus, boat, boatSpeed = 0, allowed = true, light = 1, night = 0, calm = false } = env;
+    this._env = env;
     if (focus) this._focus = focus;
     if (boat) this.boatAt = boat;
     const U = this.uni, o = this.ocean.uniforms, m = o.uMix.value;
@@ -355,12 +414,18 @@ export class Whale {
     U.uT.value += dt;
     this.foam.mat.color.setRGB(1 - night * 0.35, 1 - night * 0.28, 1 - night * 0.12);
     this.foam.update(dt, this.ocean.base);
+    this.glow.update(dt, this.ocean.base);
+    this._updateRainbow(dt);
     if (!this.ready) return;
     if (this._pending) { const p = this._pending; this._pending = null; this.visit(p); }
 
     if (!this.active) {
       this.cameraWant = 0;
-      if (allowed && (this.wait -= dt) <= 0) this.visit();
+      if (!allowed) return;
+      this.wait -= dt;
+      // calm nights: its song drifts in from far away before it shows up
+      if (!this._sung && this.wait < 14 && night > 0.55 && calm) { this._sung = true; if (Math.random() < 0.75) this.on?.('song'); }
+      if (this.wait <= 0) this.visit();
       return;
     }
 
@@ -368,7 +433,7 @@ export class Whale {
     this._wander += dt;
     const turn = Math.sin(this._wander * 0.21) * 0.035 * dt;
     if (!this.event) { this.heading += turn; this.dir.set(Math.cos(this.heading), 0, -Math.sin(this.heading)); }
-    this.pos.addScaledVector(this.dir, this.speed * dt);
+    if (!this.event?.startsWith('bubble')) this.pos.addScaledVector(this.dir, this.speed * dt);
     this.travelled += this.speed * dt;
     U.uPhase.value += dt * (1.3 + this.speed * 0.25);
     this.flex = Math.max(0, this.flex - dt * 0.6);
@@ -377,14 +442,34 @@ export class Whale {
     // events
     const f = this._focus || this.pos, ahead = this.pos.clone().sub(f).dot(this.dir);   // < 0 still coming, > 0 passed
     const boatClear = d => !this.boatAt || this.boatAt.distanceTo(this._point(d, 0, 0).setY(0)) > 11;
-    if (!this.event) {
+    // the boat close by: it slows, rolls to look up at it with one eye, swims alongside a while
+    const C0 = this._centre(), toBoat = this.boatAt ? this.boatAt.clone().sub(C0).setY(0) : null;
+    if (!this.event && !this._curiousDone && toBoat && ahead > -14 && toBoat.length() < 12.5 && this.depth < 3.6) {
+      this._curiousDone = true; this.curious = 7; this.on?.('call', 0.45);
+      this._lookSide = toBoat.dot(new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading))) > 0 ? 1 : -1;
+    }
+    if (this.curious > 0 && !this.event) {
+      this.curious -= dt;
+      const k = Math.min(1, dt * 1.2), along = Math.max(0, boatSpeed);
+      this.speed += ((this.curious > 0.8 ? Math.max(0.7, Math.min(SPEED, along)) : SPEED) - this.speed) * k;
+      this.roll += ((this.curious > 0.8 ? -0.5 * this._lookSide : 0) - this.roll) * k;
+      this.flex = Math.max(this.flex, 0.35);
+    } else if (!this.event) this.speed += (SPEED - this.speed) * Math.min(1, dt);
+    if (!this.event && this.curious <= 0) {
       if (this.plan === 'breach' && ahead > -9 && boatClear(4)) this._start('breach');
+      else if (this.plan === 'bubble' && ahead > -12) this._startBubble();
       else if (this.plan === 'dive' && ahead > this.diveAfter) this._start('dive');
     }
     if (this.event) this._runEvent(dt);
-    else { this.depth += (DEPTH + Math.sin(this._wander * 0.5) * 0.25 - this.depth) * Math.min(1, dt); this.pitch *= 1 - Math.min(1, dt); }
+    else {
+      // arriving: a shadow down in the deep that rises as it nears
+      const want = DEPTH + (DEEP - DEPTH) * (1 - THREE.MathUtils.smoothstep(ahead, -30, -17)) + Math.sin(this._wander * 0.5) * 0.25;
+      this.depth += (want - this.depth) * Math.min(1, dt * 0.8); this.pitch *= 1 - Math.min(1, dt);
+      // now and then it blows
+      if (this.depth < 3.4 && (this._blowAt -= dt) <= 0) { this._blowAt = 9 + Math.random() * 6; this.blow(1); }
+    }
     if (this.rollKick) { this.roll += this.rollKick * dt * 3; this.rollKick *= 1 - Math.min(1, dt * 2.5); if (Math.abs(this.rollKick) < 0.01) this.rollKick = 0; }
-    if (this.event !== 'breach') this.roll *= 1 - Math.min(1, dt * 0.8);
+    if (this.event !== 'breach' && this.curious <= 0) this.roll *= 1 - Math.min(1, dt * 0.8);
 
     // place it
     this.group.position.set(this.pos.x, this.ocean.base - this.depth, this.pos.z);
@@ -401,7 +486,7 @@ export class Whale {
     // the camera rises to take it in whole while it is close
     const c = this._centre();
     this.cameraWant = this.event === 'dive' && this.eventT > 4 ? 0 : 1 - THREE.MathUtils.smoothstep(Math.hypot(c.x - f.x, c.z - f.z), 18, 34);
-    if (ahead > REACH || (this.event === 'done')) this._end();
+    if ((ahead > REACH && !this.event) || this.event === 'done') this._end();
   }
 
   _wake(dt) {
@@ -419,8 +504,58 @@ export class Whale {
 
   _start(kind) { this.event = kind; this.eventT = 0; this._fx = {}; }
 
+  // bubble-net feeding: circle below blowing a ring of bubbles, then lunge up through the middle
+  _startBubble() {
+    const R = 5.2, right = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
+    // put the ring on the side away from the boat (and well clear of it)
+    let side = 1;
+    if (this.boatAt) side = this.boatAt.clone().sub(this.pos).dot(right) > 0 ? -1 : 1;
+    const C = this.pos.clone().addScaledVector(this.dir, 3).addScaledVector(right, side * R); C.y = 0;
+    if (this.boatAt && this.boatAt.distanceTo(C) < 11) C.addScaledVector(right, side * (11 - this.boatAt.distanceTo(C)));
+    const a0 = Math.atan2(this.pos.z - C.z, this.pos.x - C.x);
+    const tan = new THREE.Vector3(-Math.sin(a0), 0, Math.cos(a0));
+    this._ring = { C, R, a: a0, spin: tan.dot(this.dir) >= 0 ? 1 : -1, dir: this.dir.clone(), heading: this.heading };
+    this._start('bubble');
+  }
+
   _runEvent(dt) {
     const t = (this.eventT += dt), fx = this._fx, base = this.ocean.base;
+    if (this.event === 'bubble') {
+      const G = this._ring, CIRCLE = 7.5;
+      if (t < CIRCLE) {
+        // round and round below, a ring of bubbles welling up behind it
+        G.a += G.spin * dt * (Math.PI * 2 / CIRCLE);
+        this.pos.set(G.C.x + Math.cos(G.a) * G.R, 0, G.C.z + Math.sin(G.a) * G.R);
+        this.heading = Math.atan2(-Math.cos(G.a) * G.spin, -Math.sin(G.a) * G.spin);
+        this.dir.set(Math.cos(this.heading), 0, -Math.sin(this.heading));
+        this.depth += (5.6 - this.depth) * Math.min(1, dt * 1.5); this.pitch *= 1 - Math.min(1, dt * 2); this.roll += (0.3 * G.spin - this.roll) * Math.min(1, dt);
+        this.speed = (Math.PI * 2 * G.R) / CIRCLE;
+        if ((fx.bub = (fx.bub || 0) - dt) <= 0) {
+          fx.bub = 0.03;
+          for (let i = 0; i < 2; i++) {
+            const a = G.a - G.spin * (0.35 + Math.random() * 0.25), r = G.R + (Math.random() - 0.5) * 0.9;
+            this.foam.add(G.C.x + Math.cos(a) * r, base, G.C.z + Math.sin(a) * r, 0.18 + Math.random() * 0.22, CIRCLE + 4.8 - t + Math.random());   // still there when it bursts through
+          }
+          if (Math.random() < 0.25) { const a = G.a - G.spin * 0.5; this.ocean.addRipple(G.C.x + Math.cos(a) * G.R, G.C.z + Math.sin(a) * G.R, 0.35); }
+        }
+        this.uni.uFade.value = Math.max(this.uni.uFade.value, 0.8);
+      } else {
+        // dive under the middle, then burst up through it, throat full, and sink back
+        const u = t - CIRCLE, T = [0, 1.4, 2.4, 3.4, 4.6, 6.2];
+        if (!fx.centre) { fx.centre = 1; this.pos.copy(G.C); this.heading = G.heading; this.dir.copy(G.dir); }
+        this.pitch = key(u, T, [0, 1.45, 1.45, 1.3, 1.1, 0.4]);
+        this.depth = key(u, T, [5.6, 15, 6.8, 7.4, 13, 15]);
+        this.roll = key(u, T, [0.3 * G.spin, 0, 0.15, 0.25, 0.2, 0]);
+        this.uni.uGulp.value = key(u, T, [0, 0, 0.4, 1, 1, 0]);
+        if (u > 1.9 && !fx.out) { fx.out = 1; this._splash(G.C, 1.1, 'out'); this.on?.('crash', { x: G.C.x, z: G.C.z, size: 1.1 }); }
+        if (u > 1.6 && u < 4.4) this._waterline(3, 1);
+        if (u > 6.2) {                                           // carry on, rising from the deep
+          this.event = null; this.pitch = 0; this.roll = 0; this.depth = 12; this.uni.uGulp.value = 0;
+          this.plan = Math.random() < 0.4 ? 'dive' : 'pass'; this.diveAfter = this.pos.clone().sub(this._focus || this.pos).dot(this.dir) + 16;
+        }
+      }
+      return;
+    }
     if (this.event === 'breach') {
       // up out of the water nose first, twist, crash down on its side
       const T = [0, 0.9, 1.9, 2.9, 3.7, 5.0];
@@ -430,8 +565,8 @@ export class Whale {
       this.speed = SPEED * (t < 3.7 ? 1.5 : 1);
       if (t > 0.45 && !fx.out) { fx.out = 1; this._splash(this._point(5, 0, 0), 1.25, 'out'); }
       if (t < 4.2) this._waterline(3, 1.2);
-      if (t > 3.05 && !fx.in) { fx.in = 1; this._splash(this._point(0, 0, 0), 1.6, 'in'); }
-      if (t > 5.0) { this.event = null; this.plan = Math.random() < 0.5 ? 'dive' : 'pass'; this.diveAfter = 22; this.speed = SPEED; }
+      if (t > 3.05 && !fx.in) { fx.in = 1; const c = this._point(0, 0, 0); this._splash(c, 1.6, 'in'); this.on?.('crash', { x: c.x, z: c.z, size: 1.6 }); }
+      if (t > 5.0) { this.event = null; this.plan = Math.random() < 0.5 ? 'dive' : 'pass'; this.diveAfter = this.pos.clone().sub(this._focus || this.pos).dot(this.dir) + 14; this.speed = SPEED; }
     } else if (this.event === 'dive') {
       // arch down, the tail rises out of the water dripping, then slides under
       const T = [0, 1.6, 3.2, 4.8, 6.5, 8];
@@ -442,7 +577,7 @@ export class Whale {
       if (t > 0.8 && t < 5.5) this._waterline(2, 0.7);
       const tail = this._flukePoint(-7.4, 0);
       if (tail.y > base - 0.2) {
-        if (!fx.ring) { fx.ring = 1; this.ocean.addRipple(tail.x, tail.z, 1); this.onSound?.('splash', 0.5); }
+        if (!fx.ring) { fx.ring = 1; this.ocean.addRipple(tail.x, tail.z, 1); this.on?.('splash', 0.5); }
         // water pours off the flukes' trailing edge
         if ((fx.drip = (fx.drip || 0) - dt) <= 0) {
           fx.drip = 0.03;
@@ -458,7 +593,7 @@ export class Whale {
   /** White water where it bursts out or crashes back: a crown of spray, a pool of foam, rings. */
   _splash(at, size, kind) {
     const base = this.ocean.base;
-    this.onSound?.('splash', size);
+    this.on?.('splash', size);
     for (let i = 0; i < 4; i++) this.ocean.addRipple(at.x + (Math.random() - 0.5) * 3, at.z + (Math.random() - 0.5) * 3, 1);
     const n = Math.round(70 * size);
     for (let i = 0; i < n; i++) {                       // the crown: spray thrown up and out
