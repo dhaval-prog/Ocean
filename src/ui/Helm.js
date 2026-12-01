@@ -5,8 +5,8 @@
 //   it; let go and it springs back to the middle with a little wobble. A spoke passing the
 //   top gives a soft tick (sound + a light buzz where the phone allows). A quick tap on the
 //   wheel calls onTap (the app switches to the chase camera).
-//   The throttle is a single lever: push it forward to go ahead (further = faster), pull it
-//   back to go astern; it clicks into neutral in the middle.
+//   The throttle is a lever in a slot, just above the chat button: push it up to go ahead
+//   (further = faster), pull it down to go astern; it clicks into neutral in the middle.
 //
 //   const helm = new Helm(root, { onTap, onTick, onUse });
 //   helm.update(dt)          // every frame: spring / spin
@@ -16,7 +16,7 @@
 //   helm.setHidden(bool), helm.setChase(bool)
 
 const MAX = 150;                  // degrees the wheel turns each way
-const LEVER = 38;                 // degrees the throttle lever tilts each way
+const TRAVEL = 44;                // how far the throttle handle slides up / down (svg units)
 
 function wheelSVG() {
   const R = 100, rimIn = 80, spokes = 8, parts = [];
@@ -48,23 +48,26 @@ function wheelSVG() {
   </svg>`;
 }
 
-// a single throttle lever seen from the side: a chrome housing, a white arm on a pivot, a
-// round knob; it tilts forward (ahead) and back (astern)
+// the throttle seen from above: a white housing with a slot, ahead (+) at the top, astern (−) at
+// the bottom, neutral marked in the middle, and a grip that slides up and down the slot
 function leverSVG() {
-  return `<svg class="helm-lever-svg" viewBox="-60 -110 120 130" aria-hidden="true">
+  const ticks = [-1, -0.5, 0, 0.5, 1].map(t => `<line x1="${t === 0 ? -19 : -15}" x2="${t === 0 ? -11 : -11}" y1="${-t * TRAVEL}" y2="${-t * TRAVEL}" class="l-tick${t === 0 ? ' mid' : ''}"/>`).join('');
+  return `<svg class="helm-lever-svg" viewBox="-26 -74 52 148" aria-hidden="true">
     <defs>
-      <linearGradient id="hl-box" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f7fa"/><stop offset="1" stop-color="#b9c2cc"/></linearGradient>
-      <radialGradient id="hl-knob" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.6" stop-color="#e9edf2"/><stop offset="1" stop-color="#aeb8c4"/></radialGradient>
+      <linearGradient id="hl-box" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9dfe6"/><stop offset="0.4" stop-color="#ffffff"/><stop offset="1" stop-color="#c3cbd5"/></linearGradient>
+      <linearGradient id="hl-slot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b3442"/><stop offset="1" stop-color="#4b5666"/></linearGradient>
+      <linearGradient id="hl-grip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#eef1f5"/><stop offset="1" stop-color="#b9c2cd"/></linearGradient>
     </defs>
-    <path d="M-44 -8 A46 46 0 0 1 44 -8" class="l-arc"/>
-    <text x="-44" y="-20" class="l-mark">−</text><text x="38" y="-20" class="l-mark">+</text>
+    <rect x="-23" y="-71" width="46" height="142" rx="16" class="l-box"/>
+    <rect x="-4" y="${-TRAVEL - 6}" width="8" height="${TRAVEL * 2 + 12}" rx="4" class="l-slot"/>
+    ${ticks}
+    <text x="13" y="${-TRAVEL + 4}" class="l-mark">+</text><text x="13" y="${TRAVEL + 4}" class="l-mark">−</text>
     <g class="l-arm">
-      <rect x="-5" y="-86" width="10" height="84" rx="5" class="l-shaft"/>
-      <circle cy="-92" r="15" class="l-knob"/>
-      <ellipse cx="-4" cy="-97" rx="5" ry="3.5" class="l-knob-hi"/>
+      <rect x="-3" y="-8" width="6" height="16" rx="3" class="l-stem"/>
+      <rect x="-20" y="-9" width="40" height="18" rx="9" class="l-grip"/>
+      <line x1="-13" x2="13" y1="-4.5" y2="-4.5" class="l-grip-hi"/>
+      <line x1="-12" x2="12" y1="1" y2="1" class="l-grip-line"/><line x1="-12" x2="12" y1="4.5" y2="4.5" class="l-grip-line"/>
     </g>
-    <path d="M-34 -2 Q0 -18 34 -2 L38 16 H-38 Z" class="l-box"/>
-    <circle r="5" cy="-2" class="l-pivot"/>
   </svg>`;
 }
 
@@ -77,11 +80,19 @@ export class Helm {
     el.innerHTML = `
       <div class="helm-glow" aria-hidden="true"></div>
       <div class="helm-wheel-wrap" role="slider" aria-label="Ship's wheel: drag to steer, tap for the helm view" aria-valuemin="-${MAX}" aria-valuemax="${MAX}" aria-valuenow="0" tabindex="0">${wheelSVG()}</div>
-      <div class="helm-lever" role="slider" tabindex="0" aria-label="Throttle: push forward to go ahead, pull back to go astern" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">${leverSVG()}</div>`;
+`;
     root.appendChild(el);
     this.wrap = el.querySelector('.helm-wheel-wrap');
     this.rot = el.querySelector('.w-rot');
-    this.lever = el.querySelector('.helm-lever'); this.arm = el.querySelector('.l-arm');
+    // the throttle sits by itself just above the chat button (bottom right)
+    const lv = this.lever = document.createElement('div');
+    lv.className = 'helm-lever'; lv.tabIndex = 0;
+    lv.setAttribute('role', 'slider'); lv.setAttribute('aria-orientation', 'vertical');
+    lv.setAttribute('aria-label', 'Throttle: push up to go ahead, pull down to go astern');
+    lv.setAttribute('aria-valuemin', '-100'); lv.setAttribute('aria-valuemax', '100'); lv.setAttribute('aria-valuenow', '0');
+    lv.innerHTML = leverSVG();
+    root.appendChild(lv);
+    this.arm = lv.querySelector('.l-arm');
     this.thr = 0;
     this._bindWheel(); this._bindLever();
     this._render();
@@ -97,10 +108,10 @@ export class Helm {
     const was = this.thr; this.thr = v;
     if (!quiet && (was === 0) !== (v === 0)) this.onTick?.('lever');   // a clunk going in / out of neutral
     if (!quiet && v !== was) this.onUse?.();
-    this.arm.setAttribute('transform', `rotate(${(v * LEVER).toFixed(1)} 0 -2)`);
+    this.arm.setAttribute('transform', `translate(0 ${(-v * TRAVEL).toFixed(1)})`);
     this.lever.setAttribute('aria-valuenow', String(Math.round(v * 100)));
   }
-  setHidden(h) { if (h !== this._hidden) { this._hidden = h; this.el.classList.toggle('hidden', h); } }
+  setHidden(h) { if (h !== this._hidden) { this._hidden = h; this.el.classList.toggle('hidden', h); this.lever.classList.toggle('hidden', h); } }
   setChase(on) { this.el.classList.toggle('chase', on); }
 
   _wheelCentre() {
@@ -153,14 +164,14 @@ export class Helm {
     });
     lv.addEventListener('pointermove', e => {
       if (!drag) return;
-      const d = (drag.y - e.clientY) + (e.clientX - drag.x) * 0.6;
-      this.setThrottle(drag.v + d / 70);
+      const px = lv.getBoundingClientRect().height * TRAVEL / 148;   // screen pixels per full throttle
+      this.setThrottle(drag.v + (drag.y - e.clientY) / px);
     });
     const end = () => { drag = null; lv.classList.remove('held'); };
     lv.addEventListener('pointerup', end); lv.addEventListener('pointercancel', end);
     lv.addEventListener('keydown', e => {
-      if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); this.setThrottle(this.thr + 0.25); }
-      else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); this.setThrottle(this.thr - 0.25); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); this.setThrottle(this.thr + 0.25); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); this.setThrottle(this.thr - 0.25); }
     });
   }
 
