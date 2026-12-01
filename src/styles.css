@@ -2949,25 +2949,21 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
   background: radial-gradient(closest-side, rgba(255, 186, 90, 0.38), rgba(255, 160, 60, 0) 75%); opacity: 0; transition: opacity 1.5s; }
 :root[data-dark="1"] .helm-glow { opacity: 1; }
 :root[data-dark="1"] .helm-wheel { filter: drop-shadow(0 0 14px rgba(255, 170, 70, 0.4)) brightness(0.9) sepia(0.25); }
-/* throttle: a lever in a slot, just above the chat button; push up = ahead, pull down = astern */
-.helm-lever { position: absolute; z-index: 9; right: calc(12px + 43px - 25px + var(--safe-r, 0px)); bottom: calc(14px + 86px + 12px + env(safe-area-inset-bottom, 0px));
-  width: 50px; height: 142px; pointer-events: auto; touch-action: none; cursor: ns-resize; outline: none; -webkit-tap-highlight-color: transparent;
+/* throttle: a slim rail just above the chat button; push the grip up = ahead, pull down = astern */
+.helm-lever { position: absolute; z-index: 9; right: calc(12px + 43px - 15px + var(--safe-r, 0px)); bottom: calc(14px + 86px + 14px + env(safe-area-inset-bottom, 0px));
+  width: 30px; height: 140px; pointer-events: auto; touch-action: none; cursor: ns-resize; outline: none; -webkit-tap-highlight-color: transparent;
   transition: opacity 0.35s ease, transform 0.45s cubic-bezier(.3,1.4,.5,1); }
 .helm-lever.hidden { opacity: 0; transform: translateY(40px); pointer-events: none; }
-.helm-lever:focus-visible { box-shadow: 0 0 0 3px rgba(255,255,255,0.7); border-radius: 16px; }
-.helm-lever-svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 6px 10px rgba(10, 20, 40, 0.35)); }
-.helm-lever .l-box { fill: url(#hl-box); stroke: #5b6676; stroke-width: 1.3; }
-.helm-lever .l-slot { fill: url(#hl-slot); }
-.helm-lever .l-tick { stroke: #8a95a3; stroke-width: 1.6; stroke-linecap: round; }
-.helm-lever .l-tick.mid { stroke: #2b3442; stroke-width: 2.2; }
-.helm-lever .l-mark { font: 800 11px/1 'Figtree', system-ui, sans-serif; fill: #5b6676; }
+.helm-lever:focus-visible { box-shadow: 0 0 0 3px rgba(255,255,255,0.7); border-radius: 14px; }
+.helm-lever-svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 7px rgba(10, 20, 40, 0.32)); }
+.helm-lever .l-box { fill: url(#hl-box); stroke: #6b7686; stroke-width: 1; }
+.helm-lever .l-slot { fill: #3a4452; }
+.helm-lever .l-tick.mid { stroke: #3a4452; stroke-width: 1.6; stroke-linecap: round; }
 .helm-lever .l-arm { transition: transform 0.1s ease-out; }
 .helm-lever.held .l-arm { transition: none; }
-.helm-lever .l-stem { fill: #8f9aa8; }
-.helm-lever .l-grip { fill: url(#hl-grip); stroke: #48525f; stroke-width: 1.3; }
-.helm-lever .l-grip-hi { stroke: rgba(255, 255, 255, 0.95); stroke-width: 1.8; stroke-linecap: round; }
-.helm-lever .l-grip-line { stroke: rgba(90, 102, 118, 0.45); stroke-width: 1; }
-:root[data-dark="1"] .helm-lever-svg { filter: drop-shadow(0 0 10px rgba(255, 170, 70, 0.35)) brightness(0.9) sepia(0.2); }
+.helm-lever .l-grip { fill: url(#hl-knob); stroke: #5b6676; stroke-width: 1.1; }
+.helm-lever .l-grip-hi { fill: rgba(255, 255, 255, 0.95); }
+:root[data-dark="1"] .helm-lever-svg { filter: drop-shadow(0 0 8px rgba(255, 170, 70, 0.35)) brightness(0.9) sepia(0.2); }
 /* the chase view: speed blur at the edges */
 .speed-blur { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
   backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);

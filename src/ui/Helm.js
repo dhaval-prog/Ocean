@@ -16,7 +16,7 @@
 //   helm.setHidden(bool), helm.setChase(bool)
 
 const MAX = 150;                  // degrees the wheel turns each way
-const TRAVEL = 44;                // how far the throttle handle slides up / down (svg units)
+const TRAVEL = 48;                // how far the throttle grip slides up / down (svg units)
 
 function wheelSVG() {
   const R = 100, rimIn = 80, spokes = 8, parts = [];
@@ -48,25 +48,20 @@ function wheelSVG() {
   </svg>`;
 }
 
-// the throttle seen from above: a white housing with a slot, ahead (+) at the top, astern (−) at
-// the bottom, neutral marked in the middle, and a grip that slides up and down the slot
+// the throttle: a slim white rail with a thin slot, a small mark at neutral, and a round grip
+// that slides up (ahead) and down (astern)
 function leverSVG() {
-  const ticks = [-1, -0.5, 0, 0.5, 1].map(t => `<line x1="${t === 0 ? -19 : -15}" x2="${t === 0 ? -11 : -11}" y1="${-t * TRAVEL}" y2="${-t * TRAVEL}" class="l-tick${t === 0 ? ' mid' : ''}"/>`).join('');
-  return `<svg class="helm-lever-svg" viewBox="-26 -74 52 148" aria-hidden="true">
+  return `<svg class="helm-lever-svg" viewBox="-14 -66 28 132" aria-hidden="true">
     <defs>
-      <linearGradient id="hl-box" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9dfe6"/><stop offset="0.4" stop-color="#ffffff"/><stop offset="1" stop-color="#c3cbd5"/></linearGradient>
-      <linearGradient id="hl-slot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b3442"/><stop offset="1" stop-color="#4b5666"/></linearGradient>
-      <linearGradient id="hl-grip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#eef1f5"/><stop offset="1" stop-color="#b9c2cd"/></linearGradient>
+      <linearGradient id="hl-box" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#dde3ea"/><stop offset="0.45" stop-color="#ffffff"/><stop offset="1" stop-color="#c8d0d9"/></linearGradient>
+      <radialGradient id="hl-knob" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.65" stop-color="#eef1f5"/><stop offset="1" stop-color="#b7c0cb"/></radialGradient>
     </defs>
-    <rect x="-23" y="-71" width="46" height="142" rx="16" class="l-box"/>
-    <rect x="-4" y="${-TRAVEL - 6}" width="8" height="${TRAVEL * 2 + 12}" rx="4" class="l-slot"/>
-    ${ticks}
-    <text x="13" y="${-TRAVEL + 4}" class="l-mark">+</text><text x="13" y="${TRAVEL + 4}" class="l-mark">−</text>
+    <rect x="-7" y="-64" width="14" height="128" rx="7" class="l-box"/>
+    <rect x="-1.5" y="${-TRAVEL - 2}" width="3" height="${TRAVEL * 2 + 4}" rx="1.5" class="l-slot"/>
+    <line x1="-5" x2="5" y1="0" y2="0" class="l-tick mid"/>
     <g class="l-arm">
-      <rect x="-3" y="-8" width="6" height="16" rx="3" class="l-stem"/>
-      <rect x="-20" y="-9" width="40" height="18" rx="9" class="l-grip"/>
-      <line x1="-13" x2="13" y1="-4.5" y2="-4.5" class="l-grip-hi"/>
-      <line x1="-12" x2="12" y1="1" y2="1" class="l-grip-line"/><line x1="-12" x2="12" y1="4.5" y2="4.5" class="l-grip-line"/>
+      <circle r="10" class="l-grip"/>
+      <ellipse cx="-3" cy="-3.5" rx="3.6" ry="2.4" class="l-grip-hi"/>
     </g>
   </svg>`;
 }
@@ -164,7 +159,7 @@ export class Helm {
     });
     lv.addEventListener('pointermove', e => {
       if (!drag) return;
-      const px = lv.getBoundingClientRect().height * TRAVEL / 148;   // screen pixels per full throttle
+      const px = lv.getBoundingClientRect().height * TRAVEL / 132;   // screen pixels per full throttle
       this.setThrottle(drag.v + (drag.y - e.clientY) / px);
     });
     const end = () => { drag = null; lv.classList.remove('held'); };
