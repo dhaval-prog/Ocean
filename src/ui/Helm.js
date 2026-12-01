@@ -56,7 +56,6 @@ function leverSVG() {
       <linearGradient id="hl-box" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#dde3ea"/><stop offset="0.45" stop-color="#ffffff"/><stop offset="1" stop-color="#c8d0d9"/></linearGradient>
       <radialGradient id="hl-knob" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.65" stop-color="#eef1f5"/><stop offset="1" stop-color="#b7c0cb"/></radialGradient>
     </defs>
-    <rect x="-7" y="-64" width="14" height="128" rx="7" class="l-box"/>
     <rect x="-1.5" y="${-TRAVEL - 2}" width="3" height="${TRAVEL * 2 + 4}" rx="1.5" class="l-slot"/>
     <line x1="-5" x2="5" y1="0" y2="0" class="l-tick mid"/>
     <g class="l-arm">

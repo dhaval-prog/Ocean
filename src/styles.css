@@ -2956,12 +2956,11 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .helm-lever.hidden { opacity: 0; transform: translateY(40px); pointer-events: none; }
 .helm-lever:focus-visible { box-shadow: 0 0 0 3px rgba(255,255,255,0.7); border-radius: 14px; }
 .helm-lever-svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 7px rgba(10, 20, 40, 0.32)); }
-.helm-lever .l-box { fill: url(#hl-box); stroke: #6b7686; stroke-width: 1; }
-.helm-lever .l-slot { fill: #3a4452; }
-.helm-lever .l-tick.mid { stroke: #3a4452; stroke-width: 1.6; stroke-linecap: round; }
+.helm-lever .l-slot { fill: rgba(255, 255, 255, 0.85); }
+.helm-lever .l-tick.mid { stroke: rgba(255, 255, 255, 0.95); stroke-width: 2; stroke-linecap: round; }
 .helm-lever .l-arm { transition: transform 0.1s ease-out; }
 .helm-lever.held .l-arm { transition: none; }
-.helm-lever .l-grip { fill: url(#hl-knob); stroke: #5b6676; stroke-width: 1.1; }
+.helm-lever .l-grip { fill: url(#hl-knob); }
 .helm-lever .l-grip-hi { fill: rgba(255, 255, 255, 0.95); }
 :root[data-dark="1"] .helm-lever-svg { filter: drop-shadow(0 0 8px rgba(255, 170, 70, 0.35)) brightness(0.9) sepia(0.2); }
 /* the chase view: speed blur at the edges */
