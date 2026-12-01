@@ -10,13 +10,15 @@ const ICONS = {
   mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   bell: '<svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   inbox: '<svg viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 13h4.5l1.5 2h4l1.5-2H20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>',
+  find: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="10.5" cy="9" r="1.9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7.4 13.6a3.6 3.6 0 0 1 6.2 0M15 15l4.6 4.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   person: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20a7 7 0 0 1 14 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
 };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class Letter {
-  constructor({ root, seq, hint }) {
+  constructor({ root, seq, hint, onFind }) {
     this.seq = seq;
+    this.onFind = onFind;
     this.hint = hint;
     this.recipients = [ME, ...FRIENDS];
     this.index = 0;                       // 0 = writing to yourself
@@ -33,10 +35,12 @@ export class Letter {
         <button type="button" data-act="mic" class="primary" aria-label="Record a voice note">${ICONS.mic}</button>
         <button type="button" data-act="bell" aria-label="Remind me">${ICONS.bell}</button>
         <button type="button" data-act="inbox" aria-label="Letters in your inbox">${ICONS.inbox}<span class="badge">${INBOX}</span></button>
+        <button type="button" data-act="find" class="find" aria-label="Find people">${ICONS.find}</button>
       </div>`;
     root.appendChild(this.el);
     this.text = this.el.querySelector('.letter-text');
     this.text.addEventListener('input', () => this._syncHint());
+    this.el.querySelector('[data-act="find"]').addEventListener('click', e => { e.stopPropagation(); this.text.blur(); this.onFind?.(); });
 
     // a tap on the paper writes; a drag on it picks the paper up to flick it
     let press = null;
@@ -64,7 +68,7 @@ export class Letter {
     this.row.className = 'people';
     this.row.hidden = true;
     const badge = n => (n ? `<span class="badge">${n}</span>` : '');
-    const avatar = (p, i) => `
+    const avatar = this._avatar = (p, i) => `
       <button type="button" class="person" data-i="${i}" aria-label="Write to ${esc(p.id === 'me' ? 'yourself' : p.name)}">
         <span class="face" style="--c:${p.color};--r:${p.ring || 'rgba(0,0,0,0.12)'}">${esc(p.initials)}${badge(p.badge)}</span>
         <span class="name">${esc(p.name)}</span><span class="city">${esc(p.city)}</span>
@@ -78,7 +82,7 @@ export class Letter {
     root.appendChild(this.row);
     this.track = this.row.querySelector('.people-track');
     this.people = [...this.row.querySelectorAll('.person[data-i]')];
-    this.people.forEach(b => b.addEventListener('click', e => { e.stopPropagation(); if (performance.now() - this._swipedAt > 350) this.select(+b.dataset.i); }));
+    this.people.forEach(b => this._bindPerson(b));
     this._swipedAt = 0;
 
     // swipe left / right anywhere outside the paper to change who it's for
@@ -100,6 +104,21 @@ export class Letter {
     });
     window.addEventListener('resize', () => this._layoutRow());
     this.select(0);
+  }
+
+  _bindPerson(b) { b.addEventListener('click', e => { e.stopPropagation(); if (performance.now() - this._swipedAt > 350) this.select(+b.dataset.i); }); }
+
+  /** Write to someone new (e.g. picked on the Find people page). Adds them to the row if needed. */
+  addRecipient(p) {
+    let i = this.recipients.findIndex(r => r.id === p.id);
+    if (i < 0) {
+      i = this.recipients.push(p) - 1;
+      this.track.insertAdjacentHTML('beforeend', this._avatar(p, i));
+      const b = this.track.lastElementChild;
+      this._bindPerson(b);
+      this.people.push(b);
+    }
+    this.select(i);
   }
 
   get recipient() { return this.recipients[this.index]; }

@@ -20,6 +20,7 @@ npm run build      # production build in dist/
 - **Tugboat**: a cel-shaded, outlined tugboat bobs on the sea; its windows glow at night. Model: `public/models/tugboat.glb`.
   - **Steer**: tap the water to sail there, or press on the boat and drag to steer it with your finger (it carries on to where you let go). Desktop: arrow keys / WASD to drive, Space for the horn.
   - **Tap the boat** and it sinks; a sheet of paper flies up out of the water and comes onto the screen. Drag and flick the paper back into the sea (or press Esc) and the boat bobs back up. The paper is a letter: tap it to write (handwriting font, placeholder "Write something for your loved one"), with camera / voice / reminder / inbox buttons along the bottom (placeholders for now). The plain "Drag and flick back into the sea" guide under it disappears once you write something, and your words fly away with the paper.
+  - **Find people**: the orange search button at the end of the letter's buttons opens a Golden Hour "Meet people, no filters" page: a 3D cloud of soap bubbles, each holding a person. Drag sideways to turn it, drag up / pinch / scroll to fly into it, and the frosted middle bubble cycles MEET / SAY HI / NEARBY. Tap a face (or **Say hi**) to dive into that bubble and meet them; **Say hi to …** brings you back to the letter addressed to them. Back button or Esc closes it. Faces are painted placeholders (demo people in `src/find/people.js`) until real, unedited profile photos exist.
   - **Who it's for**: while the paper is up, a row of people appears at the top: Notifications, Add Status, you in the middle, and the friends in the ocean to the right, dimmed. Swipe left / right anywhere outside the paper (or tap an avatar, or use ← / →) to choose who you are writing to. People are demo data in `src/social/people.js` until chat has a backend.
   - **Tap the water** to sail there. A bobbing buoy with a flapping flag and pulsing rings marks the destination and disappears when the boat arrives.
   - **Wake**: a soft V of foam spreads back from the bow, with churned water behind the stern and a white splash at the bow, all growing with speed (glowing at night).
@@ -55,6 +56,9 @@ src/
   boat/SinkSequence.js tap boat → sink → paper flies onto the screen → flick back → boat returns
   social/Letter.js   writing overlay on the paper + people row (choose who the letter is for)
   social/people.js   demo people (you + friends in the ocean)
+  find/FindPeople.js Find people page: 3D bubble cloud, fly in, dive into a bubble, person card
+  find/bubbleArt.js  soap-bubble + face artwork (sharp and out-of-focus versions)
+  find/people.js     demo people for the Find page
   ui/controls.js     settings panel
 public/models/       tugboat.glb / .mtl, plus the original stylized-ocean.glb / .mtl exports
 ```

@@ -11,6 +11,7 @@ import { Marker } from './boat/Marker.js';
 import { Smoke } from './boat/Smoke.js';
 import { SinkSequence } from './boat/SinkSequence.js';
 import { Letter } from './social/Letter.js';
+import { FindPeople } from './find/FindPeople.js';
 import { createControls } from './ui/controls.js';
 import './styles.css';
 
@@ -66,7 +67,9 @@ const seq = new SinkSequence({
   },
 });
 // the letter on the paper + who it's for (people row at the top)
-const letter = new Letter({ root: app, seq, hint: seqHint });
+const letter = new Letter({ root: app, seq, hint: seqHint, onFind: () => findPeople.open() });
+// Find people: opened from the find button on the letter; "Say hi" addresses the letter to that person
+const findPeople = new FindPeople({ onSayHi: p => letter.addRecipient(p) });
 boat.load().catch(err => console.warn('Boat failed to load', err));
 
 const post = new Post(renderer, scene, camera, { mobile: isTouch });
@@ -275,6 +278,7 @@ timer.connect(document); // pauses cleanly while the tab is hidden
 let elapsed = 0, glowTimer = 0, dropTimer = 1;
 renderer.setAnimationLoop(() => {
   timer.update();
+  if (findPeople.isOpen) return;                     // the Find page covers the screen: pause the ocean
   const dt = Math.min(0.1, timer.getDelta());
   elapsed += dt;
   if (state.auto) {
@@ -323,4 +327,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // Exposed for upcoming game / chat layers and for debugging in the console.
-window.oceanApp = { THREE, scene, camera, controls, renderer, ocean, boat, marker, smoke, seq, letter, particles, post, ambience, quality };
+window.oceanApp = { THREE, scene, camera, controls, renderer, ocean, boat, marker, smoke, seq, letter, findPeople, particles, post, ambience, quality };
