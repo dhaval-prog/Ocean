@@ -27,7 +27,7 @@ import { Hail } from './weather/Hail.js';
 import { Waterspout } from './weather/Waterspout.js';
 import { Clouds } from './weather/Clouds.js';
 import { FindPeople } from './find/FindPeople.js';
-import { Whale } from './whale/Whale.js';
+import { Whale, UNDER_LAYER } from './whale/Whale.js';
 import './styles.css';
 
 const app = document.getElementById('app');
@@ -266,7 +266,8 @@ function whaleCrash({ x, z, size }) {
   if (db < 26) boat.rock(x, z, THREE.MathUtils.clamp(1.25 - db / 22, 0.25, 1) * Math.min(1, size));
   const dv = Math.hypot(x - controls.center.x, z - controls.center.z);
   if (dv < 22) lensSpray(THREE.MathUtils.clamp(1.2 - dv / 22, 0.3, 1));
-  if (dv < 30) try { navigator.vibrate?.([30, 40, 90]); } catch {}   // Android; iPhones have no vibration API for web pages
+  if (dv < 30) try { navigator.vibrate?.([30, 40, 90]); } catch {}
+  if (dv < 26) camShake = Math.max(camShake, 0.32 * THREE.MathUtils.clamp(1.2 - dv / 22, 0.3, 1) * size);   // Android; iPhones have no vibration API for web pages
 }
 let lensEl = null;
 function lensSpray(k) {
@@ -281,6 +282,25 @@ function lensSpray(k) {
   }
 }
 const whaleBoat = new THREE.Vector3();
+// the part of the whale under the surface is drawn into this picture, which the water lays in under its foam and glints
+const whaleRT = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: renderer.capabilities.isWebGL2 ? 4 : 0 });
+ocean.uniforms.uWhaleTex.value = whaleRT.texture;
+const whaleClear = new THREE.Color();
+function renderWhaleUnder() {
+  const on = whale.active && whale.ready;
+  ocean.uniforms.uWhaleOn.value = on ? 1 : 0;
+  if (!on) return;
+  const main = post.composer.renderTarget1, q = hqGraphics ? 1 : 0.75, w = Math.max(2, Math.round(main.width * q)), h = Math.max(2, Math.round(main.height * q));
+  if (whaleRT.width !== w || whaleRT.height !== h) whaleRT.setSize(w, h);
+  ocean.uniforms.uWhaleRes.value.set(main.width, main.height);
+  const bg = scene.background, fog = scene.fog, mask = camera.layers.mask, ca = renderer.getClearAlpha();
+  renderer.getClearColor(whaleClear);
+  camera.layers.set(UNDER_LAYER); scene.background = null; scene.fog = null;
+  renderer.setRenderTarget(whaleRT); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.setClearColor(whaleClear, ca);
+  camera.layers.mask = mask; scene.background = bg; scene.fog = fog;
+}
+let camShake = 0;
 letter.audio = ambience;                                  // writing sounds, plops, mood music
 chats.audio = ambience;                                   // a plop as each chat bubble lands
 seq.reopenAfterPlane = true;                              // after a paper plane: straight back to a fresh letter
@@ -685,8 +705,8 @@ function whaleCamera(dt) {
     return;
   }
   if (!whaleCam.base) whaleCam.base = { p: controls.pitch, h: controls.height };
-  const B = whaleCam.base, tall = camera.aspect < 1 ? 38 : B.h;     // phones need to rise to fit it; wide screens just tilt
-  controls.pitch = B.p + (74 - B.p) * whaleCam.p;
+  const B = whaleCam.base, tall = camera.aspect < 1 ? 30 : B.h;     // phones rise a little to fit it; wide screens just tilt
+  controls.pitch = B.p + (70 - B.p) * whaleCam.p;
   if (!whaleCam.user) controls.height = B.h + (Math.max(B.h, tall) - B.h) * whaleCam.h;
 }
 
@@ -830,6 +850,10 @@ renderer.setAnimationLoop(() => {
   followBoat(dt);
   whaleCamera(dt);
   controls.update(dt);
+  if (camShake > 0.002) {                                   // a whale crashing down nearby shakes the view a little
+    camera.position.x += (Math.random() - 0.5) * camShake; camera.position.z += (Math.random() - 0.5) * camShake;
+    camShake *= 1 - Math.min(1, dt * 5);
+  }
   ocean.update(dt, elapsed);
   seq.update(dt, performance.now());
   // the avatars' water rings take the sea's colours for the time of day (blended like the sea)
@@ -888,6 +912,7 @@ renderer.setAnimationLoop(() => {
   post.update(L.night, ocean.storm);
   ambience.update(ocean.storm, L.night, W.rain, W.wind, weather.hail);
 
+  renderWhaleUnder();
   post.render(dt);
   quality.tick(dt);
 });

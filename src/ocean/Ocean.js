@@ -66,7 +66,9 @@ export class Ocean {
       uBeams: { value: Array.from({ length: 3 }, () => new THREE.Vector4(0, 0, 1, 0)) },   // sunbeams through the clouds: x, z, radius, strength
       uSpot: { value: new THREE.Vector4(0, 0, 1, 0) },                                        // boat searchlight on the water: x, z, radius, strength
       uBoatGlow: { value: 0 },
-      uCloudBlobs: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)) },                                                                // gold glow round the boat in a sunbeam
+      uCloudBlobs: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)) },
+      // a whale under the water: its picture (premultiplied), the size of the frame it lines up with, on/off
+      uWhaleTex: { value: null }, uWhaleRes: { value: new THREE.Vector2(1, 1) }, uWhaleOn: { value: 0 },                                                                // gold glow round the boat in a sunbeam
     };
 
     const mat = new THREE.MeshStandardMaterial({ name: 'water_surface', roughness: 0.85, metalness: 0, transparent: true, depthWrite: false });

@@ -13,6 +13,7 @@ uniform float uFlash; uniform float uRainbow; uniform float uThunder; uniform ve
 uniform vec3 uFlashCol; uniform vec3 uRainCol; uniform vec2 uRainbowPos; uniform float uRainbowS; uniform float uBowMoon;
 uniform vec4 uBeams[3]; uniform vec4 uSpot; uniform float uBoatGlow;
 uniform vec4 uCloudBlobs[8];   // the puffy clouds overhead: x, z, radius, shadow strength
+uniform sampler2D uWhaleTex; uniform vec2 uWhaleRes; uniform float uWhaleOn;
 // where rain falls heaviest: broad sheets sweeping downwind (same formula as Rain.js)
 float rainSheet(vec2 p, vec2 w, float t){ vec2 wp = vec2(-w.y, w.x);
   return clamp(0.5 + 0.5*sin(dot(p, wp)*0.11 - t*0.35)*sin(dot(p, w)*0.07 - t*0.5 + 1.3) + 0.25*sin(dot(p, w)*0.031 + dot(p, wp)*0.023 - t*0.21), 0.0, 1.0); }
@@ -95,6 +96,15 @@ export const GLSL_FRAGMENT = /* glsl */ `#include <color_fragment>
     c = mix(c, turq, rm);
     c = mix(c, sand, core*0.8);
     c = mix(c, pal[5], smoothstep(0.2, 0.0, abs(rd - 2.75))*uReef*0.55);
+
+    // a whale under the water: drawn into its own picture first and laid in here, beneath the
+    // foam, glints, ripples, cloud shadows and weather below; it wobbles with the waves and ripples
+    if (uWhaleOn > 0.5) {
+      vec2 wuv = gl_FragCoord.xy / uWhaleRes + rDisp * 0.35
+               + vec2(sin(p.y * 1.7 + t * 1.9), cos(p.x * 1.5 - t * 1.6)) * 0.0022;
+      vec4 W = texture2D(uWhaleTex, wuv);
+      c = c * (1.0 - W.a) + W.rgb;
+    }
 
     // --- foam -------------------------------------------------------------------
     // uFoam: 0 = almost none, 1 = lots. Storms always whip some up.
