@@ -2891,3 +2891,21 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .find-card-row { display: flex; gap: 10px; margin-top: 16px; }
 .find-card-row .find-btn { flex: 1; height: 46px; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .find-page, .find-rim { transition: none; } .find-card { animation: none; } }
+
+/* --- whale: spray landing on the screen when it crashes down close by --- */
+.lens-spray { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.lens-spray i {
+  position: absolute; border-radius: 50%; opacity: 0;
+  border-radius: 50% 50% 48% 52% / 46% 46% 54% 54%;
+  background: radial-gradient(circle at 36% 30%, rgba(255,255,255,0.95) 0 9%, rgba(255,255,255,0.3) 24%, rgba(210,235,255,0.16) 55%, rgba(20,60,90,0.12) 70%, rgba(255,255,255,0) 76%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22);
+  backdrop-filter: blur(1.5px); -webkit-backdrop-filter: blur(1.5px);
+  animation: lens-drop var(--d, 1.8s) ease-in forwards;
+}
+@keyframes lens-drop {
+  0% { transform: scale(0.2); opacity: 0; }
+  10% { transform: scale(1); opacity: 1; }
+  65% { opacity: 0.85; }
+  100% { transform: translateY(var(--fall, 40px)) scale(0.85); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .lens-spray { display: none; } }

@@ -57,6 +57,13 @@ export class Boat {
   setSearchlight(v) { this._searchWant = v; }
 
   /** A lightning strike landed close at (x, z): the boat jolts, rocks hard and its lights flicker. */
+  /** A big splash nearby (a whale crashing down): the boat heels away and rocks, without the lightning flicker. */
+  rock(x, z, strength = 1) {
+    const flicker = this._flicker;
+    this.jolt(x, z, strength);
+    this._flicker = flicker; this._strike = null;            // no flicker, and no steering away
+  }
+
   jolt(x, z, strength = 1) {
     this.agitation = Math.min(1, this.agitation + strength);
     this._kick = 0.28 * strength; this._kickT = 0;

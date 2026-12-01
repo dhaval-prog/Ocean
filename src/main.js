@@ -250,7 +250,36 @@ const post = new Post(renderer, scene, camera);
 post.setUninked(seq.paper);   // no ink outlines on the letter paper
 const ambience = new Ambience();
 // a giant humpback that now and then glides past under the boat (tap it and it calls back)
-const whale = new Whale(scene, ocean, { onSound: (kind, size) => kind === 'call' ? ambience.whaleCall() : ambience.splash(size) });
+const whale = new Whale(scene, ocean, {
+  camera,
+  on: (kind, info) => {
+    if (kind === 'call') ambience.whaleCall(info ?? 1);
+    else if (kind === 'splash') ambience.splash(info);
+    else if (kind === 'ping') ambience.sonar();             // a faint ping: one is coming
+    else if (kind === 'song') ambience.whaleSong();         // calm nights: its song from far away
+    else if (kind === 'crash') whaleCrash(info);            // it hit the water hard nearby
+  },
+});
+// a whale crashing down nearby rocks the boat, throws spray onto the screen and buzzes the phone
+function whaleCrash({ x, z, size }) {
+  const db = boat.ready ? Math.hypot(x - boat.position.x, z - boat.position.y) : 99;
+  if (db < 26) boat.rock(x, z, THREE.MathUtils.clamp(1.25 - db / 22, 0.25, 1) * Math.min(1, size));
+  const dv = Math.hypot(x - controls.center.x, z - controls.center.z);
+  if (dv < 22) lensSpray(THREE.MathUtils.clamp(1.2 - dv / 22, 0.3, 1));
+  if (dv < 30) try { navigator.vibrate?.([30, 40, 90]); } catch {}   // Android; iPhones have no vibration API for web pages
+}
+let lensEl = null;
+function lensSpray(k) {
+  if (!lensEl) { lensEl = document.createElement('div'); lensEl.className = 'lens-spray'; lensEl.setAttribute('aria-hidden', 'true'); app.appendChild(lensEl); }
+  const n = Math.round(10 + 16 * k);
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('i'), s = 7 + Math.random() * 20 * (0.6 + k);
+    d.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 90}%;width:${s}px;height:${s * (1.05 + Math.random() * 0.35)}px;` +
+      `--d:${(1.4 + Math.random() * 1.4).toFixed(2)}s;--fall:${(20 + Math.random() * 70).toFixed(0)}px;animation-delay:${(Math.random() * 0.25).toFixed(2)}s`;
+    d.addEventListener('animationend', () => d.remove());
+    lensEl.appendChild(d);
+  }
+}
 const whaleBoat = new THREE.Vector3();
 letter.audio = ambience;                                  // writing sounds, plops, mood music
 chats.audio = ambience;                                   // a plop as each chat bubble lands
@@ -819,7 +848,11 @@ renderer.setAnimationLoop(() => {
   letter.update(dt);
   boat.update(dt, elapsed);
   if (boat.ready) whaleBoat.set(boat.position.x, 0, boat.position.y);
-  whale.update(dt, { focus: controls.center, boat: whaleBoat, allowed: !seq.active, light: ocean.light, night: ocean.look?.night || 0 });
+  whale.update(dt, {
+    focus: controls.center, boat: whaleBoat, boatSpeed: boat.speed, allowed: !seq.active,
+    light: ocean.light, night: ocean.look?.night || 0, rain: W.rain, calm: W.wind < 0.45 && W.rain < 0.25,
+    windX: windVec[0] * 0.6, windZ: windVec[1] * 0.6,
+  });
   if (marker.show && !boat.target) marker.hide();   // arrived
   marker.update(dt, elapsed);
   smoke.setLight(ocean.light);
@@ -860,5 +893,5 @@ renderer.setAnimationLoop(() => {
 });
 
 // Exposed for upcoming game / chat layers and for debugging in the console.
-if (params.has('whale')) whale.visit({ event: ['breach', 'dive', 'pass'].includes(params.get('whale')) ? params.get('whale') : undefined });   // e.g. ?whale=breach
+if (params.has('whale')) whale.visit({ event: ['breach', 'bubble', 'dive', 'pass'].includes(params.get('whale')) ? params.get('whale') : undefined });   // e.g. ?whale=bubble
 window.oceanApp = { whale, whaleCam, pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, findPeople, particles, post, ambience, quality, get compose() { return compose; } };

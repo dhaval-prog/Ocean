@@ -238,28 +238,58 @@ export class Ambience {
     }
   }
 
-  /** A humpback's call: a slow, gliding moan with a wobble and an underwater echo. */
-  whaleCall() {
-    if (!this.ctx || this.muted) return;
-    const ctx = this.ctx, t = ctx.currentTime, dur = 2.8;
+  // one whale moan: rising then falling, with a wobble, through a lowpass and an underwater echo
+  _moan(t, f0, f1, f2, dur, vol, cutoff = 900, echo = 0.38) {
+    const ctx = this.ctx;
     const out = ctx.createGain(); out.gain.value = 0;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 2;
-    const echo = ctx.createDelay(1); echo.delayTime.value = 0.38;
-    const fb = ctx.createGain(); fb.gain.value = 0.38;
-    out.connect(lp); lp.connect(this.master); lp.connect(echo); echo.connect(fb); fb.connect(echo); fb.connect(this.master);
-    out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(0.2, t + 0.5);
-    out.gain.setValueAtTime(0.2, t + dur - 0.9); out.gain.linearRampToValueAtTime(0, t + dur);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cutoff; lp.Q.value = 2;
+    const dl = ctx.createDelay(1); dl.delayTime.value = echo;
+    const fb = ctx.createGain(); fb.gain.value = 0.4;
+    out.connect(lp); lp.connect(this.master); lp.connect(dl); dl.connect(fb); fb.connect(dl); fb.connect(this.master);
+    out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(vol, t + Math.min(0.5, dur * 0.25));
+    out.gain.setValueAtTime(vol, t + dur * 0.65); out.gain.linearRampToValueAtTime(0, t + dur);
     const lfo = ctx.createOscillator(); lfo.frequency.value = 5.5;
-    const depth = ctx.createGain(); depth.gain.value = 7; lfo.connect(depth);
+    const depth = ctx.createGain(); depth.gain.value = f0 * 0.04; lfo.connect(depth);
     for (const [mul, type, g] of [[1, 'sine', 0.6], [2.01, 'triangle', 0.18], [0.5, 'sine', 0.3]]) {
       const o = ctx.createOscillator(); o.type = type;
-      o.frequency.setValueAtTime(170 * mul, t);
-      o.frequency.exponentialRampToValueAtTime(310 * mul, t + 1.1);      // rising …
-      o.frequency.exponentialRampToValueAtTime(130 * mul, t + dur);      // … and falling away
+      o.frequency.setValueAtTime(f0 * mul, t);
+      o.frequency.exponentialRampToValueAtTime(f1 * mul, t + dur * 0.4);
+      o.frequency.exponentialRampToValueAtTime(f2 * mul, t + dur);
       depth.connect(o.frequency);
       const gg = ctx.createGain(); gg.gain.value = g; o.connect(gg); gg.connect(out); o.start(t); o.stop(t + dur + 0.1);
     }
     lfo.start(t); lfo.stop(t + dur + 0.1);
+  }
+
+  /** A humpback's call (tap it): a slow, gliding moan. volume < 1 for a softer "hello". */
+  whaleCall(volume = 1) {
+    if (!this.ctx || this.muted) return;
+    this._moan(this.ctx.currentTime, 170, 310, 130, 2.8, 0.2 * volume);
+  }
+
+  /** Far-off whale song on a calm night: a few moans and whoops, quiet and muffled by distance. */
+  whaleSong() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    this._moan(t, 120, 210, 95, 3.4, 0.07, 520, 0.55);
+    this._moan(t + 3.8, 260, 420, 300, 1.6, 0.05, 620, 0.55);
+    this._moan(t + 5.9, 300, 180, 140, 2.6, 0.06, 560, 0.55);
+    this._moan(t + 9.2, 110, 160, 90, 3.8, 0.06, 480, 0.6);
+  }
+
+  /** A soft sonar ping (a whale is coming): two gentle pings with a long echo. */
+  sonar() {
+    if (!this.ctx || this.muted) return;
+    const ctx = this.ctx, t0 = ctx.currentTime;
+    const dl = ctx.createDelay(1); dl.delayTime.value = 0.42;
+    const fb = ctx.createGain(); fb.gain.value = 0.42;
+    dl.connect(fb); fb.connect(dl); fb.connect(this.master);
+    for (const [dt, v] of [[0, 0.07], [1.7, 0.045]]) {
+      const t = t0 + dt, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(1240, t); o.frequency.exponentialRampToValueAtTime(1120, t + 0.5);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.9);
+      o.connect(g); g.connect(this.master); g.connect(dl); o.start(t); o.stop(t + 1);
+    }
   }
 
   /** A big splash of water; size ~0.5 (a tail) … 1.6 (a whale crashing down). */
