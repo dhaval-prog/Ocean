@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TIMES } from './palettes.js';
+import { TIMES, STYLES, stylePalette } from './palettes.js';
 import { GLSL_COMMON, GLSL_VERTEX, GLSL_FRAGMENT } from './shaders.js';
 
 // CPU-side noise matching the static base shape of the surface.
@@ -23,6 +23,7 @@ const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b
  *   ocean.setTimeOfDay(2.5);             // 0 Dawn … 4 Night (wraps, blends)
  *   ocean.storm = 0.6;                   // 0 calm … 1 stormy
  *   ocean.foam = 0.35;                   // 0 none … 1 original amount
+ *   ocean.setStyle('tropical');          // ocean colour: deep, tropical, nordic, pastel
  *   ocean.getHeightAt(x, z);             // water height for floating objects
  */
 export class Ocean {
@@ -45,13 +46,27 @@ export class Ocean {
     this.uniforms = {
       uTime: { value: 0 }, uFlow: { value: 0 },
       uWind: { value: new THREE.Vector2(1, 0.35).normalize() },
-      uHalf: { value: size / 2 }, uFade: { value: fade }, uFarScale: { value: 18 },
+      uHalf: { value: size / 2 }, uFade: { value: fade }, uFarScale: { value: 18 }, uViewDir: { value: new THREE.Vector2(0, -1) },
       uPalA: { value: TIMES[1].pal.map(hex) }, uPalB: { value: TIMES[1].pal.map(hex) },
       uFxA: { value: new THREE.Vector4(...TIMES[1].fx) }, uFxB: { value: new THREE.Vector4(...TIMES[1].fx) },
       uMix: { value: 0 }, uStorm: { value: this.storm }, uReef: { value: 0 }, uFoam: { value: 0.35 }, uGlitter: { value: 0.3 },
       uRipples: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, -99, 0)) },
       uObjects: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1, 0)) },
       uBoat: { value: new THREE.Vector4(0, 0, 0, 0) }, uBoatSize: { value: new THREE.Vector2(1.9, 0.7) },
+      uBoatShadow: { value: 0 },   // 0 … 1, soft shadow under the boat (0 before it loads / while sunk)
+      // sun (moon at night) low over the sea, north-north-east: its path of light
+      // on the water runs from the viewer toward it, so it moves as the view turns
+      uLightDir: { value: new THREE.Vector2(0.22, -1).normalize() },
+      uLightCol: { value: new THREE.Color('#fff6e2') }, uRefl: { value: 0.55 },
+      // weather (set by the app from Weather each frame)
+      uClouds: { value: 0 }, uCloudT: { value: 0 }, uRain: { value: 0 }, uFog: { value: 0 }, uFogCol: { value: new THREE.Color('#dfe6ea') },
+      uFlash: { value: 0 }, uRainbow: { value: 0 }, uThunder: { value: 0 }, uFlashPos: { value: new THREE.Vector2() },
+      uFlashCol: { value: new THREE.Color('#e8f0ff') }, uRainCol: { value: new THREE.Color('#e4ecf4') },
+      uRainbowPos: { value: new THREE.Vector2() }, uRainbowS: { value: 28 }, uBowMoon: { value: 0 },
+      uBeams: { value: Array.from({ length: 3 }, () => new THREE.Vector4(0, 0, 1, 0)) },   // sunbeams through the clouds: x, z, radius, strength
+      uSpot: { value: new THREE.Vector4(0, 0, 1, 0) },                                        // boat searchlight on the water: x, z, radius, strength
+      uBoatGlow: { value: 0 },
+      uCloudBlobs: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)) },                                                                // gold glow round the boat in a sunbeam
     };
 
     const mat = new THREE.MeshStandardMaterial({ name: 'water_surface', roughness: 0.85, metalness: 0, transparent: true, depthWrite: false });
@@ -64,7 +79,7 @@ export class Ocean {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vLP;' + GLSL_COMMON)
         .replace('#include <color_fragment>', GLSL_FRAGMENT)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 7.4;');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 6.4;');
     };
 
     this.mesh = new THREE.Mesh(geo, mat);
@@ -78,7 +93,9 @@ export class Ocean {
     this.timeName = 'Day';
     this.look = { petals: 0, specks: 0, glints: 0, night: 0 };
     this._ripple = 0;
-    this._tmp = new THREE.Color();
+    this._tmp = new THREE.Color(); this._tmp2 = new THREE.Color();
+    this.fogTint = new THREE.Color('#dfe6ea');
+    this.style = 'deep';
     this.setTimeOfDay(1);
   }
 
@@ -87,22 +104,64 @@ export class Ocean {
     const n = TIMES.length; f = ((f % n) + n) % n;
     const i = Math.floor(f), j = (i + 1) % n, k = f - i, e = sm(k);
     const U = this.uniforms;
-    U.uPalA.value.forEach((c, m) => c.set(TIMES[i].pal[m]));
-    U.uPalB.value.forEach((c, m) => c.set(TIMES[j].pal[m]));
+    let A = stylePalette(TIMES[i].pal, this.style, TIMES[i].light), B = stylePalette(TIMES[j].pal, this.style, TIMES[j].light);
+    if (this._fromStyle && this._styleK < 1) {                         // fading from the previous ocean colour
+      const s = sm(this._styleK), mix = (P0, P1) => P1.map((v, m) => this._tmp.set(P0[m]).lerp(this._tmp2.set(v), s).getHex());
+      A = mix(stylePalette(TIMES[i].pal, this._fromStyle, TIMES[i].light), A);
+      B = mix(stylePalette(TIMES[j].pal, this._fromStyle, TIMES[j].light), B);
+    }
+    U.uPalA.value.forEach((c, m) => c.set(A[m]));
+    U.uPalB.value.forEach((c, m) => c.set(B[m]));
     U.uFxA.value.set(...TIMES[i].fx); U.uFxB.value.set(...TIMES[j].fx);
     U.uMix.value = k; // the shader eases and sweeps far → near
-    this.skyColor.set(TIMES[i].pal[9]).lerp(this._tmp.set(TIMES[j].pal[9]), e);
-    this.skyTopColor.set(TIMES[i].pal[2]).lerp(this._tmp.set(TIMES[j].pal[2]), e).lerp(this.skyColor, 0.55);
+    U.uLightCol.value.set(TIMES[i].sun[0]).lerp(this._tmp.set(TIMES[j].sun[0]), e);
+    // weather tinted by the light: rain, lightning and fog colours for this time
+    U.uRainCol.value.set(TIMES[i].wx.rain).lerp(this._tmp.set(TIMES[j].wx.rain), e);
+    U.uFlashCol.value.set(TIMES[i].wx.bolt).lerp(this._tmp.set(TIMES[j].wx.bolt), e);
+    this.fogTint.set(TIMES[i].wx.fog).lerp(this._tmp.set(TIMES[j].wx.fog), e);
+    U.uRefl.value = TIMES[i].sun[1] + (TIMES[j].sun[1] - TIMES[i].sun[1]) * e;
+    this.skyColor.set(A[9]).lerp(this._tmp.set(B[9]), e);
+    this.skyTopColor.set(A[2]).lerp(this._tmp.set(B[2]), e).lerp(this.skyColor, 0.55);
     this.light = TIMES[i].light + (TIMES[j].light - TIMES[i].light) * e;
-    const L = this.look, A = TIMES[i].ambient, B = TIMES[j].ambient, lerp = (a, b) => a + (b - a) * e;
-    for (const key of ['petals', 'specks', 'glints']) L[key] = lerp(A[key], B[key]);
+    const L = this.look, aA = TIMES[i].ambient, aB = TIMES[j].ambient, lerp = (a, b) => a + (b - a) * e;
+    for (const key of ['petals', 'specks', 'glints']) L[key] = lerp(aA[key], aB[key]);
     L.night = lerp(TIMES[i].fx[2], TIMES[j].fx[2]);
     this.timeName = TIMES[Math.round(f) % n].name;
     this.timeOfDay = f;
   }
 
+  /** Ocean colour style: 'deep' (default), 'tropical', 'nordic' or 'pastel'. */
+  setStyle(id, fade = 0) {
+    id = STYLES[id] ? id : 'deep';
+    if (id === this.style) return;
+    if (fade > 0) { this._fromStyle = this.style; this._styleK = 0; this._styleRate = 1 / fade; } else this._fromStyle = null;
+    this.style = id;
+    this.setTimeOfDay(this.timeOfDay);
+  }
+
+  /** Apply the current weather (see Weather.js): smoothed values, wind direction, flash, rainbow. */
+  setWeather(wx, dt) {
+    const U = this.uniforms, c = wx.cur;
+    this.storm = c.storm; this.foam = c.foam;
+    U.uClouds.value = c.clouds; U.uFog.value = c.fog; U.uThunder.value = c.thunder;
+    U.uFlash.value = wx.flash;
+    // rainbow needs sun and no rain or fog; on rare clear nights it is a pale moonbow
+    const day = Math.max(0, (this.light - 0.5) / 0.5), night = THREE.MathUtils.clamp((0.5 - this.light) / 0.2, 0, 1);
+    const moon = wx.moonbow ? night * (c.clouds < 0.55 ? 1 : 0) * 0.7 : 0;
+    U.uRainbow.value = wx.rainbow * Math.max(day, moon) * (1 - c.rain) * (1 - c.fog);
+    U.uBowMoon.value = day > moon ? 0 : 1;
+    U.uRain.value = Math.max(c.rain, wx.hail * 0.9);          // hail pocks the water too
+    U.uCloudT.value += dt * (1 + c.storm * 2 + c.thunder * 3);    // clouds race in a thunderstorm
+    U.uWind.value.set(wx.windDir[0], wx.windDir[1]);
+  }
+
   update(dt, elapsed) {
     const U = this.uniforms;
+    if (this._fromStyle) {                                             // an ocean colour fade in progress
+      this._styleK = Math.min(1, this._styleK + dt * this._styleRate);
+      if (this._styleK >= 1) this._fromStyle = null;
+      this.setTimeOfDay(this.timeOfDay);
+    }
     U.uTime.value = elapsed;
     U.uStorm.value = this.storm;
     U.uFoam.value = this.foam;

@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Instrument+Serif:ital@0;1&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Figtree:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&family=Newsreader:ital,wght@0,400;1,400&display=swap" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
     <title>Ocean</title>
@@ -17,14 +17,15 @@
   <body>
     <main id="app">
       <header class="brand">Ocean</header>
-      <button id="follow" class="icon-btn follow-btn on" type="button" aria-pressed="true" aria-label="Stop following the boat" title="Follow the boat">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <button id="notify" class="icon-btn notify-btn" type="button" aria-label="Notifications" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        <span class="nbadge" hidden></span>
       </button>
-      <button id="sound" class="icon-btn" type="button" aria-label="Turn sound off">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <button id="account" class="icon-btn account-btn" type="button" aria-expanded="false" aria-controls="panel" aria-label="Account settings" title="Account settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="3.2" fill="currentColor"/><path d="M6.2 18.4a6.5 6.5 0 0 1 11.6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
-      <p id="seq-hint" class="seq-hint" hidden aria-live="polite">Drag and flick back into the sea</p>
-      <aside id="panel" class="panel" aria-label="Ocean settings"></aside>
+      <p id="seq-hint" class="seq-hint" hidden aria-live="polite">Swipe to choose · flick to send</p>
+      <aside id="panel" class="panel" role="dialog" aria-labelledby="panel-title" hidden></aside>
     </main>
     <script type="module" src="/src/main.js"></script>
   </body>
