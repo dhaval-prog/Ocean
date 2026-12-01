@@ -5,16 +5,6 @@ This is the foundation for an upcoming game + chat experience.
 
 **Live:** https://ocean-world-dhaval.vercel.app (deploys automatically from `main` via Vercel)
 
-## Two worlds: the Sea and the City
-
-The **world button** (top right, a city skyline on the sea; waves in the city) switches between the sea with the boat and **the City**, and remembers your choice (`?world=city` opens it directly).
-
-- **The City** (`src/city/City.js`) is a miniature city seen at the same 60° angle: a grid of streets with rounded kerbs, verges, centre lines, zebra crossings and stop lines; yellow street lamps and traffic lights at every crossing; Kenney's CC0 buildings, skyscrapers, trees and cars (`public/models/city/`, see `CREDITS.md`).
-- **Traffic** keeps to its lane, stops at red and amber lights (neighbouring crossings alternate, so it flows in waves), keeps a gap to the car ahead, sometimes turns right on a smooth arc, and wraps round the edge of the city.
-- **The taxi**: tap anywhere and it plans a route along the streets (dotted line, a pin with pulsing rings, an ETA bubble), turns at corners, brakes for traffic and the camera follows it; drag to look around, pinch or scroll to zoom. Tap the taxi to honk.
-- **Look**: golden-hour light with long soft shadows, contact shading (desktop), bloom, a tilt-shift lens and a warm grade; it follows the app's time of day — at night the windows, street lamps, tail lights and headlight pools light up.
-- Letters are still written and sent on the sea: starting one switches back to the Sea. The city pauses while the chats or other sheets cover it, and the ocean pauses while you're in the city.
-
 ## Run
 
 ```bash

@@ -2891,17 +2891,3 @@ body.writing .seq-hint { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); 
 .find-card-row { display: flex; gap: 10px; margin-top: 16px; }
 .find-card-row .find-btn { flex: 1; height: 46px; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .find-page, .find-rim { transition: none; } .find-card { animation: none; } }
-
-/* ============================ the City (second world) ============================ */
-.city-scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
-.city-scene[hidden], .city-eta[hidden] { display: none !important; }
-.world-btn { right: calc(214px + var(--safe-r)); }
-.world-btn .to-sea, .world-btn.city .to-city { display: none; }
-.world-btn.city .to-sea { display: inline; }
-.world-btn.city { background: var(--accent); color: #fff; }
-@media (max-width: 640px) { .world-btn { right: calc(116px + var(--safe-r)); } }
-.city-eta { position: fixed; z-index: 8; transform: translate(-50%, -100%); padding: 7px 12px; border-radius: 999px; pointer-events: none;
-  background: rgba(20, 22, 40, 0.85); color: #fff; font: 800 13px/1 -apple-system, system-ui, sans-serif; white-space: nowrap;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-.city-eta small { font-weight: 600; opacity: 0.75; margin-left: 6px; }
-.city-eta[hidden] { display: none; }
