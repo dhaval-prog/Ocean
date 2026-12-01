@@ -238,6 +238,42 @@ export class Ambience {
     }
   }
 
+  /** A humpback's call: a slow, gliding moan with a wobble and an underwater echo. */
+  whaleCall() {
+    if (!this.ctx || this.muted) return;
+    const ctx = this.ctx, t = ctx.currentTime, dur = 2.8;
+    const out = ctx.createGain(); out.gain.value = 0;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900; lp.Q.value = 2;
+    const echo = ctx.createDelay(1); echo.delayTime.value = 0.38;
+    const fb = ctx.createGain(); fb.gain.value = 0.38;
+    out.connect(lp); lp.connect(this.master); lp.connect(echo); echo.connect(fb); fb.connect(echo); fb.connect(this.master);
+    out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(0.2, t + 0.5);
+    out.gain.setValueAtTime(0.2, t + dur - 0.9); out.gain.linearRampToValueAtTime(0, t + dur);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 5.5;
+    const depth = ctx.createGain(); depth.gain.value = 7; lfo.connect(depth);
+    for (const [mul, type, g] of [[1, 'sine', 0.6], [2.01, 'triangle', 0.18], [0.5, 'sine', 0.3]]) {
+      const o = ctx.createOscillator(); o.type = type;
+      o.frequency.setValueAtTime(170 * mul, t);
+      o.frequency.exponentialRampToValueAtTime(310 * mul, t + 1.1);      // rising …
+      o.frequency.exponentialRampToValueAtTime(130 * mul, t + dur);      // … and falling away
+      depth.connect(o.frequency);
+      const gg = ctx.createGain(); gg.gain.value = g; o.connect(gg); gg.connect(out); o.start(t); o.stop(t + dur + 0.1);
+    }
+    lfo.start(t); lfo.stop(t + dur + 0.1);
+  }
+
+  /** A big splash of water; size ~0.5 (a tail) … 1.6 (a whale crashing down). */
+  splash(size = 1) {
+    if (!this.ctx || this.muted || !this._noiseBuf) return;
+    const ctx = this.ctx, t = ctx.currentTime, dur = 0.8 + size * 0.9;
+    const src = ctx.createBufferSource(); src.buffer = this._noiseBuf; src.playbackRate.value = 1.6;
+    const bp = ctx.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.setValueAtTime(2600, t); bp.frequency.exponentialRampToValueAtTime(380, t + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5 * Math.min(1.3, size), t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(bp); bp.connect(g); g.connect(this.master);
+    src.start(t, Math.random() * 2); src.stop(t + dur + 0.05);
+  }
+
   /** Thunder after `delay` seconds; strength 0 … 1. Close strikes open with a sharp crack. */
   thunder(delay = 1, strength = 1, near = strength > 0.75) {
     if (!this.ctx || this.muted || !this._noiseBuf) return;

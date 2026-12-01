@@ -27,6 +27,7 @@ import { Hail } from './weather/Hail.js';
 import { Waterspout } from './weather/Waterspout.js';
 import { Clouds } from './weather/Clouds.js';
 import { FindPeople } from './find/FindPeople.js';
+import { Whale } from './whale/Whale.js';
 import './styles.css';
 
 const app = document.getElementById('app');
@@ -248,6 +249,9 @@ boat.load().catch(err => console.warn('Boat failed to load', err));
 const post = new Post(renderer, scene, camera);
 post.setUninked(seq.paper);   // no ink outlines on the letter paper
 const ambience = new Ambience();
+// a giant humpback that now and then glides past under the boat (tap it and it calls back)
+const whale = new Whale(scene, ocean, { onSound: (kind, size) => kind === 'call' ? ambience.whaleCall() : ambience.splash(size) });
+const whaleBoat = new THREE.Vector3();
 letter.audio = ambience;                                  // writing sounds, plops, mood music
 chats.audio = ambience;                                   // a plop as each chat bubble lands
 seq.reopenAfterPlane = true;                              // after a paper plane: straight back to a fresh letter
@@ -578,7 +582,8 @@ window.addEventListener('pointerup', e => {
   // a quick tap on the water (not a drag or pinch) sends the boat there
   if (down && e.isPrimary && performance.now() - down.t < 400 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10) {
     const p = waterPoint(e);
-    if (p) { boat.sailTo(p.x, p.z); marker.place(p.x, p.z, ocean.base); setFollow(true); }
+    if (p && whale.hit(p.x, p.z)) whale.poke();     // a tap on the whale: it calls back (the boat stays put)
+    else if (p) { boat.sailTo(p.x, p.z); marker.place(p.x, p.z, ocean.base); setFollow(true); }
   }
   down = null;
 });
@@ -626,17 +631,40 @@ function followBoat(dt) {
   if (!follow || !boat.ready) return;
   // look a little ahead of the boat when it is moving
   const lead = boat.speed * 0.9;
-  const tx = boat.position.x + Math.cos(boat.heading) * lead, tz = boat.position.y - Math.sin(boat.heading) * lead;
+  let tx = boat.position.x + Math.cos(boat.heading) * lead, tz = boat.position.y - Math.sin(boat.heading) * lead;
+  if (whaleCam.p > 0.001 && whale.active) {          // a whale passing: frame the boat and the whale together
+    const w = whale.viewCentre(), k = 0.5 * whaleCam.p;
+    tx += (w.x - tx) * k; tz += (w.z - tz) * k;
+  }
   const k = Math.min(1, dt * 2.5);
   controls.center.x += (tx - controls.center.x) * k;
   controls.center.z += (tz - controls.center.z) * k;
   controls.velocity.set(0, 0);
 }
 
+// --- whale camera: while a whale passes close, the view rises and tilts to take it in whole.
+// Touching the view hands it straight back to you (and the tilt eases back once the whale has gone).
+const whaleCam = { p: 0, h: 0, base: null, user: false, visit: 0 };
+function whaleCamera(dt) {
+  if (whale.visits !== whaleCam.visit) { whaleCam.visit = whale.visits; whaleCam.user = false; }
+  const want = seq.active || !follow ? 0 : whale.cameraWant;
+  const k = Math.min(1, dt * 0.7);
+  whaleCam.p += (want - whaleCam.p) * k;
+  whaleCam.h += ((whaleCam.user ? 0 : want) - whaleCam.h) * k;
+  if (want === 0 && whaleCam.p < 0.002 && whaleCam.h < 0.002) {
+    if (whaleCam.base) { controls.pitch = whaleCam.base.p; if (!whaleCam.user) controls.height = whaleCam.base.h; whaleCam.base = null; }
+    return;
+  }
+  if (!whaleCam.base) whaleCam.base = { p: controls.pitch, h: controls.height };
+  const B = whaleCam.base, tall = camera.aspect < 1 ? 38 : B.h;     // phones need to rise to fit it; wide screens just tilt
+  controls.pitch = B.p + (74 - B.p) * whaleCam.p;
+  if (!whaleCam.user) controls.height = B.h + (Math.max(B.h, tall) - B.h) * whaleCam.h;
+}
+
 // --- slow drift when idle: the view floats in a lazy circle -----------------
 let idle = 0, interacting = false, driftT = 0;
 const anchor = new THREE.Vector2();
-controls.onStart = () => { interacting = true; idle = 0; };
+controls.onStart = () => { interacting = true; idle = 0; whaleCam.user = true; };
 controls.onEnd = () => { interacting = false; idle = 0; };
 function drift(dt) {
   if (interacting || follow || seq.active) { idle = 0; return; }
@@ -771,6 +799,7 @@ renderer.setAnimationLoop(() => {
 
   drift(dt);
   followBoat(dt);
+  whaleCamera(dt);
   controls.update(dt);
   ocean.update(dt, elapsed);
   seq.update(dt, performance.now());
@@ -789,6 +818,8 @@ renderer.setAnimationLoop(() => {
   mapView.update(dt);              // the water chat bubble (slower in battery saver)
   letter.update(dt);
   boat.update(dt, elapsed);
+  if (boat.ready) whaleBoat.set(boat.position.x, 0, boat.position.y);
+  whale.update(dt, { focus: controls.center, boat: whaleBoat, allowed: !seq.active, light: ocean.light, night: ocean.look?.night || 0 });
   if (marker.show && !boat.target) marker.hide();   // arrived
   marker.update(dt, elapsed);
   smoke.setLight(ocean.light);
@@ -829,4 +860,5 @@ renderer.setAnimationLoop(() => {
 });
 
 // Exposed for upcoming game / chat layers and for debugging in the console.
-window.oceanApp = { pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, findPeople, particles, post, ambience, quality, get compose() { return compose; } };
+if (params.has('whale')) whale.visit({ event: ['breach', 'dive', 'pass'].includes(params.get('whale')) ? params.get('whale') : undefined });   // e.g. ?whale=breach
+window.oceanApp = { whale, whaleCam, pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, findPeople, particles, post, ambience, quality, get compose() { return compose; } };

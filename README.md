@@ -93,11 +93,12 @@ npm run build      # production build in dist/
 - **Drops in the water**: tapping (or something dropping in on its own every few seconds) makes a realistic drop: a quick splash of droplets, then 2–3 small, faint concentric rings (about 2 units across at most) that barely bend the water and fade within about 2 seconds. White by day, glowing at night; at night the sea also glows by itself in patches.
 - **Ambient life**: lights drifting up off the water (dusk/night), petals on the wind (dawn/sunset), specks at night, cartoon wind lines.
 - **Finishing pass**: ink outlines (edge detection), bloom on the brightest highlights, saturated colour grading and a vignette.
+- **The whale**: every minute or two a giant humpback (about ten boat lengths) glides past just under the surface, painted in deep teal with turquoise mottling, pale scars, a soft rim light and caustic light rippling over its back; the sea's own colours tint it, deeper parts more. Its body waves as it swims, the long fins flex, and soft white water parts over its head. Some visits it **breaches** (bursts out nose first, twists and crashes back in a crown of spray) and some end with a **tail-up dive** (the flukes rise dripping, curl to show their pale underside, and slide under). While it is close, the camera rises and tilts to take it in whole, framing it with the boat; touching the view hands the camera straight back. **Tap it** and it calls back (a deep, echoing moan) with a blow of spray. Model `public/models/whale.glb`, reshaped as it loads; `src/whale/Whale.js`.
 - **Idle drift**: after a few seconds without input the view floats slowly in a lazy circle.
 - **Ambient sound**: generated waves, wind and a soft pad (no audio files). It starts on the first tap; the speaker button mutes it, and the choice is remembered.
 - **Phones**: the same quality as desktop (up to 2x pixel ratio, 4x MSAA, full-resolution bloom, same water detail and particles). The pixel ratio only steps down (never below 1x) if the GPU is actually too slow; a screen capped at 30 fps (battery saver) keeps full sharpness.
 
-URL options: `?tod=0..4` starts at a fixed time of day (0 Dawn … 4 Night, manual mode), `?quality=fixed` turns off automatic quality.
+URL options: `?tod=0..4` starts at a fixed time of day (0 Dawn … 4 Night, manual mode), `?quality=fixed` turns off automatic quality, `?whale=pass|breach|dive` sends a whale past straight away.
 
 ## Structure
 
@@ -124,6 +125,7 @@ src/
   boat/Boat.js       tugboat: load + merge by colour, toon shading, outline, tap-to-sail, feeds the wake
   boat/Marker.js     destination flag buoy + pulsing rings
   boat/Smoke.js      funnel smoke puffs (one batch)
+  whale/Whale.js     giant humpback: reshaped model, painterly underwater shading, visits, breach, tail-up dive, foam
   boat/SinkSequence.js tap boat → sink → paper flies onto the screen → flick back → boat returns
   social/Letter.js   writing overlay on the paper + people row (choose who the letter is for)
   social/WaterRing.js live water rings round the avatars (koi, rain / snow)
