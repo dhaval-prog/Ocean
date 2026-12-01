@@ -83,6 +83,7 @@ const IC = {
   image: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4 17l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   contacts: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3" width="15" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="10" r="2.8" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M7.5 17.5a4.5 4.5 0 0 1 9 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   bottleIc: '<svg viewBox="0 0 24 32" aria-hidden="true"><rect x="8.5" y="1.5" width="7" height="5" rx="1.6" fill="#c28447" stroke="currentColor" stroke-width="1.6"/><path d="M9 6.5h6v3.5c0 1 4.5 3 4.5 7v9.5a3.5 3.5 0 0 1-3.5 3.5H8a3.5 3.5 0 0 1-3.5-3.5V17c0-4 4.5-6 4.5-7z" fill="rgba(159,230,214,.6)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><rect x="8.5" y="15.5" width="7" height="10" rx="2.5" fill="#fff1cf" stroke="currentColor" stroke-width="1.2"/></svg>',
+  findPeople: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.3" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="10.5" cy="9" r="1.9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7.3 13.7a3.7 3.7 0 0 1 6.4 0M15.2 15.2l4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
   search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   refresh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.5H15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
@@ -121,7 +122,7 @@ export class Chats {
    */
   constructor({ root, friends, onWrite, onOpenChange, onRead, onBoat, onLetter }) {
     this.friends = friends; this.onWrite = onWrite; this.onOpenChange = onOpenChange; this.onRead = onRead;
-    this.onBoat = onBoat; this.onLetter = onLetter; this.onMap = null;
+    this.onBoat = onBoat; this.onLetter = onLetter; this.onMap = null; this.onFind = null;
     this.data = this._load();
     this.code = this._myCode();
 
@@ -417,7 +418,10 @@ export class Chats {
         <div class="c-bfield">${chats.map(bub).join('')}${act('group', IC.group, 'New group')}${act('add', IC.newChat, 'Add friend')}${act('map', IC.map, 'Map')}${act('settings', IC.gear, 'Settings')}</div>
         <div class="c-botrow">
           <button type="button" class="c-sq left" data-act="boat" aria-label="Back to the boat">${IC.boat}</button>
-          <button type="button" class="c-sq mid" data-act="all" aria-label="All chats">${IC.list}<i>${chats.length}</i></button>
+          <span class="c-sqpair">
+            <button type="button" class="c-sq mid" data-act="all" aria-label="All chats">${IC.list}<i>${chats.length}</i></button>
+            <button type="button" class="c-sq find" data-act="find" aria-label="Find people">${IC.findPeople}</button>
+          </span>
           <button type="button" class="c-sq right" data-act="letter" aria-label="Write a letter">${IC.planeIc}</button>
         </div>
       </div>`;
@@ -2120,6 +2124,7 @@ export class Chats {
     else if (act === 'unlockrm') this.go('lockcode', 'remove:' + a.dataset.id);
     else if (act === 'boat') this._popButton(a, () => { this.close(); this.onBoat?.(); });
     else if (act === 'letter') this._popButton(a, () => { this.close(); this.onLetter?.(); });
+    else if (act === 'find') this._popButton(a, () => { a.classList.remove('popping'); this.onFind?.(); });   // Find people opens over the chats
     else if (act === 'group') this.go('group');
     else if (act === 'scan') this._dive();
     else if (act === 'calm') this._toggleCalm(a);
@@ -2274,6 +2279,9 @@ export class Chats {
       }
     }, 200);
   }
+
+  /** Shown after Find people's Say hi: their request is on its way (they show up in Waiting). */
+  toast(msg) { this._toast(msg); }
 
   _toast(msg) {
     this.el.querySelector('.c-toast')?.remove();

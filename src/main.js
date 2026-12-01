@@ -26,6 +26,7 @@ import { Lightning } from './weather/Lightning.js';
 import { Hail } from './weather/Hail.js';
 import { Waterspout } from './weather/Waterspout.js';
 import { Clouds } from './weather/Clouds.js';
+import { FindPeople } from './find/FindPeople.js';
 import './styles.css';
 
 const app = document.getElementById('app');
@@ -124,6 +125,11 @@ chats = new Chats({
     if (seq.mode === 'idle') seq.start();
   },
 });
+// Find people (the Golden Hour button beside All chats): meet new people; Say hi sends them a friend request
+const findPeople = new FindPeople({
+  onSayHi: p => { chats.request(p, 'find'); chats.toast(`Request sent to ${p.name}`); },
+});
+chats.onFind = () => findPeople.open();
 if (params.get('invite')) chats.receiveInvite(params.get('invite'));   // opened from a friend's invite link
 else if (params.get('chats') !== '0') chats.openAtStart();   // the app starts on the chat bubbles, from the very first frame
 
@@ -706,6 +712,7 @@ let elapsed = 0, glowTimer = 0, dropTimer = 1, wxSyncAt = 0, ringColAt = 0;
 const ringTmp = new THREE.Color();
 const lookWx = { glints: 0, petals: 0, specks: 0 }, windVec = [0, 0], bowPos = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
+  if (findPeople.isOpen) return;                     // the Find page covers the screen: pause the ocean
   const nowMs = performance.now(), isCalm = calm(nowMs);
   // battery saver, letter open and flat: the sea stays frozen whatever you do on the letter (typing,
   // tapping, stickers, drawing, voice, choosing a friend); only folding / rolling / sending wakes it
@@ -822,4 +829,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // Exposed for upcoming game / chat layers and for debugging in the console.
-window.oceanApp = { pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, particles, post, ambience, quality, get compose() { return compose; } };
+window.oceanApp = { pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, findPeople, particles, post, ambience, quality, get compose() { return compose; } };
