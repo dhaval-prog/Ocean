@@ -250,21 +250,50 @@ const post = new Post(renderer, scene, camera);
 post.setUninked(seq.paper);   // no ink outlines on the letter paper
 const ambience = new Ambience();
 // a giant humpback that now and then glides past under the boat (tap it and it calls back)
-const whale = new Whale(scene, ocean, {
-  camera,
-  on: (kind, info) => {
-    if (kind === 'call') ambience.whaleCall(info ?? 1);
-    else if (kind === 'splash') ambience.splash(info);
-    else if (kind === 'ping') ambience.sonar();             // a faint ping: one is coming
-    else if (kind === 'song') ambience.whaleSong();         // calm nights: its song from far away
-    else if (kind === 'crash') whaleCrash(info);            // it hit the water hard nearby
-  },
-});
+// "Fewer surprises" (Settings): no screen shake, no spray on the screen, no buzz, quieter whales.
+// On by default for people who ask their device for reduced motion.
+let fewerSurprises = (() => { try { const v = localStorage.getItem('ocean.calmer'); return v ? v === '1' : matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } })();
+function setFewerSurprises(on) {
+  fewerSurprises = on; ambience.whaleVol = on ? 0.45 : 1;
+  try { localStorage.setItem('ocean.calmer', on ? '1' : '0'); } catch {}
+}
+setFewerSurprises(fewerSurprises);
+// where a whale is, left to right on screen (for its sounds)
+const panTmp = new THREE.Vector3();
+const panOf = w => { if (!w?.active) return 0; panTmp.copy(w._centre()).project(camera); return THREE.MathUtils.clamp(panTmp.x * 0.85, -1, 1); };
+const whaleEvents = (kind, info, w) => {
+  const pan = panOf(w);
+  if (kind === 'call') ambience.whaleCall(info ?? 1, pan);
+  else if (kind === 'splash') ambience.splash(info, pan);
+  else if (kind === 'blow') ambience.blowSound(info ?? 1, pan);
+  else if (kind === 'slap') ambience.slap(info ?? 1, pan);
+  else if (kind === 'ping') ambience.sonar(pan);              // a faint ping: one is coming
+  else if (kind === 'song') ambience.whaleSong((Math.random() - 0.5) * 1.2);   // calm nights: its song from far away
+  else if (kind === 'crash') whaleCrash(info);                // it hit the water hard nearby
+  else if (kind === 'under') { if (boat.ready) boat.rock(info.x, info.z, 0.3); ambience.whaleCall(0.35, pan); }   // a whale gliding under the boat
+  else if (kind === 'meet') whaleToast(info);
+};
+const whale = new Whale(scene, ocean, { camera, on: whaleEvents });
+// company for some visits: a calf at its mother's side, or two more whales passing far off as a pod
+const calf = new Whale(scene, ocean, { camera, on: whaleEvents, follower: true });
+const pod = [0, 1].map(() => new Whale(scene, ocean, { camera, on: whaleEvents, follower: true }));
+whale.companions = { calf, pod };
+const whales = [whale, calf, ...pod];
+// tapping a whale for the first time each visit tells you who it is
+let whaleToastEl = null, whaleToastT = 0;
+function whaleToast({ name, seen, white, glow, calf: isCalf }) {
+  if (!whaleToastEl) { whaleToastEl = document.createElement('div'); whaleToastEl.className = 'whale-toast'; whaleToastEl.setAttribute('role', 'status'); app.appendChild(whaleToastEl); }
+  const what = isCalf ? name : white ? `${name}, the rare white whale` : glow ? `${name} is glowing tonight` : name;
+  const when = isCalf ? 'swimming with mum' : seen <= 1 ? 'first sighting' : `seen ${seen} times`;
+  whaleToastEl.innerHTML = `<b></b><span></span>`; whaleToastEl.querySelector('b').textContent = what; whaleToastEl.querySelector('span').textContent = when;
+  whaleToastEl.classList.add('on'); clearTimeout(whaleToastT); whaleToastT = setTimeout(() => whaleToastEl.classList.remove('on'), 3200);
+}
 // a whale crashing down nearby rocks the boat, throws spray onto the screen and buzzes the phone
 function whaleCrash({ x, z, size }) {
   const db = boat.ready ? Math.hypot(x - boat.position.x, z - boat.position.y) : 99;
   if (db < 26) boat.rock(x, z, THREE.MathUtils.clamp(1.25 - db / 22, 0.25, 1) * Math.min(1, size));
   const dv = Math.hypot(x - controls.center.x, z - controls.center.z);
+  if (fewerSurprises) return;
   if (dv < 22) lensSpray(THREE.MathUtils.clamp(1.2 - dv / 22, 0.3, 1));
   if (dv < 30) try { navigator.vibrate?.([30, 40, 90]); } catch {}
   if (dv < 26) camShake = Math.max(camShake, 0.32 * THREE.MathUtils.clamp(1.2 - dv / 22, 0.3, 1) * size);   // Android; iPhones have no vibration API for web pages
@@ -287,7 +316,7 @@ const whaleRT = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, s
 ocean.uniforms.uWhaleTex.value = whaleRT.texture;
 const whaleClear = new THREE.Color();
 function renderWhaleUnder() {
-  const on = whale.active && whale.ready;
+  const on = whales.some(w => w.ready && (w.active || w.bubbles.alive));
   ocean.uniforms.uWhaleOn.value = on ? 1 : 0;
   if (!on) return;
   const main = post.composer.renderTarget1, q = hqGraphics ? 1 : 0.75, w = Math.max(2, Math.round(main.width * q)), h = Math.max(2, Math.round(main.height * q));
@@ -502,7 +531,7 @@ function showTod() {
   ui.setTimeOfDay(ocean.timeOfDay, name);
 }
 const ui = createControls(document.getElementById('panel'), {
-  initial: { tod: state.tod, mode: state.mode, style: state.style, styleAuto: state.styleAuto, storm: weather.cur.storm, foam: weather.cur.foam, clouds: weather.cur.clouds, glitter: ocean.glitter, reef: ocean.reef, graphics: hqGraphics, sound: (() => { try { return localStorage.getItem('ocean.muted') !== '1'; } catch { return true; } })() },
+  initial: { tod: state.tod, mode: state.mode, style: state.style, styleAuto: state.styleAuto, storm: weather.cur.storm, foam: weather.cur.foam, clouds: weather.cur.clouds, glitter: ocean.glitter, reef: ocean.reef, graphics: hqGraphics, calmer: fewerSurprises, sound: (() => { try { return localStorage.getItem('ocean.muted') !== '1'; } catch { return true; } })() },
   onTimeOfDay: v => { state.tod = v; state.mode = 'manual'; if (weather.mode === 'cycle') weather.setMode('auto'); ocean.setTimeOfDay(v); applyLook(); saveTod(); },
   onMode: m => {
     state.mode = m;
@@ -529,6 +558,7 @@ const ui = createControls(document.getElementById('panel'), {
   onReef: v => { ocean.reef = v; },
   onGraphics: hq => setGraphics(hq),
   onSound: on => setSound(on),
+  onCalmer: on => setFewerSurprises(on),
 });
 /** The ocean colour Auto wants right now. */
 const autoStyle = () => state.mode === 'cycle' ? cycleStyle(state.tod) : suitedStyle(weather.kind, state.tod);
@@ -631,7 +661,8 @@ window.addEventListener('pointerup', e => {
   // a quick tap on the water (not a drag or pinch) sends the boat there
   if (down && e.isPrimary && performance.now() - down.t < 400 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10) {
     const p = waterPoint(e);
-    if (p && whale.hit(p.x, p.z)) whale.poke();     // a tap on the whale: it calls back (the boat stays put)
+    const hitW = p && whales.find(w => w.hit(p.x, p.z));
+    if (hitW) hitW.poke();                          // a tap on a whale: it calls back (the boat stays put)
     else if (p) { boat.sailTo(p.x, p.z); marker.place(p.x, p.z, ocean.base); setFollow(true); }
   }
   down = null;
@@ -872,11 +903,12 @@ renderer.setAnimationLoop(() => {
   letter.update(dt);
   boat.update(dt, elapsed);
   if (boat.ready) whaleBoat.set(boat.position.x, 0, boat.position.y);
-  whale.update(dt, {
+  const whaleEnv = {
     focus: controls.center, boat: whaleBoat, boatSpeed: boat.speed, allowed: !seq.active,
     light: ocean.light, night: ocean.look?.night || 0, rain: W.rain, calm: W.wind < 0.45 && W.rain < 0.25,
     windX: windVec[0] * 0.6, windZ: windVec[1] * 0.6,
-  });
+  };
+  for (const w of whales) w.update(dt, whaleEnv);            // the leader first: its calf / pod copy it
   if (marker.show && !boat.target) marker.hide();   // arrived
   marker.update(dt, elapsed);
   smoke.setLight(ocean.light);
@@ -918,5 +950,9 @@ renderer.setAnimationLoop(() => {
 });
 
 // Exposed for upcoming game / chat layers and for debugging in the console.
-if (params.has('whale')) whale.visit({ event: ['breach', 'bubble', 'dive', 'pass'].includes(params.get('whale')) ? params.get('whale') : undefined });   // e.g. ?whale=bubble
-window.oceanApp = { whale, whaleCam, pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, findPeople, particles, post, ambience, quality, get compose() { return compose; } };
+// e.g. ?whale=pecslap, ?whale=spyhop&whalegroup=calf, ?whale=pass&whalekind=white
+if (params.has('whale')) {
+  const ev = params.get('whale'), EV = ['breach', 'bubble', 'dive', 'pass', 'pecslap', 'taillob', 'spyhop', 'log', 'under'];
+  whale.visit({ event: EV.includes(ev) ? ev : undefined, group: params.get('whalegroup') || undefined, kind: params.get('whalekind') || undefined });
+}
+window.oceanApp = { whale, whales, calf, pod, whaleCam, setFewerSurprises, pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, findPeople, particles, post, ambience, quality, get compose() { return compose; } };

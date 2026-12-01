@@ -98,12 +98,16 @@ npm run build      # production build in dist/
   - **It notices you**: if the boat is close it slows, rolls to look up at you with one eye and swims alongside for a few seconds (matching your speed) before carrying on.
   - **Bubble net**: on some visits it circles below, blowing a ring of bubbles that wells up on the surface, then lunges up through the middle with its throat ballooning.
   - **Blows**: now and then it blows a column of spray; in sunshine the spray catches a small rainbow, at night it glows with plankton.
-  - **Crashes nearby** (a breach or a lunge) rock the boat, throw water drops onto the screen and give a short buzz on phones that support vibration (Android; iPhone browsers don't). Model `public/models/whale.glb`, reshaped as it loads; `src/whale/Whale.js`.
+  - **Crashes nearby** (a breach or a lunge) rock the boat, throw water drops onto the screen and give a short buzz on phones that support vibration (Android; iPhone browsers don't).
+  - **More moves**: a **pec slap** (rolls on its side and slaps its long fin down again and again), a **tail lob** (hangs head-down and slams its flukes), a **spy-hop** (pokes its head straight up and turns to look around), **logging** on calm nights (resting at the surface, breathing slowly, so you can sail right up) and a **swim-under** (it glides beneath the boat, which bobs as it passes).
+  - **Company and characters**: sometimes a **calf** swims at its mother's side, copying her a beat late (its own clumsy little breach); sometimes a **pod** of three passes further off. Each visit is one of a handful of regulars with its own size, scars and tail pattern; tap one to see its name and how many times you've seen it (kept on this device). Rarely **Ghost**, a white whale; on some nights a whale **glows** with living light.
+  - **Feel**: wet and glistening as it leaves the water (a golden rim at sunset, a moonlit silhouette at night), bubble trails as it dives and fizz after a breach, glassy **fluke prints** left on the water after tail beats, and richer sounds (a breathy voice, the blow, slaps, thumps and droplets) placed left or right where the whale is, through a soft underwater echo.
+  - **Fewer surprises** (Settings → Sound): no screen shake, no drops on the screen, no buzz, quieter whales. On by default if your device asks for reduced motion. Model `public/models/whale.glb`, reshaped as it loads; `src/whale/Whale.js`.
 - **Idle drift**: after a few seconds without input the view floats slowly in a lazy circle.
 - **Ambient sound**: generated waves, wind and a soft pad (no audio files). It starts on the first tap; the speaker button mutes it, and the choice is remembered.
 - **Phones**: the same quality as desktop (up to 2x pixel ratio, 4x MSAA, full-resolution bloom, same water detail and particles). The pixel ratio only steps down (never below 1x) if the GPU is actually too slow; a screen capped at 30 fps (battery saver) keeps full sharpness.
 
-URL options: `?tod=0..4` starts at a fixed time of day (0 Dawn … 4 Night, manual mode), `?quality=fixed` turns off automatic quality, `?whale=pass|breach|bubble|dive` sends a whale past straight away.
+URL options: `?tod=0..4` starts at a fixed time of day (0 Dawn … 4 Night, manual mode), `?quality=fixed` turns off automatic quality, `?whale=pass|breach|bubble|dive|pecslap|taillob|spyhop|log|under` sends a whale past straight away (add `&whalegroup=calf|pod` or `&whalekind=white|glow`).
 
 ## Structure
 
