@@ -779,7 +779,7 @@ function chaseCamera(dt) {
   chase.turn += ((boat.input.turn || 0) - chase.turn) * Math.min(1, dt * 2);
   chase.sp += (Math.max(0, boat.speed) / boat.maxSpeed - chase.sp) * Math.min(1, dt * 1.5);
   const ch = chase.heading, fx = Math.cos(ch), fz = -Math.sin(ch), rx = Math.sin(ch), rz = Math.cos(ch);
-  const D = 10.5 + 3.5 * chase.sp, H = 4.1 + 0.8 * chase.sp, drift = chase.turn * 1.4;   // pulls back at speed; drifts out of a turn
+  const D = 14 + 3.5 * chase.sp, H = 5.4 + 0.8 * chase.sp, drift = chase.turn * 1.6;   // pulls back at speed; drifts out of a turn
   chase.pos.set(bx - fx * D + rx * drift, ocean.base + H, bz - fz * D + rz * drift);
   chase.look.set(bx + fx * 6, ocean.base + 0.2, bz + fz * 6);
   // a whale breaching nearby: a short swing toward it
