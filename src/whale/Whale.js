@@ -2,10 +2,15 @@
 //
 // The model (public/models/whale.glb) is reshaped when it loads so it reads well
 // from above: a broad, rounded head, a massive torso, a slim tail stock, big
-// two-lobed flukes and long pectoral fins laid out flat and swept back. It is
-// drawn in a soft, painterly way just under the surface: tinted by the sea's own
-// colours (deeper = more tinted, very deep = gone), mottled skin, pale scars, a
-// soft rim light and caustic light rippling over its back.
+// two-lobed flukes and long pectoral fins laid out flat and swept back. About six
+// boat lengths long.
+//
+// It is coloured from the sea's own palette every frame (so it is pink at dawn,
+// gold at sunset, moonlit at night) and shaded in the sea's flat cartoon tones,
+// lit by the same sun. What is under the surface is drawn into its own picture
+// (layer UNDER_LAYER) that the water shader lays in beneath its foam, glints,
+// ripples, cloud shadows and weather, wobbling with the waves; only what breaks
+// the surface is drawn on top.
 //
 // A visit: a faint sonar ping, then a dark shadow rises from the deep and it
 // passes beside the boat, blowing now and then (a little rainbow in the sun,
@@ -21,15 +26,19 @@
 //   whale.hit(x, z)            // is (x, z) on the whale's back?
 //   whale.poke()               // it calls back
 //   whale.visit({ event })     // start a visit now ('breach' | 'bubble' | 'dive' | 'pass')
+//   UNDER_LAYER                // render this layer into a target and hand it to the water (see main.js)
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const MODEL = '/models/whale.glb';
-const SCALE = 1.55;            // ≈ 23 units nose to fluke: about ten boat lengths
-const DEPTH = 2.7;             // swimming depth: the back just under the surface
-const DEEP = 6.4;              // arriving: a dark shadow down in the deep
+const SCALE = 0.9;             // ≈ 13.5 units nose to fluke: about six boat lengths
+const DEPTH = 1.65;            // swimming depth: the back just under the surface
+const DEEP = 4.4;              // arriving: a dark shadow down in the deep
+const K = SCALE / 1.55;        // the moves were tuned for a bigger whale: heights scale with it
+const GRAV = 22;               // gravity for the leap (cartoon-strong: a fast, snappy arc)
+export const UNDER_LAYER = 6;  // the underwater whale is drawn on this layer only
 const SPEED = 2.4;             // units / s — slow and majestic
 const REACH = 46;              // it appears / leaves this far from the view centre
 const BODY_HALF = 7.6 * SCALE, BODY_W = 2.5 * SCALE;   // hit ellipse
@@ -49,11 +58,11 @@ const lift = x => THREE.MathUtils.smoothstep(-x, 2.5, 7.0) * 1.1;          // th
 const shape = v => { v.z *= prof(PW, v.x); v.y = YC + (v.y - YC) * prof(PH, v.x) + lift(v.x); return v; };
 const FLUKE_LEN = 1.3, FLUKE_SPAN = 1.45;
 
-// colours: deep teal / blue-green, lighter fins, pale patches
-const COL = {
-  skin_body_painted: '#86d0cc', skin_teal_slate: '#3f8288', skin_teal_slate_0: '#3f8288', skin_teal_slate_1: '#3f8288',
-  groove_deep_teal: '#7fb9b4', belly_pale_teal: '#a9cfc8', fin_white: '#cfe6df', patch_white: '#c6dcd6',
-  mouth_line: '#16323a', blowhole_dark: '#122a30', eye_black: '#0d1d22',
+// which of the sea's colours each material of the model takes (see whaleMat)
+const ROLE = {
+  skin_body_painted: 0, skin_teal_slate: 0, skin_teal_slate_0: 0, skin_teal_slate_1: 0,
+  groove_deep_teal: 6, belly_pale_teal: 1, fin_white: 2, patch_white: 3,
+  mouth_line: 4, blowhole_dark: 4, eye_black: 4,
 };
 
 const anc = (o, re) => { for (let p = o; p; p = p.parent) if (re.test(p.name || '')) return p.name; return null; };
@@ -65,78 +74,94 @@ function key(t, T, V) {
   return V[V.length - 1];
 }
 
-function softGradient() {   // four soft bands: painterly, not hard cel
-  const tex = new THREE.DataTexture(new Uint8Array([70, 120, 170, 220]), 4, 1, THREE.RedFormat);
-  tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
-  return tex;
-}
-
 // ---------------------------------------------------------------- the look
-function paint(mat, uni, ink) {
-  mat.transparent = true;
-  mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, uni);
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>
-        attribute float aKind; attribute float aFin;
-        uniform float uPhase; uniform float uBeat; uniform float uSway; uniform float uFlex; uniform float uCurl; uniform float uGulp;
-        varying vec3 vLoc; varying vec3 vW; varying float vKind;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vLoc = transformed; vKind = aKind;
+// mode: 'under' (drawn into the water's whale picture), 'above' (only what breaks
+// the surface, drawn in the scene), with an ink outline for each.
+function whaleMat(uni, mode, ink) {
+  const under = mode === 'under';
+  return new THREE.ShaderMaterial({
+    uniforms: uni, transparent: true, depthWrite: !ink, side: ink ? THREE.BackSide : THREE.DoubleSide,
+    vertexShader: `
+      attribute float aKind; attribute float aFin; attribute float aRole; attribute float aShade;
+      uniform float uPhase; uniform float uBeat; uniform float uSway; uniform float uFlex; uniform float uCurl; uniform float uGulp;
+      varying vec3 vLoc; varying vec3 vW; varying vec3 vN; varying float vKind; varying float vRole; varying float vShade;
+      void main() {
+        vec3 tr = position;
+        vLoc = tr; vKind = aKind; vRole = aRole; vShade = aShade;
         // the flukes curl about their root (in a dive they fold back to show their underside)
-        float cw = smoothstep(-5.8, -6.6, transformed.x);
+        float cw = smoothstep(-5.8, -6.6, tr.x);
         if (cw > 0.0 && uCurl != 0.0) {
-          vec2 r = vec2(transformed.x + 6.2, transformed.y - 0.9); float ca0 = cos(uCurl * cw), sa0 = sin(uCurl * cw);
-          transformed.x = -6.2 + r.x * ca0 - r.y * sa0; transformed.y = 0.9 + r.x * sa0 + r.y * ca0;
+          vec2 r = vec2(tr.x + 6.2, tr.y - 0.9); float c0 = cos(uCurl * cw), s0 = sin(uCurl * cw);
+          tr.x = -6.2 + r.x * c0 - r.y * s0; tr.y = 0.9 + r.x * s0 + r.y * c0;
         }
         // lunge feeding: the pleated throat balloons
         if (uGulp > 0.0 && aFin == 0.0) {
-          float gw = smoothstep(0.0, 2.5, transformed.x) * smoothstep(-0.1, -1.1, transformed.y) * (1.0 - smoothstep(6.0, 7.4, transformed.x));
-          transformed.y -= uGulp * gw * 1.1; transformed.z *= 1.0 + 0.4 * uGulp * gw;
+          float gw = smoothstep(0.0, 2.5, tr.x) * smoothstep(-0.1, -1.1, tr.y) * (1.0 - smoothstep(6.0, 7.4, tr.x));
+          tr.y -= uGulp * gw * 1.1; tr.z *= 1.0 + 0.4 * uGulp * gw;
         }
         // the swim: a wave runs down the body, growing toward the tail (up-and-down beat, a little sway)
-        float bt = clamp((2.0 - transformed.x) / 9.0, 0.0, 1.0); bt *= bt;
-        float wv = transformed.x * 0.42 - uPhase;
-        transformed.y += uBeat * bt * sin(wv);
-        transformed.z += uSway * bt * sin(wv + 1.3);
-        transformed.y += abs(aFin) * uFlex;                       // the long fins flex softly
-        ${ink ? 'transformed += normalize(normal) * 0.035;' : ''}
-        vW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>
-        varying vec3 vLoc; varying vec3 vW; varying float vKind;
-        uniform float uSurf; uniform vec3 uDeep; uniform vec3 uMid; uniform float uT; uniform float uFade; uniform float uLight;
-        float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-        float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-          return mix(mix(mix(h3(i), h3(i+vec3(1,0,0)), f.x), mix(h3(i+vec3(0,1,0)), h3(i+vec3(1,1,0)), f.x), f.y),
-                     mix(mix(h3(i+vec3(0,0,1)), h3(i+vec3(1,0,1)), f.x), mix(h3(i+vec3(0,1,1)), h3(i+vec3(1,1,1)), f.x), f.y), f.z); }
-        float fbm(vec3 p){ return 0.55*n3(p) + 0.3*n3(p*2.1) + 0.15*n3(p*4.3); }`)
-      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
-        vec3 c = gl_FragColor.rgb;
-        ${ink ? '' : `
-        // painterly skin: turquoise & grey mottling, scattered pale scars, smoother on top
-        float m = fbm(vLoc * vec3(0.7, 1.2, 1.2));
-        c = mix(c, c * vec3(1.25, 1.45, 1.4) + vec3(0.02, 0.06, 0.06), smoothstep(0.58, 0.72, m) * 0.55 * vKind);
-        c = mix(c, vec3(dot(c, vec3(0.33))) * 1.15, smoothstep(0.62, 0.8, fbm(vLoc * 1.9 + 7.0)) * 0.35 * vKind);
-        float scar = step(0.985, h3(floor(vLoc * vec3(3.0, 6.0, 6.0)))) * step(vLoc.y, 0.6) * vKind;
-        c = mix(c, vec3(0.75, 0.85, 0.82), scar * 0.7);
-        // soft rim light on the jaw, fin edges and tail
-        vec3 nv = normalize(vNormal), vv = normalize(vViewPosition);
-        c += vec3(0.25, 0.48, 0.47) * pow(1.0 - abs(dot(nv, vv)), 2.2) * 0.45 * (0.35 + 0.65 * uLight);`}
-        // under the water: tinted toward the sea, caustics on the back; very deep fades away
+        float bt = clamp((2.0 - tr.x) / 9.0, 0.0, 1.0); bt *= bt;
+        float wv = tr.x * 0.42 - uPhase;
+        tr.y += uBeat * bt * sin(wv);
+        tr.z += uSway * bt * sin(wv + 1.3);
+        tr.y += abs(aFin) * uFlex;                                  // the long fins flex
+        ${ink ? `tr += normalize(normal) * ${under ? '0.05' : '0.07'};` : ''}
+        vec4 wp = modelMatrix * vec4(tr, 1.0); vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform vec3 uBack; uniform vec3 uBelly; uniform vec3 uFin; uniform vec3 uPatch; uniform vec3 uDark; uniform vec3 uTail; uniform vec3 uGroove;
+      uniform vec3 uDeep; uniform vec3 uMid; uniform vec3 uRimCol; uniform vec3 uSunCol; uniform vec2 uSunDir;
+      uniform float uSurf; uniform float uT; uniform float uFade; uniform float uLight;
+      varying vec3 vLoc; varying vec3 vW; varying vec3 vN; varying float vKind; varying float vRole; varying float vShade;
+      float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(mix(h3(i), h3(i+vec3(1,0,0)), f.x), mix(h3(i+vec3(0,1,0)), h3(i+vec3(1,1,0)), f.x), f.y),
+                   mix(mix(h3(i+vec3(0,0,1)), h3(i+vec3(1,0,1)), f.x), mix(h3(i+vec3(0,1,1)), h3(i+vec3(1,1,1)), f.x), f.y), f.z); }
+      float fbm(vec3 p){ return 0.55*n3(p) + 0.3*n3(p*2.1) + 0.15*n3(p*4.3); }
+      void main() {
         float depth = uSurf - vW.y;
-        float d = clamp(depth / 4.0, 0.0, 1.0), under = step(0.0, depth);
+        ${under ? 'if (depth < -0.03) discard;      // only what is under the surface' : 'if (depth > 0.03) discard;       // only what breaks the surface'}
+        float d = clamp(depth / 3.0, 0.0, 1.0);
+        float fade = uFade * (1.0 - smoothstep(5.0, 9.0, depth));
+        ${ink ? `
+        vec3 c = mix(uDark, uDeep * 0.55, d * 0.7);
+        gl_FragColor = vec4(c, ${under ? '0.38 * (1.0 - 0.7 * d)' : '0.9'} * fade);
+        ` : `
+        // colours straight from the sea's palette (set every frame)
+        vec3 base;
+        if (vRole < 0.5) base = mix(uBack, uGroove, smoothstep(0.45, 0.9, vShade));    // body: the model's painted light areas lean pale
+        else if (vRole < 1.5) base = uBelly; else if (vRole < 2.5) base = uFin; else if (vRole < 3.5) base = uPatch;
+        else if (vRole < 4.5) base = uDark; else if (vRole < 5.5) base = uTail; else base = uGroove;
+        // flat cartoon tones (three, crisp-edged), lit by the same sun as the water
+        vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
+        vec3 L = normalize(vec3(uSunDir.x, 1.3, uSunDir.y));
+        float nl = dot(N, L), aa = fwidth(nl) * 1.5 + 0.002;
+        float tone = mix(0.64, 0.82, smoothstep(-0.05 - aa, -0.05 + aa, nl));
+        tone = mix(tone, 1.0, smoothstep(0.5 - aa, 0.5 + aa, nl));
+        vec3 c = base * tone * mix(vec3(1.0), uSunCol, 0.35);
+        // skin: a few flat, crisp-edged lighter blotches and pale scars (smoother on top)
+        float m = fbm(vLoc * vec3(0.7, 1.2, 1.2)), am = fwidth(m) + 0.004;
+        c = mix(c, mix(c, uMid, 0.55), smoothstep(0.62 - am, 0.62 + am, m) * 0.6 * vKind);
+        float scar = step(0.985, h3(floor(vLoc * vec3(3.0, 6.0, 6.0)))) * step(vLoc.y, 0.6) * vKind;
+        c = mix(c, uPatch, scar * 0.8);
+        // a crisp rim of light on the jaw, fin edges and tail
+        vec3 V = normalize(cameraPosition - vW);
+        float rimv = 1.0 - abs(dot(N, V)), ar = fwidth(rimv) + 0.003;
+        c += uRimCol * smoothstep(0.66 - ar, 0.66 + ar, rimv) * 0.22 * (0.4 + 0.6 * uLight);
+        ${under ? `
+        // under the water: caustics dance on the back; tinted toward the sea; deeper = a dark shape
         float ca = sin(vW.x * 1.7 + sin(vW.z * 1.3 + uT) * 1.4) * sin(vW.z * 1.9 + sin(vW.x * 1.1 - uT * 0.8) * 1.2);
-        c += vec3(0.55, 0.85, 0.85) * pow(max(ca, 0.0), 6.0) * 0.22 * under * (1.0 - d) * uLight;
-        c = mix(c, mix(uMid, uDeep, d) * 0.85, 0.16 + 0.34 * d * under);      // continuous across the waterline
-        // deeper still it is just a dark shape: a shadow rising from the deep
-        float sh = smoothstep(3.6, 6.2, depth);
+        c += uRimCol * pow(max(ca, 0.0), 6.0) * 0.2 * (1.0 - d) * uLight;
+        c = mix(c, mix(uMid, uDeep, d) * 0.85, 0.2 + 0.4 * d);
+        float sh = smoothstep(2.3, 4.3, depth);
         c = mix(c, uDeep * 0.45, sh * 0.8);
-        gl_FragColor.rgb = c;
-        float a = ${ink ? '0.32 * (1.0 - 0.7 * d)' : 'mix(1.0, 0.96 - 0.2 * d, under)'};
-        gl_FragColor.a = a * uFade * (1.0 - 0.3 * sh) * (1.0 - smoothstep(7.5, 13.0, depth));`);
-  };
-  return mat;
+        gl_FragColor = vec4(c, (0.95 - 0.2 * d) * (1.0 - 0.3 * sh) * fade);` : `
+        gl_FragColor = vec4(c, fade);`}
+        `}
+      }`,
+  });
 }
 
 // ---------------------------------------------------------------- cartoon foam
@@ -252,11 +277,17 @@ export class Whale {
     this.uni = {
       uSurf: { value: ocean.base }, uDeep: { value: new THREE.Color() }, uMid: { value: new THREE.Color() },
       uT: { value: 0 }, uFade: { value: 0 }, uLight: { value: 1 },
+      uBack: { value: new THREE.Color() }, uBelly: { value: new THREE.Color() }, uFin: { value: new THREE.Color() },
+      uPatch: { value: new THREE.Color() }, uDark: { value: new THREE.Color() }, uTail: { value: new THREE.Color() },
+      uGroove: { value: new THREE.Color() }, uRimCol: { value: new THREE.Color() },
+      uSunCol: { value: ocean.uniforms.uLightCol.value }, uSunDir: { value: ocean.uniforms.uLightDir.value },
       uPhase: { value: 0 }, uBeat: { value: 0.55 }, uSway: { value: 0.22 }, uFlex: { value: 0 }, uCurl: { value: 0 }, uGulp: { value: 0 },
     };
     this.group = new THREE.Group(); this.group.visible = false;   // position + heading on the sea
     this.body = new THREE.Group(); this.group.add(this.body);     // pitch / roll / scale
     this.body.scale.setScalar(SCALE);
+    this.body.rotation.order = 'ZYX';                            // roll spins it round its own long axis, then pitch
+    this.shadow = this._makeShadow(); scene.add(this.shadow);
     scene.add(this.group);
     this.foam = new Foam(scene);
     this.glow = new Foam(scene, 160, { glow: true });           // night: the blow sparkles with plankton
@@ -270,7 +301,7 @@ export class Whale {
     let root;
     try { root = (await new GLTFLoader().loadAsync(MODEL)).scene; } catch (e) { console.warn('whale model failed to load', e); return; }
     root.updateMatrixWorld(true);
-    const inv = root.matrixWorld.clone().invert(), col = new THREE.Color(), parts = [], inkParts = [], fins = {};
+    const inv = root.matrixWorld.clone().invert(), parts = [], inkParts = [], fins = {};
     const list = []; root.traverse(o => o.isMesh && list.push(o));
     for (const o of list) {
       const g = o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld));
@@ -285,16 +316,22 @@ export class Whale {
         for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).sub(c0).multiplyScalar(1.7).add(c0); shape(v); pos.setXYZ(i, v.x, v.y, v.z); }
       }
       else for (let i = 0; i < pos.count; i++) { shape(v.fromBufferAttribute(pos, i)); pos.setXYZ(i, v.x, v.y, v.z); }
-      // colour per vertex (the body keeps the model's painted shading), skin flag, fin flag
-      const name = o.material.name;
-      col.set(tail ? '#2f6c74' : fin ? (/knob/.test(o.name) ? '#d4ebe5' : '#8cc3be') : (COL[name] || o.material.color));
-      const painted = name === 'skin_body_painted' && g.attributes.color, n = pos.count;
-      const cArr = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) {
-        const r = painted ? painted.getX(i) : 1, gg = painted ? painted.getY(i) : 1, b = painted ? painted.getZ(i) : 1;
-        cArr[i * 3] = col.r * r; cArr[i * 3 + 1] = col.g * gg; cArr[i * 3 + 2] = col.b * b;
+      // which palette colour each part takes (0 back, 1 belly, 2 fin, 3 pale patch, 4 dark detail, 5 tail, 6 groove);
+      // the body keeps the model's painted light/dark as a shade (0 … 1)
+      const name = o.material.name, n = pos.count;
+      const role = tail ? (/mottle/.test(o.name) ? 3 : 5)
+        : fin ? (/knob/.test(o.name) ? 3 : /skin_teal_slate/.test(name) ? 0 : 2)
+        : ROLE[name] ?? 0;
+      const painted = name === 'skin_body_painted' && g.attributes.color;
+      const shade = new Float32Array(n).fill(/skin_teal_slate/.test(name) ? 0.2 : 0.5);
+      if (painted) {
+        let lo = Infinity, hi = -Infinity;
+        for (let i = 0; i < n; i++) { const l = painted.getX(i) * 0.3 + painted.getY(i) * 0.55 + painted.getZ(i) * 0.15; shade[i] = l; lo = Math.min(lo, l); hi = Math.max(hi, l); }
+        for (let i = 0; i < n; i++) shade[i] = (shade[i] - lo) / Math.max(1e-4, hi - lo);
       }
-      g.setAttribute('color', new THREE.BufferAttribute(cArr, 3));
+      if (g.attributes.color) g.deleteAttribute('color');
+      g.setAttribute('aRole', new THREE.BufferAttribute(new Float32Array(n).fill(role), 1));
+      g.setAttribute('aShade', new THREE.BufferAttribute(shade, 1));
       g.setAttribute('aKind', new THREE.BufferAttribute(new Float32Array(n).fill(tail || /skin_body_painted|skin_teal_slate/.test(name) ? 1 : 0), 1));
       g.setAttribute('aFin', new THREE.BufferAttribute(new Float32Array(n), 1));
       parts.push({ g, fin, ink: /^(body|flukes|throat)$/.test(o.name) });
@@ -327,12 +364,16 @@ export class Whale {
       });
     }
     const flat = parts.map(p => { p.g.computeVertexNormals(); const g = p.g.index ? p.g.toNonIndexed() : p.g; if (p.ink) inkParts.push(g); return g; });
-    const gradientMap = softGradient();
-    this.mesh = new THREE.Mesh(mergeGeometries(flat), paint(new THREE.MeshToonMaterial({ color: '#ffffff', vertexColors: true, gradientMap, side: THREE.DoubleSide }), this.uni, false));
-    this.ink = new THREE.Mesh(mergeGeometries(inkParts), paint(new THREE.MeshBasicMaterial({ color: '#0d2a33', side: THREE.BackSide, depthWrite: false }), this.uni, true));
-    this.mesh.renderOrder = 2; this.ink.renderOrder = 1;          // over the (see-through) sea surface
-    this.mesh.frustumCulled = this.ink.frustumCulled = false;     // the vertex shader bends it beyond its bounds
-    this.body.add(this.ink, this.mesh);
+    const geo = mergeGeometries(flat), inkGeo = mergeGeometries(inkParts);
+    // under the surface: drawn on its own layer into the picture the water lays in under its foam and glints
+    this.under = new THREE.Mesh(geo, whaleMat(this.uni, 'under', false));
+    this.underInk = new THREE.Mesh(inkGeo, whaleMat(this.uni, 'under', true));
+    // what breaks the surface (a breach, a lunge, the flukes): drawn in the scene, over the water
+    this.mesh = new THREE.Mesh(geo, whaleMat(this.uni, 'above', false));
+    this.ink = new THREE.Mesh(inkGeo, whaleMat(this.uni, 'above', true));
+    this.under.layers.set(UNDER_LAYER); this.underInk.layers.set(UNDER_LAYER);
+    this.mesh.renderOrder = this.under.renderOrder = 2; this.ink.renderOrder = this.underInk.renderOrder = 1;
+    for (const m of [this.under, this.underInk, this.mesh, this.ink]) { m.frustumCulled = false; this.body.add(m); }   // the shader bends it beyond its bounds
     this.ready = true;
   }
 
@@ -357,6 +398,7 @@ export class Whale {
   }
 
   _end() {
+    this.timeScale = 1; this.shadow.visible = false;
     this.uni.uCurl.value = 0; this.uni.uGulp.value = 0; this._sung = false;
     this.active = false; this.group.visible = false; this.event = null;
     this.wait = 70 + Math.random() * 70;
@@ -364,7 +406,7 @@ export class Whale {
 
   /** Is the water point (x, z) on the whale (only while it is close enough to see)? */
   hit(x, z) {
-    if (!this.active || this.uni.uFade.value < 0.5 || this.depth > 5) return false;
+    if (!this.active || this.uni.uFade.value < 0.5 || this.depth > 3.5) return false;
     const c = this._centre(), dx = x - c.x, dz = z - c.z, h = this.heading;
     const lx = dx * Math.cos(h) - dz * Math.sin(h), lz = dx * Math.sin(h) + dz * Math.cos(h);
     return (lx / BODY_HALF) ** 2 + (lz / BODY_W) ** 2 < 1;
@@ -394,6 +436,30 @@ export class Whale {
     if (!glow && (env.light || 0) > 0.62 && (env.rain || 0) < 0.15) { this._bow = { t: 0, x: b.x, y: base + 2.6 * size, z: b.z, s: size }; }
   }
 
+  // its shadow on the water while it is out of it: slides away from the sun and fades as it rises
+  _makeShadow() {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.6, 'rgba(255,255,255,0.8)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, color: '#000000', opacity: 0 }));
+    m.renderOrder = 2; m.visible = false; m.frustumCulled = false;
+    return m;
+  }
+
+  _updateShadow() {
+    const m = this.shadow, c = this._point(-0.6, 0, 0), h = c.y - this.ocean.base;
+    if (!this.active || h < -0.6) { m.visible = false; return; }
+    const sun = this.ocean.uniforms.uLightDir.value, len = 14 * SCALE * Math.max(0.3, Math.abs(Math.cos(this.pitch)));
+    m.visible = true;
+    m.position.set(c.x - sun.x * h * 0.6, this.ocean.base + 0.04, c.z - sun.y * h * 0.6);
+    m.rotation.y = this.heading;
+    m.scale.set(len, 1, 3.4 * SCALE * (1 - 0.25 * THREE.MathUtils.clamp(h / 6, 0, 1)));
+    m.material.color.copy(this._pal?.[0] || m.material.color).multiplyScalar(0.35);
+    m.material.opacity = 0.42 * (1 - THREE.MathUtils.smoothstep(h, 0, 7)) * this.uni.uFade.value;
+  }
+
   _makeRainbow() {
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uA: { value: 0 } },
@@ -418,7 +484,7 @@ export class Whale {
     m.visible = true; m.material.uniforms.uA.value = a;
     m.position.set(B.x, B.y - 1.4 * B.s, B.z);
     if (this.camera) m.quaternion.copy(this.camera.quaternion);   // always faces you
-    m.scale.setScalar(5.5 * B.s);
+    m.scale.setScalar(4 * B.s);
   }
 
   // a point on the whale in its own (unscaled model) coordinates → world, ignoring the swim wave
@@ -438,7 +504,7 @@ export class Whale {
       const p = this._point(lx, 0, 0);
       if (prev && (prev.y - base) * (p.y - base) <= 0) {
         for (let i = 0; i < n; i++) {
-          const a = Math.random() * 6.283, r = (1.6 + Math.random() * 1.6) * spread, sp = 1 + Math.random() * 1.5;
+          const a = Math.random() * 6.283, r = (1.1 + Math.random() * 1.1) * spread, sp = 1 + Math.random() * 1.5;
           this.foam.add(p.x + Math.cos(a) * r, base, p.z + Math.sin(a) * r, 0.5 + Math.random() * 0.7, 1.6 + Math.random() * 1.2, Math.cos(a) * sp, 0, Math.sin(a) * sp, 1.3, a);
           if (Math.random() < 0.35) this.foam.add(p.x + Math.cos(a) * r * 0.8, base + 0.2, p.z + Math.sin(a) * r * 0.8, 0.2 + Math.random() * 0.25, 1.6, Math.cos(a) * sp * 1.5, 2 + Math.random() * 3, Math.sin(a) * sp * 1.5);
         }
@@ -459,14 +525,28 @@ export class Whale {
    *   focus: the centre of the view; boat: where the boat is (no breaching on top of it, swims alongside it);
    *   allowed: false while something covers the sea (no new visits); calm: quiet weather (night song)
    */
-  update(dt, env = {}) {
+  update(dtReal, env = {}) {
+    const dt = dtReal * (this.timeScale || 1);      // a breach slows time for a beat at the top
     const { focus, boat, boatSpeed = 0, allowed = true, light = 1, night = 0, calm = false } = env;
     this._env = env;
     if (focus) this._focus = focus;
     if (boat) this.boatAt = boat;
     const U = this.uni, o = this.ocean.uniforms, m = o.uMix.value;
-    U.uDeep.value.copy(o.uPalA.value[1]).lerp(o.uPalB.value[1], m);
-    U.uMid.value.copy(o.uPalA.value[2]).lerp(o.uPalB.value[2], m);
+    // every colour comes from the sea's palette right now: navy, deep, mid, shallow, bright, foam
+    const P = this._pal ||= Array.from({ length: 6 }, () => new THREE.Color());
+    for (let i = 0; i < 6; i++) P[i].copy(o.uPalA.value[i]).lerp(o.uPalB.value[i], m);
+    U.uDeep.value.copy(P[1]); U.uMid.value.copy(P[2]);
+    U.uBack.value.copy(P[0]).lerp(P[1], 0.45);             // darker than the water around it, so it reads
+    U.uGroove.value.copy(P[2]).lerp(P[3], 0.15);
+    U.uBelly.value.copy(P[3]).lerp(P[5], 0.22).lerp(P[2], 0.15);
+    U.uFin.value.copy(P[3]).lerp(P[4], 0.55);
+    U.uPatch.value.copy(P[4]).lerp(P[5], 0.7);
+    U.uDark.value.copy(P[0]).multiplyScalar(0.45);
+    U.uTail.value.copy(P[0]).lerp(P[1], 0.3);
+    U.uRimCol.value.copy(P[4]);
+    // at night the sea's own colours are very dark: a moonlit back and a stronger rim keep it visible
+    const nt = env.night || 0;
+    if (nt > 0) { U.uBack.value.lerp(P[3], 0.45 * nt); U.uTail.value.lerp(P[3], 0.35 * nt); U.uRimCol.value.lerp(P[5], 0.5 * nt).multiplyScalar(1 + nt); }
     U.uSurf.value = this.ocean.base; U.uLight.value = THREE.MathUtils.clamp(light, 0.25, 1);
     U.uT.value += dt;
     // the same foam colour as the sea's own foam (quieter at night)
@@ -495,14 +575,15 @@ export class Whale {
     this.travelled += this.speed * dt;
     U.uPhase.value += dt * (1.3 + this.speed * 0.25);
     this.flex = Math.max(0, this.flex - dt * 0.6);
-    U.uFlex.value = Math.sin(U.uT.value * 0.9) * 0.08 + Math.sin(U.uT.value * 4) * 0.12 * this.flex;
+    U.uFlex.value = this._flexOverride ?? (Math.sin(U.uT.value * 0.9) * 0.08 + Math.sin(U.uT.value * 4) * 0.12 * this.flex);
+    this._flexOverride = undefined; this.uni.uBeat.value += (0.55 - this.uni.uBeat.value) * Math.min(1, dt * 2);
 
     // events
     const f = this._focus || this.pos, ahead = this.pos.clone().sub(f).dot(this.dir);   // < 0 still coming, > 0 passed
     const boatClear = d => !this.boatAt || this.boatAt.distanceTo(this._point(d, 0, 0).setY(0)) > 11;
     // the boat close by: it slows, rolls to look up at it with one eye, swims alongside a while
     const C0 = this._centre(), toBoat = this.boatAt ? this.boatAt.clone().sub(C0).setY(0) : null;
-    if (!this.event && !this._curiousDone && toBoat && ahead > -14 && toBoat.length() < 12.5 && this.depth < 3.6) {
+    if (!this.event && !this._curiousDone && toBoat && ahead > -14 && toBoat.length() < 9.5 && this.depth < 2.6) {
       this._curiousDone = true; this.curious = 7; this.on?.('call', 0.45);
       this._lookSide = toBoat.dot(new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading))) > 0 ? 1 : -1;
     }
@@ -524,7 +605,7 @@ export class Whale {
       const want = DEPTH + (DEEP - DEPTH) * (1 - THREE.MathUtils.smoothstep(ahead, -30, -17)) + Math.sin(this._wander * 0.5) * 0.25;
       this.depth += (want - this.depth) * Math.min(1, dt * 0.8); this.pitch *= 1 - Math.min(1, dt);
       // now and then it blows
-      if (this.depth < 3.4 && (this._blowAt -= dt) <= 0) { this._blowAt = 9 + Math.random() * 6; this.blow(1); }
+      if (this.depth < 2.5 && (this._blowAt -= dt) <= 0) { this._blowAt = 9 + Math.random() * 6; this.blow(1); }
     }
     if (this.rollKick) { this.roll += this.rollKick * dt * 3; this.rollKick *= 1 - Math.min(1, dt * 2.5); if (Math.abs(this.rollKick) < 0.01) this.rollKick = 0; }
     if (this.event !== 'breach' && this.curious <= 0) this.roll *= 1 - Math.min(1, dt * 0.8);
@@ -539,11 +620,12 @@ export class Whale {
     const inView = 1 - THREE.MathUtils.smoothstep(Math.abs(ahead), REACH - 12, REACH);
     U.uFade.value += (inView - U.uFade.value) * Math.min(1, dt * 2);
     // while it glides just under the surface, the water parts over its head and back
-    if (!this.event && this.depth < 3.4) this._wake(dt);
+    if (!this.event && this.depth < 2.5) this._wake(dt);
 
     // the camera rises to take it in whole while it is close
     const c = this._centre();
     this.cameraWant = this.event === 'dive' && this.eventT > 4 ? 0 : 1 - THREE.MathUtils.smoothstep(Math.hypot(c.x - f.x, c.z - f.z), 18, 34);
+    this._updateShadow();
     if ((ahead > REACH && !this.event) || this.event === 'done') this._end();
   }
 
@@ -551,12 +633,12 @@ export class Whale {
     const base = this.ocean.base;
     this._wakeT = (this._wakeT || 0) - dt;
     if (this._wakeT > 0) return;
-    this._wakeT = 0.09;
+    this._wakeT = 0.16;
     // a soft bow cushion where the head pushes the water, streaks along the spine
     const h = this._point(6.4 + Math.random() * 0.9, 0.9, (Math.random() - 0.5) * 2.6), r = this.heading + (Math.random() - 0.5) * 0.4;
-    this.foam.add(h.x, base, h.z, 0.55 + Math.random() * 0.5, 2.4 + Math.random(), this.dir.x * 0.5, 0, this.dir.z * 0.5, 1.7, r);
+    this.foam.add(h.x, base, h.z, 0.4 + Math.random() * 0.4, 2.4 + Math.random(), this.dir.x * 0.5, 0, this.dir.z * 0.5, 1.7, r);
     const s = this._point(Math.random() * 7 - 2.5, 1.2, (Math.random() - 0.5) * 1.4);
-    if (Math.random() < 0.5) this.foam.add(s.x, base, s.z, 0.3 + Math.random() * 0.3, 2 + Math.random(), 0, 0, 0, 2.6, r);
+    if (Math.random() < 0.18) this.foam.add(s.x, base, s.z, 0.22 + Math.random() * 0.2, 1.6 + Math.random(), 0, 0, 0, 2.6, r);
     if ((this._ringT = (this._ringT || 0) - 0.05) <= 0) { this._ringT = 0.9; this.ocean.addRipple(h.x, h.z, 0.45); }
   }
 
@@ -564,7 +646,7 @@ export class Whale {
 
   // bubble-net feeding: circle below blowing a ring of bubbles, then lunge up through the middle
   _startBubble() {
-    const R = 5.2, right = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
+    const R = 4.2, right = new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading));
     // put the ring on the side away from the boat (and well clear of it)
     let side = 1;
     if (this.boatAt) side = this.boatAt.clone().sub(this.pos).dot(right) > 0 ? -1 : 1;
@@ -586,7 +668,7 @@ export class Whale {
         this.pos.set(G.C.x + Math.cos(G.a) * G.R, 0, G.C.z + Math.sin(G.a) * G.R);
         this.heading = Math.atan2(-Math.cos(G.a) * G.spin, -Math.sin(G.a) * G.spin);
         this.dir.set(Math.cos(this.heading), 0, -Math.sin(this.heading));
-        this.depth += (5.6 - this.depth) * Math.min(1, dt * 1.5); this.pitch *= 1 - Math.min(1, dt * 2); this.roll += (0.3 * G.spin - this.roll) * Math.min(1, dt);
+        this.depth += (3.3 - this.depth) * Math.min(1, dt * 1.5); this.pitch *= 1 - Math.min(1, dt * 2); this.roll += (0.3 * G.spin - this.roll) * Math.min(1, dt);
         this.speed = (Math.PI * 2 * G.R) / CIRCLE;
         if ((fx.bub = (fx.bub || 0) - dt) <= 0) {
           fx.bub = 0.03;
@@ -602,34 +684,76 @@ export class Whale {
         const u = t - CIRCLE, T = [0, 1.4, 2.4, 3.4, 4.6, 6.2];
         if (!fx.centre) { fx.centre = 1; this.pos.copy(G.C); this.heading = G.heading; this.dir.copy(G.dir); }
         this.pitch = key(u, T, [0, 1.45, 1.45, 1.3, 1.1, 0.4]);
-        this.depth = key(u, T, [5.6, 15, 6.8, 7.4, 13, 15]);
+        this.depth = key(u, T, [3.3, 8.7, 3.4, 3.9, 7.5, 8.7]);
         this.roll = key(u, T, [0.3 * G.spin, 0, 0.15, 0.25, 0.2, 0]);
         this.uni.uGulp.value = key(u, T, [0, 0, 0.4, 1, 1, 0]);
-        if (u > 1.9 && !fx.out) { fx.out = 1; this._splash(G.C, 1.1, 'out'); this.on?.('crash', { x: G.C.x, z: G.C.z, size: 1.1 }); }
+        if (u > 1.9 && !fx.out) { fx.out = 1; this._splash(G.C, 0.85, 'out'); this.on?.('crash', { x: G.C.x, z: G.C.z, size: 0.9 }); }
         if (u > 1.6 && u < 4.4) this._waterline(3, 1);
         if (u > 6.2) {                                           // carry on, rising from the deep
-          this.event = null; this.pitch = 0; this.roll = 0; this.depth = 12; this.uni.uGulp.value = 0;
+          this.event = null; this.pitch = 0; this.roll = 0; this.depth = 7; this.uni.uGulp.value = 0;
           this.plan = Math.random() < 0.4 ? 'dive' : 'pass'; this.diveAfter = this.pos.clone().sub(this._focus || this.pos).dot(this.dir) + 16;
         }
       }
       return;
     }
     if (this.event === 'breach') {
-      // up out of the water nose first, twist, crash down on its side
-      const T = [0, 0.9, 1.9, 2.9, 3.7, 5.0];
-      this.depth = DEPTH - key(t, T, [0, 4.6, 7.6, 5.2, 0.6, 0]);
-      this.pitch = key(t, T, [0, 0.95, 0.72, -0.1, -0.22, 0]);
-      this.roll = key(t, T, [0, 0.15, 0.7, 1.35, 1.2, 0.3]);
-      this.speed = SPEED * (t < 3.7 ? 1.5 : 1);
-      if (t > 0.45 && !fx.out) { fx.out = 1; this._splash(this._point(5, 0, 0), 1.25, 'out'); }
-      if (t < 4.2) this._waterline(3, 1.2);
-      if (t > 3.05 && !fx.in) { fx.in = 1; const c = this._point(0, 0, 0); this._splash(c, 1.6, 'in'); this.on?.('crash', { x: c.x, z: c.z, size: 1.6 }); }
-      if (t > 5.0) { this.event = null; this.plan = Math.random() < 0.5 ? 'dive' : 'pass'; this.diveAfter = this.pos.clone().sub(this._focus || this.pos).dot(this.dir) + 14; this.speed = SPEED; }
+      const B = fx;
+      if (!B.phase) { B.phase = 'dip'; B.h = -this.depth; B.vy = 0; B.air = 0; }
+      const flick = (B.sheet = (B.sheet || 0) - dt) <= 0;
+      if (B.phase === 'dip') {
+        // building up: a burst of speed, a dip, the tail pumping hard; the water bulges over its head
+        this.speed += (SPEED * 1.7 - this.speed) * Math.min(1, dt * 3);
+        B.h += (-(DEPTH + 1.2) - B.h) * Math.min(1, dt * 3);
+        this.pitch += (-0.22 - this.pitch) * Math.min(1, dt * 4);
+        this.uni.uBeat.value = 1.1; this.uni.uPhase.value += dt * 5;
+        if (t > 0.45 && flick) {
+          B.sheet = 0.04;
+          const hp = this._point(7.6 + Math.random() * 1.5, 0, (Math.random() - 0.5) * 2.4), a = Math.random() * 6.28;
+          this.foam.add(hp.x, base, hp.z, 0.35 + Math.random() * 0.35, 1.2, Math.cos(a) * 1.2, 0, Math.sin(a) * 1.2);
+        }
+        if (t > 0.78) { B.phase = 'air'; B.vy = Math.sqrt(2 * GRAV * (3.6 - B.h)); }   // launch: the centre peaks ~3.6 above the water
+      } else if (B.phase === 'air') {
+        B.air += dt; B.vy -= GRAV * dt; B.h += B.vy * dt;
+        // nose up out of the water, then over the top, rolling round its long axis (the humpback twist)
+        const want = B.vy > 0 ? 1.05 : THREE.MathUtils.mapLinear(Math.max(B.vy, -15), 0, -15, 0.55, -0.35);
+        this.pitch += (want - this.pitch) * Math.min(1, dt * 5);
+        this.roll += dt * 2.15;
+        this.speed += (SPEED * 0.9 - this.speed) * Math.min(1, dt * 2);
+        this.uni.uBeat.value = B.vy > 9 ? 1.2 : 0.3;
+        this._flexOverride = Math.sin(B.air * 7) * 0.55;                     // the long fins flung wide, flapping
+        this.timeScale = Math.abs(B.vy) < 4.5 ? 0.45 : 1;                    // a beat of slow motion at the top
+        const head = this._point(6.8, 0, 0);
+        if (!B.out && head.y > base) { B.out = 1; this._splash(this._point(5.5, 0, 0), 0.95, 'out'); }
+        if (B.air < 1.1 && flick) {                                          // water pouring off its body
+          B.sheet = 0.03;
+          for (let i = 0; i < 2; i++) {
+            const q = this._point(Math.random() * 12 - 6, -0.9, (Math.random() - 0.5) * 2.4);
+            if (q.y > base + 0.3) this.foam.add(q.x, q.y, q.z, 0.14 + Math.random() * 0.16, 1.6, (Math.random() - 0.5) * 0.8, -0.5 + Math.random(), (Math.random() - 0.5) * 0.8);
+          }
+        }
+        if (B.vy < 0 && B.h < 0.45) {                                         // SMACK
+          B.phase = 'down'; B.down = 0; this.timeScale = 1;
+          const c = this._point(0, 0, 0); this._splash(c, 1.25, 'in'); this.on?.('crash', { x: c.x, z: c.z, size: 1.25 });
+        }
+      } else {
+        // under again: the water brakes it, it rolls back upright and swims on
+        B.down += dt; B.vy *= 1 - Math.min(1, dt * 5); B.h += B.vy * dt;
+        B.h += (-(DEPTH + 0.6) - B.h) * Math.min(1, dt * 1.6);
+        this.pitch += (0 - this.pitch) * Math.min(1, dt * 2);
+        if (this.roll < Math.PI * 2) this.roll = Math.min(Math.PI * 2, this.roll + dt * Math.max(0.8, 2.1 - B.down));
+        this.speed += (SPEED - this.speed) * Math.min(1, dt);
+        if (B.down < 0.9) this._waterline(2, 1);
+        if (B.down > 2.2) {
+          this.event = null; this.roll = 0; this.plan = Math.random() < 0.5 ? 'dive' : 'pass';
+          this.diveAfter = this.pos.clone().sub(this._focus || this.pos).dot(this.dir) + 14; this.speed = SPEED;
+        }
+      }
+      this.depth = -B.h;
     } else if (this.event === 'dive') {
       // arch down, the tail rises out of the water dripping, then slides under
       const T = [0, 1.6, 3.2, 4.8, 6.5, 8];
       this.pitch = key(t, T, [0, -0.6, -1.25, -1.4, -1.45, -1.45]);
-      this.depth = key(t, T, [DEPTH, 4.6, 8.4, 11, 14, 16]);
+      this.depth = key(t, T, [DEPTH, 2.7, 4.9, 6.4, 8.1, 9.3]);
       this.speed = SPEED * key(t, T, [1, 0.8, 0.45, 0.3, 0.2, 0.2]);
       this.uni.uCurl.value = key(t, T, [0, -0.5, -1.5, -1.6, -1.2, 0]);
       if (t > 0.8 && t < 5.5) this._waterline(2, 0.7);
@@ -658,6 +782,10 @@ export class Whale {
       const a = Math.random() * 6.283, r = (1.5 + Math.random() * 2) * size, sp = (2 + Math.random() * 3) * size;
       this.foam.add(at.x + Math.cos(a) * r, base + 0.2, at.z + Math.sin(a) * r, (0.25 + Math.random() * 0.4) * size, 2 + Math.random() * 1.5,
         Math.cos(a) * sp, (kind === 'in' ? 6 : 4.5) + Math.random() * 5 * size, Math.sin(a) * sp);
+    }
+    if (kind === 'in') for (let i = 0; i < 34 * size; i++) {   // a ring of white water rushing outward
+      const a = i / (34 * size) * 6.283 + Math.random() * 0.1, r = 1.6 * size, sp = 3.2 + Math.random() * 1.4;
+      this.foam.add(at.x + Math.cos(a) * r, base, at.z + Math.sin(a) * r, (0.35 + Math.random() * 0.3) * size, 1.8 + Math.random() * 0.6, Math.cos(a) * sp, 0, Math.sin(a) * sp, 1.6, -a);
     }
     for (let i = 0; i < 26 * size; i++) {               // the pool of foam left behind
       const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 4 * size;
