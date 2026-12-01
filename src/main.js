@@ -27,6 +27,7 @@ import { Hail } from './weather/Hail.js';
 import { Waterspout } from './weather/Waterspout.js';
 import { Clouds } from './weather/Clouds.js';
 import { FindPeople } from './find/FindPeople.js';
+import { City } from './city/City.js';
 import './styles.css';
 
 const app = document.getElementById('app');
@@ -100,6 +101,7 @@ const seq = new SinkSequence({
   getWind: () => ({ dir: weather.windDir, strength: weather.cur.wind }),   // the paper drifts with the wind
   onDrip: p => spray.drip(p),                                                // water dripping off the wet paper
   onChange: mode => {
+    if (mode !== 'idle' && world === 'city') setWorld('sea');   // letters are written and sent on the sea
     controls.enabled = mode === 'idle';                // the camera holds still during the sequence
     if (mode !== 'idle') marker.hide();
     letter?.onMode(mode);                              // writing overlay, people row, guide text
@@ -126,6 +128,32 @@ chats = new Chats({
   },
 });
 // Find people (the Golden Hour button beside All chats): meet new people; Say hi sends them a friend request
+// --- worlds: the sea (boat) or the city (taxi) — the world button, top right ------------------------
+let world = 'sea', city = null;
+const worldBtn = document.getElementById('world');
+function setWorld(w) {
+  world = w === 'city' ? 'city' : 'sea';
+  city ||= new City({
+    root: app, isTouch,
+    onTick: dt => {                                    // the time of day keeps moving while you're in the city
+      if (state.mode === 'cycle') state.tod = (state.tod + dt * CYCLE_RATE) % 5;
+      else if (state.mode === 'realtime') state.tod = todFromClock();
+      ocean.setTimeOfDay(state.tod);
+      return { tod: ocean.timeOfDay, light: ocean.light };
+    },
+    isPaused: () => !!chats?.isOpen || !!compose?.isOpen || findPeople.isOpen,
+    onHonk: () => ambience.horn(),
+  });
+  if (world === 'city') city.show(); else city.hide();
+  document.body.classList.toggle('world-city', world === 'city');
+  worldBtn.classList.toggle('city', world === 'city');
+  worldBtn.setAttribute('aria-label', world === 'city' ? 'Back to the sea' : 'Go to the city');
+  worldBtn.title = world === 'city' ? 'Back to the sea' : 'Go to the city';
+  try { localStorage.setItem('ocean.world', world); } catch {}
+  needFrame = true;
+}
+worldBtn.addEventListener('click', e => { e.stopPropagation(); setWorld(world === 'city' ? 'sea' : 'city'); });
+
 const findPeople = new FindPeople({
   onSayHi: p => { chats.request(p, 'find'); chats.toast(`Request sent to ${p.name}`); },
 });
@@ -712,7 +740,7 @@ let elapsed = 0, glowTimer = 0, dropTimer = 1, wxSyncAt = 0, ringColAt = 0;
 const ringTmp = new THREE.Color();
 const lookWx = { glints: 0, petals: 0, specks: 0 }, windVec = [0, 0], bowPos = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
-  if (findPeople.isOpen) return;                     // the Find page covers the screen: pause the ocean
+  if (findPeople.isOpen || world === 'city') return; // the Find page or the city covers the screen: pause the ocean
   const nowMs = performance.now(), isCalm = calm(nowMs);
   // battery saver, letter open and flat: the sea stays frozen whatever you do on the letter (typing,
   // tapping, stickers, drawing, voice, choosing a friend); only folding / rolling / sending wakes it
@@ -829,4 +857,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Exposed for upcoming game / chat layers and for debugging in the console.
-window.oceanApp = { pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, findPeople, particles, post, ambience, quality, get compose() { return compose; } };
+// start in the world you were in last time (or ?world=city)
+{ let w = params.get('world'); if (!w) { try { w = localStorage.getItem('ocean.world'); } catch {} } if (w === 'city') setWorld('city'); }
+
+window.oceanApp = { get city() { return city; }, setWorld, pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, findPeople, particles, post, ambience, quality, get compose() { return compose; } };
