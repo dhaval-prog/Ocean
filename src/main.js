@@ -58,7 +58,17 @@ const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
 
 // Tilted view: drag to pan, pinch / scroll to zoom.
 // looking down at 60° from the horizon; bound keeps the far edge of the ocean out of view
-const controls = new TopDownControls(camera, renderer.domElement, { height: isTouch ? 26 : 32, pitch: 60, bound: 40 });
+// the view you start in on the boat screen: tilted at 60°, zoomed out so the boat sits small in plenty of sea
+const START_VIEW = { height: isTouch ? 44 : 50, pitch: 60 };
+const controls = new TopDownControls(camera, renderer.domElement, { height: START_VIEW.height, pitch: START_VIEW.pitch, bound: 40 });
+// entering the boat screen (leaving the chats) always starts from that view, centred on the boat
+function resetBoatView() {
+  setChase(false);                                   // (only ever called once the app has started)
+  controls.height = START_VIEW.height; controls.pitch = START_VIEW.pitch;
+  if (boat.ready) { controls.center.x = boat.position.x; controls.center.z = boat.position.y; }
+  controls.velocity.set(0, 0);
+  setFollow(true);
+}
 controls.update(0);
 
 // --- lights (scaled by time of day) ----------------------------------------
@@ -114,7 +124,7 @@ const letter = new Letter({ root: app, seq, hint: seqHint });
 // chats (round button, bottom right): people, groups, add a friend; "Letter" writes to them on the ocean
 chats = new Chats({
   root: app, friends: FRIENDS,
-  onOpenChange: open => { if (!open) chats.btn.hidden = seq.mode !== 'idle'; },   // the chat button only on the calm ocean
+  onOpenChange: open => { if (!open) { chats.btn.hidden = seq.mode !== 'idle'; if (seq.mode === 'idle') resetBoatView(); } },   // the chat button only on the calm ocean; back on the boat screen: the starting view
   onBoat: () => { if (seq.putAway()) letter.keepDraft = true; },                 // back to the boat (a letter in progress waits as a draft)
   onLetter: () => { if (seq.mode === 'idle') compose.open(); },                   // choose a paper plane or a bottle (or back to the letter being written)
   onRead: id => {                                                  // read in a chat: the count leaves their circle too
@@ -1045,4 +1055,4 @@ if (params.has('whale')) {
   const ev = params.get('whale'), EV = ['breach', 'bubble', 'dive', 'pass', 'pecslap', 'taillob', 'spyhop', 'log', 'under'];
   whale.visit({ event: EV.includes(ev) ? ev : undefined, group: params.get('whalegroup') || undefined, kind: params.get('whalekind') || undefined });
 }
-window.oceanApp = { helm, chase, setChase, whale, whales, calf, pod, whaleCam, setFewerSurprises, pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, findPeople, particles, post, ambience, quality, get compose() { return compose; } };
+window.oceanApp = { helm, chase, setChase, get chats() { return chats; }, whale, whales, calf, pod, whaleCam, setFewerSurprises, pace: () => ({ fingers, sinceTouch: Math.round(performance.now() - touchedAt), dragging: controls.dragging, sailing: !!boat.target, mode: seq.mode, calm: calm(performance.now()), still: !!calmSince && performance.now() - calmSince > 500 }), THREE, scene, camera, controls, renderer, ocean, weather, rain, spray, lightning, hail, spout, sparkles, clouds, spawnSpout, spawnBeam, beams, boat, marker, smoke, seq, letter, findPeople, particles, post, ambience, quality, get compose() { return compose; } };
